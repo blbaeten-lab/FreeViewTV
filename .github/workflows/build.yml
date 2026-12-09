@@ -1,4 +1,4 @@
-name: Build FreeView TV 6.0
+name: Build FreeView TV 7.0
 
 on:
   workflow_dispatch:
