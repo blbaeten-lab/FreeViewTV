@@ -44,9 +44,9 @@ jobs:
           "$APK_SIGNER" sign --ks "$KEY" --ks-key-alias freeview --ks-pass env:SIGNING_PASSWORD --key-pass env:SIGNING_PASSWORD --out app-debug.apk project/app/build/outputs/apk/debug/app-debug.apk
           "$APK_SIGNER" verify app-debug.apk
 
-      - uses: softprops/action-gh-release@v2
+            - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v6.0
-          name: FreeView TV 6.0
+          tag_name: v7.0
+          name: FreeView TV 7.0
           files: app-debug.apk
           fail_on_unmatched_files: true
