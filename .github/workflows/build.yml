@@ -1,4 +1,4 @@
-name: Build FreeView TV 5.0
+name: Build FreeView TV 6.0
 
 on:
   workflow_dispatch:
@@ -14,11 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Extract app
-        run: unzip -o FreeViewTV-v5.zip -d project
+      - run: unzip -o FreeViewTV-v6.zip -d project
 
-      - name: Enable AndroidX
-        run: echo "android.useAndroidX=true" >> project/gradle.properties
+      - run: echo 'android.useAndroidX=true' >> project/gradle.properties
 
       - uses: actions/setup-java@v4
         with:
@@ -29,13 +27,26 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build APK
-        run: gradle -p project assembleDebug
+      - run: gradle -p project assembleDebug
 
-      - name: Publish APK
-        uses: softprops/action-gh-release@v2
+      - name: Permanent APK signing
+        env:
+          SIGNING_BUNDLE: ${{ secrets.FREEVIEW_SIGNING }}
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_BUNDLE"
+          export SIGNING_PASSWORD="$(printf '%s\n' "$SIGNING_BUNDLE" | head -n 1 | tr -d '\r')"
+          echo "::add-mask::$SIGNING_PASSWORD"
+          KEY="$RUNNER_TEMP/freeview-signing.p12"
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s\n' "$SIGNING_BUNDLE" | tail -n +2 | tr -d '\r\n ' | base64 -d > "$KEY"
+          APK_SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$APK_SIGNER" sign --ks "$KEY" --ks-key-alias freeview --ks-pass env:SIGNING_PASSWORD --key-pass env:SIGNING_PASSWORD --out app-debug.apk project/app/build/outputs/apk/debug/app-debug.apk
+          "$APK_SIGNER" verify app-debug.apk
+
+      - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.0
-          name: FreeView TV 5.0
-          files: project/app/build/outputs/apk/debug/app-debug.apk
+          tag_name: v6.0
+          name: FreeView TV 6.0
+          files: app-debug.apk
           fail_on_unmatched_files: true
