@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - run: unzip -o FreeViewTV-v6.zip -d project
+      FreeViewTV-v7.zip
 
       - run: echo 'android.useAndroidX=true' >> project/gradle.properties
 
