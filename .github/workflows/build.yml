@@ -1,4 +1,4 @@
-name: Build FreeView TV 2.0
+name: Build FreeView TV 3.0
 
 on:
   workflow_dispatch:
@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Extract app
-        run: unzip -o FreeViewTV-v2.zip -d project
+        run: unzip -o FreeViewTV-v3.zip -d project
 
       - name: Enable AndroidX
         run: echo "android.useAndroidX=true" >> project/gradle.properties
@@ -35,7 +35,7 @@ jobs:
       - name: Publish APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0
-          name: FreeView TV 2.0
+          tag_name: v3.0
+          name: FreeView TV 3.0
           files: project/app/build/outputs/apk/debug/app-debug.apk
           fail_on_unmatched_files: true
