@@ -18,6 +18,9 @@ jobs:
       - name: Extract app
         run: unzip -o FreeViewTV-GitHub.zip -d project
 
+      - name: Enable AndroidX
+        run: echo "android.useAndroidX=true" >> project/gradle.properties
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -34,3 +37,4 @@ jobs:
         with:
           name: FreeViewTV-APK
           path: project/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
