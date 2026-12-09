@@ -1,4 +1,4 @@
- name: Build FreeView TV APK
+name: Build FreeView TV APK
 
 on:
   workflow_dispatch:
@@ -11,7 +11,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-
     steps:
       - uses: actions/checkout@v4
 
@@ -33,9 +32,14 @@ jobs:
       - name: Build APK
         run: gradle -p project assembleDebug
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FreeViewTV-APK
+          path: project/app/build/outputs/apk/debug/app-debug.apk
+
       - name: Publish APK
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp project/app/build/outputs/apk/debug/app-debug.apk FreeViewTV.apk
-          gh release create v1.0 FreeViewTV.apk --title "FreeView TV 1.0" --notes "First Firestick test version."
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0
+          name: FreeView TV 1.0
+          files: project/app/build/outputs/apk/debug/app-debug.apk
