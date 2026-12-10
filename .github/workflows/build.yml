@@ -1,4 +1,4 @@
-name: Build FreeView TV 7.0
+name: Build FreeView TV
 
 on:
   workflow_dispatch:
@@ -11,23 +11,36 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+
     steps:
       - uses: actions/checkout@v4
 
-      - run: unzip -o FreeViewTV-v7.zip -d project
-
-      - run: echo 'android.useAndroidX=true' >> project/gradle.properties
+      - name: Find latest version
+        run: |
+          set -euo pipefail
+          ZIP=$(ls FreeViewTV-v[0-9]*.zip | sort -V | tail -n 1)
+          VERSION=${ZIP#FreeViewTV-v}
+          VERSION=${VERSION%.zip}
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Building $ZIP"
+          unzip -o "$ZIP" -d project
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - run: gradle -p project assembleDebug
+      - name: Build APK
+        run: gradle -p project assembleDebug
 
       - name: Permanent APK signing
         env:
@@ -40,13 +53,27 @@ jobs:
           KEY="$RUNNER_TEMP/freeview-signing.p12"
           trap 'rm -f "$KEY"' EXIT
           printf '%s\n' "$SIGNING_BUNDLE" | tail -n +2 | tr -d '\r\n ' | base64 -d > "$KEY"
-          APK_SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
-          "$APK_SIGNER" sign --ks "$KEY" --ks-key-alias freeview --ks-pass env:SIGNING_PASSWORD --key-pass env:SIGNING_PASSWORD --out app-debug.apk project/app/build/outputs/apk/debug/app-debug.apk
-          "$APK_SIGNER" verify app-debug.apk
+          APK_SIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$APK_SIGNER" sign \
+            --ks "$KEY" \
+            --ks-key-alias freeview \
+            --ks-pass env:SIGNING_PASSWORD \
+            --out FreeViewTV.apk \
+            project/app/build/outputs/apk/debug/app-debug.apk
+          "$APK_SIGNER" verify FreeViewTV.apk
 
-      - uses: softprops/action-gh-release@v2
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: v7.0
-          name: FreeView TV 7.0
-          files: app-debug.apk
-          fail_on_unmatched_files: true
+          name: FreeViewTV-v${{ env.VERSION }}
+          path: FreeViewTV.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: FreeView TV ${{ env.VERSION }}
+          files: FreeViewTV.apk
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
