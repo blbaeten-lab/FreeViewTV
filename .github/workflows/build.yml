@@ -30,10 +30,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Check Android SDK
+        run: |
+          echo "Android SDK: $ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms"
+          ls "$ANDROID_HOME/build-tools"
+          test -d "$ANDROID_HOME/platforms/android-35"
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -53,7 +55,7 @@ jobs:
           KEY="$RUNNER_TEMP/freeview-signing.p12"
           trap 'rm -f "$KEY"' EXIT
           printf '%s\n' "$SIGNING_BUNDLE" | tail -n +2 | tr -d '\r\n ' | base64 -d > "$KEY"
-          APK_SIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          APK_SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           "$APK_SIGNER" sign \
             --ks "$KEY" \
             --ks-key-alias freeview \
