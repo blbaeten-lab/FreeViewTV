@@ -466,14 +466,16 @@ if(fast79){if(skip>0&&ids.size()>1){try(android.database.sqlite.SQLiteDatabase c
  final HashSet<Integer> resumeTiles117=new HashSet<>();
  boolean recoveryPending117=false;
  long healthySince167=0L;
+ long idleSince169=0L;
  volatile long lastVideoFrame168=0L;
  long videoWatchSince168=0L;
- void resetVideoWatch168(){lastVideoFrame168=0L;videoWatchSince168=0L;}
+ void resetVideoWatch168(){lastVideoFrame168=0L;videoWatchSince168=0L;idleSince169=0L;}
  final Runnable watchdog110=new Runnable(){public void run(){
  if(!foreground110||isDestroyed()||isFinishing())return;awake110();
  long now=android.os.SystemClock.elapsedRealtime();
  if(player!=null&&current!=null&&!media(current)&&player.getPlayWhenReady()&&!recoveryPending117){
  int state=player.getPlaybackState();
+ if(state!=androidx.media3.common.Player.STATE_IDLE)idleSince169=0L;
  if(state==androidx.media3.common.Player.STATE_BUFFERING){
  healthySince167=0L;lastProgress111=0L;lastPosition111=-1L;videoWatchSince168=0L;
  if(bufferSince110==0L)bufferSince110=now;
@@ -483,13 +485,13 @@ if(fast79){if(skip>0&&ids.size()>1){try(android.database.sqlite.SQLiteDatabase c
  if(player.isPlaying()&&player.getVideoFormat()!=null&&view.isShown()){
  if(videoWatchSince168==0L)videoWatchSince168=now;
  long frameAge168=now-Math.max(videoWatchSince168,lastVideoFrame168);
- if(frameAge168>=15000L){healthySince167=0L;resetVideoWatch168();recoverLive110("Live video frames stopped");}
+ if(frameAge168>=15000L){healthySince167=0L;resetVideoWatch168();recoverLive110("Live video frames stopped");checkpoint100.postDelayed(this,2000L);return;}
  }else videoWatchSince168=0L;
  if(lastProgress111==0L||position!=lastPosition111){lastPosition111=position;lastProgress111=now;if(healthySince167==0L)healthySince167=now;if(!recoveryPending117&&now-healthySince167>=60000L)retries=0;}
  else if(now-lastProgress111>=10000L){healthySince167=0L;recoverLive110("Live playback stopped progressing");}
- }else if(state==androidx.media3.common.Player.STATE_ENDED){healthySince167=0L;recoverLive110("Live stream ended");}
+ }else if(state==androidx.media3.common.Player.STATE_IDLE){healthySince167=0L;lastProgress111=0L;lastPosition111=-1L;if(idleSince169==0L)idleSince169=now;if(now-idleSince169>=10000L){idleSince169=0L;recoverLive110("Live player stopped unexpectedly");}}else if(state==androidx.media3.common.Player.STATE_ENDED){healthySince167=0L;recoverLive110("Live stream ended");}
  else{healthySince167=0L;lastProgress111=0L;lastPosition111=-1L;}
- }else{healthySince167=0L;lastProgress111=0L;lastPosition111=-1L;}
+ }else{idleSince169=0L;healthySince167=0L;lastProgress111=0L;lastPosition111=-1L;}
  checkpoint100.postDelayed(this,2000L);
  }};
  void awake110(){boolean keep=foreground110&&player!=null&&current!=null&&(player.getPlayWhenReady()||recoveryPending117);boolean multiKeep=false;for(ExoPlayer tile:multiPlayers)if(foreground110&&tile!=null&&tile.getPlayWhenReady()){multiKeep=true;break;}if(view!=null)view.setKeepScreenOn(keep);if(root!=null)root.setKeepScreenOn(keep||multiKeep);if(keep||multiKeep)getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);if(multiDialog!=null&&multiDialog.getWindow()!=null){if(multiKeep)multiDialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else multiDialog.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}}
@@ -780,7 +782,7 @@ if(fast79){if(skip>0&&ids.size()>1){try(android.database.sqlite.SQLiteDatabase c
  final Handler updateHandler123=new Handler(Looper.getMainLooper());
  boolean updateChecked123=false,updateBusy123=false,updatePrompt123=false,updatePermissionPending123=false;
  File updateApk123; int updateVersion123;
- // Elite Viewer 168.0 • Android / Fire TV — CI release marker
+ // Elite Viewer 169.0 • Android / Fire TV — CI release marker
  String installedVersion163(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "Unknown";}}
  int installedBuild123(){try{return Integer.parseInt(getPackageManager().getPackageInfo(getPackageName(),0).versionName.split("\\.")[0]);}catch(Exception e){return -1;}}
  boolean updateUi123(){return foreground110&&!isFinishing()&&!isDestroyed();}
