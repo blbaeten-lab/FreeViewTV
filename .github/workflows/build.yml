@@ -13,12 +13,15 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare Elite Viewer 102 source
+      - name: Prepare Elite Viewer source
         run: |
           set -euo pipefail
           ZIP=$(ls FreeViewTV-v[0-9]*.zip | sort -V | tail -n 1)
           test -f MainActivity.java
-          grep -q 'Elite Viewer 102' MainActivity.java
+          VERSION=$(sed -nE 's/.*Elite Viewer ([0-9]+)\.0 • Android.*/\1/p' MainActivity.java | head -n 1)
+          [[ "$VERSION" =~ ^[0-9]+$ ]]
+          echo "ELITE_VERSION=$VERSION" >> "$GITHUB_ENV"
+          export ELITE_VERSION="$VERSION"
           cp MainActivity.java "$RUNNER_TEMP/MainActivity.java"
           unzip -o "$ZIP" -d project
           TARGET=$(find project/app/src -name MainActivity.java -print -quit)
@@ -27,12 +30,13 @@ jobs:
           printf '\nandroid.useAndroidX=true\n' >> project/gradle.properties
           python3 - <<'PY'
           from pathlib import Path
-          import re
+          import re, os
+          version = int(os.environ["ELITE_VERSION"])
           p = Path('project/app/build.gradle')
           if not p.exists(): p = Path('project/app/build.gradle.kts')
           s = p.read_text()
-          s,n = re.subn(r'(versionCode\s*=?\s*)(\d+)',lambda m:m[1]+str(max(102,int(m[2])+1)),s)
-          s,v = re.subn(r'(versionName\s*=?\s*)["\x27][^"\x27]+["\x27]',r'\g<1>"102.0"',s)
+          s,n = re.subn(r'(versionCode\s*=?\s*)(\d+)',lambda m:m[1]+str(max(version,int(m[2])+1)),s)
+          s,v = re.subn(r'(versionName\s*=?\s*)["\x27][^"\x27]+["\x27]',lambda m: m[1]+f'"{version}.0"',s)
           if not n or not v: raise SystemExit('Version configuration missing')
           p.write_text(s)
           manifest = Path('project/app/src/main/AndroidManifest.xml')
@@ -72,15 +76,15 @@ jobs:
         run: |
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -n 1)
           "$AAPT" dump badging FreeViewTV.apk > apk-info.txt
-          grep "versionName='102.0'" apk-info.txt
+          grep "versionName='${ELITE_VERSION}.0'" apk-info.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: FreeViewTV-v102
+          name: FreeViewTV-v${{ env.ELITE_VERSION }}
           path: FreeViewTV.apk
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v102
-          name: Elite Viewer 102
+          tag_name: v${{ env.ELITE_VERSION }}
+          name: Elite Viewer ${{ env.ELITE_VERSION }}
           files: FreeViewTV.apk
           make_latest: true
         env:
