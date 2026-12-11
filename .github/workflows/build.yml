@@ -38,6 +38,8 @@ jobs:
           s,n = re.subn(r'(versionCode\s*=?\s*)(\d+)',lambda m:m[1]+str(max(version,int(m[2])+1)),s)
           s,v = re.subn(r'(versionName\s*=?\s*)["\x27][^"\x27]+["\x27]',lambda m: m[1]+f'"{version}.0"',s)
           if not n or not v: raise SystemExit('Version configuration missing')
+          # FileProvider and AndroidX annotations required by the in-app updater.
+          s += '\n\ndependencies {\n    implementation("androidx.core:core:1.13.1")\n}\n'
           p.write_text(s)
           manifest = Path('project/app/src/main/AndroidManifest.xml')
           m = manifest.read_text()
