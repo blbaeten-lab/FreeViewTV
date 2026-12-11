@@ -13,12 +13,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare Elite Viewer 101 source
+      - name: Prepare Elite Viewer 102 source
         run: |
           set -euo pipefail
           ZIP=$(ls FreeViewTV-v[0-9]*.zip | sort -V | tail -n 1)
           test -f MainActivity.java
-          grep -q 'Elite Viewer 101' MainActivity.java
+          grep -q 'Elite Viewer 102' MainActivity.java
           cp MainActivity.java "$RUNNER_TEMP/MainActivity.java"
           unzip -o "$ZIP" -d project
           TARGET=$(find project/app/src -name MainActivity.java -print -quit)
@@ -31,8 +31,8 @@ jobs:
           p = Path('project/app/build.gradle')
           if not p.exists(): p = Path('project/app/build.gradle.kts')
           s = p.read_text()
-          s,n = re.subn(r'(versionCode\s*=?\s*)(\d+)',lambda m:m[1]+str(max(101,int(m[2])+1)),s)
-          s,v = re.subn(r'(versionName\s*=?\s*)["\x27][^"\x27]+["\x27]',r'\g<1>"101.0"',s)
+          s,n = re.subn(r'(versionCode\s*=?\s*)(\d+)',lambda m:m[1]+str(max(102,int(m[2])+1)),s)
+          s,v = re.subn(r'(versionName\s*=?\s*)["\x27][^"\x27]+["\x27]',r'\g<1>"102.0"',s)
           if not n or not v: raise SystemExit('Version configuration missing')
           p.write_text(s)
           manifest = Path('project/app/src/main/AndroidManifest.xml')
@@ -72,15 +72,15 @@ jobs:
         run: |
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -n 1)
           "$AAPT" dump badging FreeViewTV.apk > apk-info.txt
-          grep "versionName='101.0'" apk-info.txt
+          grep "versionName='102.0'" apk-info.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: FreeViewTV-v101
+          name: FreeViewTV-v102
           path: FreeViewTV.apk
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v101
-          name: Elite Viewer 101
+          tag_name: v102
+          name: Elite Viewer 102
           files: FreeViewTV.apk
           make_latest: true
         env:
