@@ -45,6 +45,15 @@ jobs:
           if not n: raise SystemExit('Application label missing')
           m = re.sub(r'\sandroid:usesCleartextTraffic="[^"]*"', "", m)
           m = re.sub(r"<application\b", '<application android:usesCleartextTraffic="true"', m, count=1)
+          # Enable user-approved in-app updates; expose only the update cache folder.
+          if 'android.permission.REQUEST_INSTALL_PACKAGES' not in m:
+              m = m.replace('<application', '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application', 1)
+          if '.eliteupdates' not in m:
+              provider = '<provider android:name="com.freeview.tv.MainActivity$UpdateProvider123" android:authorities="${applicationId}.eliteupdates" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/elite_update_paths" /></provider>'
+              m = m.replace('</application>', provider + '</application>', 1)
+          paths = manifest.parent / 'res/xml/elite_update_paths.xml'
+          paths.parent.mkdir(parents=True, exist_ok=True)
+          paths.write_text('<paths xmlns:android="http://schemas.android.com/apk/res/android"><cache-path name="updates" path="elite-updates/" /></paths>')
           manifest.write_text(m)
           PY
       - uses: actions/setup-java@v4
