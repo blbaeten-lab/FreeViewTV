@@ -1,4 +1,4 @@
-      - name: Prepare iPhone source
+      name: Build FreeView Elite iPhone
         run: |
           set -euo pipefail
           ZIP=$(find . -type f -iname '*iPhone*.zip' -print -quit)
