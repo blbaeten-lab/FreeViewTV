@@ -38,6 +38,50 @@ jobs:
           command -v pod >/dev/null || brew install cocoapods
           xcodebuild -version
           pod --version
+      - name: Add required app icons and orientations
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/elite-source"
+          python3 - <<'PYCODE'
+          import json, struct, zlib
+          from pathlib import Path
+          assets = Path('FreeViewElite/Assets.xcassets')
+          icons = assets / 'AppIcon.appiconset'
+          icons.mkdir(parents=True, exist_ok=True)
+          info = {'author': 'xcode', 'version': 1}
+          (assets / 'Contents.json').write_text(json.dumps({'info': info}))
+          # Opaque RGB icon: dark navy background, cyan TV outline, white play symbol.
+          def png(size):
+              rows = []
+              for y in range(size):
+                  row = bytearray([0])
+                  for x in range(size):
+                      a, b = (x+.5)/size, (y+.5)/size
+                      c = (14, 25, 45)
+                      if .16 <= a <= .84 and .23 <= b <= .73:
+                          c = (38, 195, 224) if min(a-.16,.84-a,b-.23,.73-b) < .035 else (23, 43, 68)
+                      if .42 <= a <= .65 and abs(b-.48) <= .15*(.65-a)/.23: c = (245, 250, 255)
+                      if .36 <= a <= .64 and .78 <= b <= .815: c = (38,195,224)
+                      row.extend(c)
+                  rows.append(bytes(row))
+              def chunk(t,d):
+                  return struct.pack('!I',len(d))+t+d+struct.pack('!I',zlib.crc32(t+d)&0xffffffff)
+              return bytes.fromhex('89504e470d0a1a0a')+chunk(b'IHDR',struct.pack('!2I5B',size,size,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(b''.join(rows),9))+chunk(b'IEND',b'')
+          entries = []
+          for idiom, points, scales in [('iphone',20,[2,3]),('iphone',29,[2,3]),('iphone',40,[2,3]),('iphone',60,[2,3]),('ipad',20,[1,2]),('ipad',29,[1,2]),('ipad',40,[1,2]),('ipad',76,[1,2]),('ipad',83.5,[2]),('ios-marketing',1024,[1])]:
+              for scale in scales:
+                  n = int(points*scale)
+                  fn = f'icon-{n}.png'
+                  if not (icons/fn).exists(): (icons/fn).write_bytes(png(n))
+                  entries.append({'idiom':idiom,'size':f'{points}x{points}','scale':f'{scale}x','filename':fn})
+          (icons/'Contents.json').write_text(json.dumps({'images':entries,'info':info}))
+          p = Path('project.yml')
+          s = p.read_text().replace('com.freeviewelite.nativeplayer','com.blbaeten.freeviewtv')
+          s = s.replace('        GENERATE_INFOPLIST_FILE: YES','        GENERATE_INFOPLIST_FILE: YES\n        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon\n        TARGETED_DEVICE_FAMILY: "1,2"\n        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"\n        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"')
+          # Explicit plist arrays avoid ambiguity in generated build settings.
+          s = s.replace('    settings:\n','    info:\n      path: FreeViewElite/Info.plist\n      properties:\n        CFBundleDisplayName: FreeView Elite\n        UILaunchScreen: {}\n        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]\n        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]\n    settings:\n')
+          p.write_text(s)
+          PYCODE
       - name: Generate project
         run: |
           cd "$RUNNER_TEMP/elite-source"
@@ -115,6 +159,24 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/elite-source"
           xcodebuild -workspace FreeViewElite.xcworkspace -scheme FreeViewElite -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Elite.xcarchive" archive 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: Verify archived app metadata
+        run: |
+          python3 - <<'PYCODE'
+          import os, plistlib, struct
+          from pathlib import Path
+          app = Path(os.environ['RUNNER_TEMP']) / 'Elite.xcarchive/Products/Applications/FreeViewElite.app'
+          p = plistlib.loads((app/'Info.plist').read_bytes())
+          assert p['CFBundleIdentifier'] == 'com.blbaeten.freeviewtv'
+          required = {'UIInterfaceOrientationPortrait','UIInterfaceOrientationPortraitUpsideDown','UIInterfaceOrientationLandscapeLeft','UIInterfaceOrientationLandscapeRight'}
+          assert required <= set(p.get('UISupportedInterfaceOrientations~ipad', [])), 'Missing iPad orientations'
+          assert p.get('UISupportedInterfaceOrientations'), 'Missing iPhone orientations'
+          sizes = set()
+          for f in app.glob('*.png'):
+              with f.open('rb') as h: data = h.read(24)
+              if data[:8] == bytes.fromhex('89504e470d0a1a0a'): sizes.add(struct.unpack('!II',data[16:24]))
+          assert {(120,120),(152,152)} <= sizes, f'Missing required icons; found {sizes}'
+          print('Archive icon sizes and orientations validated')
+          PYCODE
       - name: Export signed IPA
         run: |
           set -euo pipefail
