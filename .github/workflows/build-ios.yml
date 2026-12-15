@@ -64,9 +64,9 @@ jobs:
           p = plistlib.loads(Path('elite-profile.plist').read_bytes())
           team = p['TeamIdentifier'][0]
           app = p['Entitlements']['application-identifier']
-          bundle = 'com.freeviewelite.nativeplayer'
+          bundle = 'com.blbaeten.freeviewtv'
           if app.split('.', 1)[1] != bundle:
-              raise SystemExit('::error::Provisioning profile bundle ID does not match '+bundle)
+              raise SystemExit('::error::Provisioning profile bundle ID '+app.split('.', 1)[1]+' does not match '+bundle)
           if p.get('ProvisionedDevices') or p.get('ProvisionsAllDevices') or p['Entitlements'].get('get-task-allow'):
               raise SystemExit('::error::An App Store distribution provisioning profile is required')
           if p['ExpirationDate'] <= datetime.datetime.utcnow():
@@ -94,3 +94,68 @@ jobs:
           rm -f elite.p12
       - name: Configure app target signing
         run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/elite-source"
+          ruby -rxcodeproj - <<'RUBY'
+          project = Xcodeproj::Project.open('FreeViewElite.xcodeproj')
+          target = project.targets.find { |t| t.name == 'FreeViewElite' }
+          abort 'App target not found' unless target
+          target.build_configurations.each do |config|
+            s = config.build_settings
+            s['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.blbaeten.freeviewtv'
+            s['CODE_SIGN_STYLE'] = 'Manual'
+            s['DEVELOPMENT_TEAM'] = ENV.fetch('ELITE_TEAM')
+            s['CODE_SIGN_IDENTITY'] = 'Apple Distribution'
+            s['PROVISIONING_PROFILE_SPECIFIER'] = ENV.fetch('ELITE_PROFILE')
+          end
+          project.save
+          RUBY
+      - name: Archive signed iPhone app
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/elite-source"
+          xcodebuild -workspace FreeViewElite.xcworkspace -scheme FreeViewElite -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Elite.xcarchive" archive 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: Export signed IPA
+        run: |
+          set -euo pipefail
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Elite.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/elite-export.plist" -exportPath "$RUNNER_TEMP/elite-export" 2>&1 | tee "$RUNNER_TEMP/export.log"
+          test -f "$RUNNER_TEMP/elite-export/FreeViewElite.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FreeViewElite-271-signed
+          path: ${{ runner.temp }}/elite-export/*.ipa
+      - name: Upload to App Store Connect for TestFlight
+        env:
+          API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          API_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+          API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          KEYFILE="$HOME/.appstoreconnect/private_keys/AuthKey_${API_KEY_ID}.p8"
+          trap 'rm -f "$KEYFILE"' EXIT
+          python3 - <<'PYCODE'
+          import os, base64
+          from pathlib import Path
+          key = os.environ['API_PRIVATE_KEY'].strip().replace('\\n', '\n')
+          if 'BEGIN PRIVATE KEY' not in key:
+              key = base64.b64decode(key).decode()
+          if 'BEGIN PRIVATE KEY' not in key:
+              raise SystemExit('::error::Invalid App Store Connect API private key format')
+          Path.home().joinpath('.appstoreconnect/private_keys/AuthKey_'+os.environ['API_KEY_ID']+'.p8').write_text(key+'\n')
+          PYCODE
+          xcrun altool --upload-app --type ios -f "$RUNNER_TEMP/elite-export/FreeViewElite.ipa" --apiKey "$API_KEY_ID" --apiIssuer "$API_ISSUER"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-signing-build-logs
+          path: |
+            ${{ runner.temp }}/build.log
+            ${{ runner.temp }}/export.log
+          if-no-files-found: ignore
+      - name: Clean signing files
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/elite-signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/elite.p12" "$RUNNER_TEMP/elite.mobileprovision" "$RUNNER_TEMP/elite-profile.plist"
