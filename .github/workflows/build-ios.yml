@@ -1,4 +1,4 @@
-name: FreeView Elite iOS build 271
+name: FreeView Elite iOS 271 TestFlight
 on:
   workflow_dispatch:
 permissions:
@@ -6,7 +6,7 @@ permissions:
 jobs:
   compile:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Prepare iPhone source
@@ -46,21 +46,51 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/elite-source"
           pod install --repo-update
-      - name: Compile unsigned device app
+      - name: Import Apple signing assets and validate profile
+        env:
+          CERT: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
         run: |
-          set -o pipefail
-          cd "$RUNNER_TEMP/elite-source"
-          xcodebuild -workspace FreeViewElite.xcworkspace -scheme FreeViewElite -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee "$RUNNER_TEMP/build.log"
-      - name: Package unsigned app
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          test -n "$CERT" && test -n "$PROFILE" || { echo '::error::Certificate or provisioning profile secret is empty'; exit 1; }
+          printf '%s' "$CERT" | base64 -D > elite.p12
+          printf '%s' "$PROFILE" | base64 -D > elite.mobileprovision
+          security cms -D -i elite.mobileprovision > elite-profile.plist
+          python3 - <<'PYCODE'
+          import plistlib, os, datetime
+          from pathlib import Path
+          p = plistlib.loads(Path('elite-profile.plist').read_bytes())
+          team = p['TeamIdentifier'][0]
+          app = p['Entitlements']['application-identifier']
+          bundle = 'com.freeviewelite.nativeplayer'
+          if app.split('.', 1)[1] != bundle:
+              raise SystemExit('::error::Provisioning profile bundle ID does not match '+bundle)
+          if p.get('ProvisionedDevices') or p.get('ProvisionsAllDevices') or p['Entitlements'].get('get-task-allow'):
+              raise SystemExit('::error::An App Store distribution provisioning profile is required')
+          if p['ExpirationDate'] <= datetime.datetime.utcnow():
+              raise SystemExit('::error::Provisioning profile has expired')
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              f.write(f"ELITE_TEAM={team}\nELITE_PROFILE={p['UUID']}\n")
+          options = dict(method='app-store-connect', signingStyle='manual', teamID=team, signingCertificate='Apple Distribution', provisioningProfiles={bundle:p['UUID']}, manageAppVersionAndBuildNumber=False)
+          Path('elite-export.plist').write_bytes(plistlib.dumps(options))
+          print('Provisioning profile passed validation')
+          PYCODE
+          UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' elite-profile.plist)
+          for DIR in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$DIR"
+            cp elite.mobileprovision "$DIR/$UUID.mobileprovision"
+          done
+          KEYCHAIN="$RUNNER_TEMP/elite-signing.keychain-db"
+          PASSWORD=$(openssl rand -hex 24)
+          security create-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security import elite.p12 -P "$CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" "$HOME/Library/Keychains/login.keychain-db"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$PASSWORD" "$KEYCHAIN" >/dev/null
+          security find-identity -v -p codesigning "$KEYCHAIN" | grep 'Apple Distribution' || { echo '::error::No valid Apple Distribution signing identity'; exit 1; }
+          rm -f elite.p12
+      - name: Configure app target signing
         run: |
-          ditto -c -k --keepParent "$RUNNER_TEMP/elite-source/build/Build/Products/Release-iphoneos/FreeViewElite.app" "$RUNNER_TEMP/FreeViewElite-271-unsigned.zip"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: FreeViewElite-271-unsigned
-          path: ${{ runner.temp }}/FreeViewElite-271-unsigned.zip
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: build-log
-          path: ${{ runner.temp }}/build.log
-          if-no-files-found: ignore
