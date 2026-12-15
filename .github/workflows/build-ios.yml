@@ -1,164 +1,66 @@
-name: Build FreeView Elite iPhone
-
+name: FreeView Elite iOS build 271
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
-  build-ios:
+  compile:
     runs-on: macos-15
-    timeout-minutes: 60
-
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-
       - name: Prepare iPhone source
+        shell: bash
         run: |
           set -euo pipefail
-          ZIP=$(find . -type f -iname '*iPhone*.zip' -print -quit)
-          mkdir -p "$RUNNER_TEMP/ios-source"
-
-          if [ -n "$ZIP" ]; then
-            unzip -o "$ZIP" -d "$RUNNER_TEMP/ios-source"
-            SOURCE="$RUNNER_TEMP/ios-source"
+          mkdir -p "$RUNNER_TEMP/elite-source"
+          ZIP=$(find . -type f -name 'FreeViewElite-271-iPhone-Source*.zip' -print -quit)
+          if [[ -n "$ZIP" ]]; then
+            unzip -q "$ZIP" -d "$RUNNER_TEMP/elite-source"
+          elif [[ -f project.yml && -f Podfile && -f FreeViewElite/FreeViewElite.swift ]]; then
+            cp project.yml Podfile "$RUNNER_TEMP/elite-source/"
+            cp -R FreeViewElite "$RUNNER_TEMP/elite-source/"
           else
-            SOURCE="."
+            echo '::error::Build 271 source not found. Upload the 271 source ZIP to the repository root.'
+            exit 1
           fi
-
-          PROJECT=$(find "$SOURCE" -type f -name project.yml -print -quit)
-          test -n "$PROJECT"
-          mkdir -p ios-build
-          cp -R "$(dirname "$PROJECT")/." ios-build/
-          test -f ios-build/project.yml
-          test -f ios-build/Podfile
-          echo "iPhone source ready"
-
-      - name: Install build tools
+          cd "$RUNNER_TEMP/elite-source"
+          for f in project.yml Podfile FreeViewElite/FreeViewElite.swift; do
+            if [[ ! -f "$f" ]]; then echo "::error::Missing $f"; exit 1; fi
+          done
+          if ! grep -q "CURRENT_PROJECT_VERSION: '271'" project.yml; then
+            echo '::error::Wrong source version. Replace extracted older source with build 271.'
+            exit 1
+          fi
+      - name: Install project tools
         run: |
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
           command -v pod >/dev/null || brew install cocoapods
-
-      - name: Install Apple signing credentials
-        env:
-          CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
-          PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+          xcodebuild -version
+          pod --version
+      - name: Generate project
         run: |
-          set -euo pipefail
-          CERT="$RUNNER_TEMP/signing.p12"
-          PP="$RUNNER_TEMP/profile.mobileprovision"
-          KC="$RUNNER_TEMP/signing.keychain-db"
-          KP=$(openssl rand -hex 32)
-
-          printf '%s' "$CERTIFICATE" | base64 -D > "$CERT"
-          printf '%s' "$PROFILE" | base64 -D > "$PP"
-
-          security create-keychain -p "$KP" "$KC"
-          security set-keychain-settings -lut 21600 "$KC"
-          security unlock-keychain -p "$KP" "$KC"
-          security import "$CERT" -P "$PASSWORD" -A -t cert -f pkcs12 -k "$KC"
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$KP" "$KC"
-          security list-keychains -d user -s "$KC"
-          security find-identity -v -p codesigning "$KC"
-
-          security cms -D -i "$PP" > "$RUNNER_TEMP/profile.plist"
-
-          UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
-          TEAM=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/profile.plist")
-          APPID=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$RUNNER_TEMP/profile.plist")
-
-          test "$APPID" = "$TEAM.com.freeviewelite.nativeplayer"
-
-          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-
-          cp "$PP" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
-          cp "$PP" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$UUID.mobileprovision"
-
-          echo "PROFILE_UUID=$UUID" >> "$GITHUB_ENV"
-          echo "APPLE_TEAM=$TEAM" >> "$GITHUB_ENV"
-
-      - name: Generate Xcode workspace
-        working-directory: ios-build
-        run: |
+          cd "$RUNNER_TEMP/elite-source"
           xcodegen generate
-          pod install
-
-      - name: Configure app signing
-        working-directory: ios-build
+      - name: Install player dependency
         run: |
-          ruby -rxcodeproj <<'RUBY'
-          project = Xcodeproj::Project.open('FreeViewElite.xcodeproj')
-          target = project.targets.find { |t| t.name == 'FreeViewElite' }
-          abort 'App target missing' unless target
-          target.build_configurations.each do |config|
-            s = config.build_settings
-            s['DEVELOPMENT_TEAM'] = ENV.fetch('APPLE_TEAM')
-            s['CODE_SIGN_STYLE'] = 'Manual'
-            s['CODE_SIGN_IDENTITY'] = 'Apple Distribution'
-            s['PROVISIONING_PROFILE_SPECIFIER'] = ENV.fetch('PROFILE_UUID')
-            s['CODE_SIGNING_ALLOWED'] = 'YES'
-            s['CODE_SIGNING_REQUIRED'] = 'YES'
-          end
-          project.save
-          RUBY
-
-      - name: Build signed iPhone archive
-        working-directory: ios-build
+          cd "$RUNNER_TEMP/elite-source"
+          pod install --repo-update
+      - name: Compile unsigned device app
         run: |
           set -o pipefail
-          xcodebuild \
-            -workspace FreeViewElite.xcworkspace \
-            -scheme FreeViewElite \
-            -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/FreeViewElite.xcarchive" \
-            archive 2>&1 | tee build.log
-
-      - name: Export signed IPA
+          cd "$RUNNER_TEMP/elite-source"
+          xcodebuild -workspace FreeViewElite.xcworkspace -scheme FreeViewElite -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: Package unsigned app
         run: |
-          python3 - <<'PY'
-          import os
-          import plistlib
-          options = {
-              'method': 'app-store-connect',
-              'signingStyle': 'manual',
-              'signingCertificate': 'Apple Distribution',
-              'teamID': os.environ['APPLE_TEAM'],
-              'provisioningProfiles': {
-                  'com.freeviewelite.nativeplayer': os.environ['PROFILE_UUID']
-              },
-              'destination': 'export'
-          }
-          with open('ExportOptions.plist', 'wb') as f:
-              plistlib.dump(options, f)
-          PY
-
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/FreeViewElite.xcarchive" \
-            -exportOptionsPlist ExportOptions.plist \
-            -exportPath output
-
-      - name: Save iPhone IPA
-        uses: actions/upload-artifact@v4
+          ditto -c -k --keepParent "$RUNNER_TEMP/elite-source/build/Build/Products/Release-iphoneos/FreeViewElite.app" "$RUNNER_TEMP/FreeViewElite-271-unsigned.zip"
+      - uses: actions/upload-artifact@v4
         with:
-          name: FreeViewElite-270-iPhone-Signed
-          path: output/*.ipa
-          if-no-files-found: error
-
-      - name: Save build log
+          name: FreeViewElite-271-unsigned
+          path: ${{ runner.temp }}/FreeViewElite-271-unsigned.zip
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: iPhone-build-log
-          path: ios-build/build.log
+          name: build-log
+          path: ${{ runner.temp }}/build.log
           if-no-files-found: ignore
-
-      - name: Clean up signing credentials
-        if: always()
-        run: |
-          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
-          rm -f "$RUNNER_TEMP/signing.p12"
-          rm -f "$RUNNER_TEMP/profile.mobileprovision"
