@@ -9,9 +9,27 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-            - name: Select Xcode 26
+      - name: Select Xcode 26 or newer
+        shell: bash
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          set -euo pipefail
+          python3 - <<'PYCODE'
+          import glob, subprocess, re
+          choices = []
+          for app in glob.glob('/Applications/Xcode*.app'):
+              try:
+                  out = subprocess.check_output([app + '/Contents/Developer/usr/bin/xcodebuild', '-version'], text=True, stderr=subprocess.DEVNULL)
+                  version = re.search(r'Xcode (\d+(?:\.\d+)*)', out)
+                  if version:
+                      v = tuple(map(int, version.group(1).split('.')))
+                      if v[0] >= 26:
+                          choices.append((v, app))
+              except (OSError, subprocess.CalledProcessError):
+                  pass
+          if not choices:
+              raise SystemExit('No Xcode 26 or newer installed on runner')
+          subprocess.check_call(['sudo', 'xcode-select', '-s', max(choices)[1] + '/Contents/Developer'])
+          PYCODE
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
       - name: Prepare iPhone source
@@ -232,3 +250,4 @@ jobs:
         run: |
           security delete-keychain "$RUNNER_TEMP/elite-signing.keychain-db" || true
           rm -f "$RUNNER_TEMP/elite.p12" "$RUNNER_TEMP/elite.mobileprovision" "$RUNNER_TEMP/elite-profile.plist"
+
