@@ -1,0 +1,229 @@
+name: FreeView Elite iOS 272 TestFlight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare iPhone source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/elite-source"
+          ZIP=$(find . -type f -name 'FreeViewElite-272-iPhone-Source*.zip' -print -quit)
+          if [[ -n "$ZIP" ]]; then
+            unzip -q "$ZIP" -d "$RUNNER_TEMP/elite-source"
+          elif [[ -f project.yml && -f Podfile && -f FreeViewElite/FreeViewElite.swift ]]; then
+            cp project.yml Podfile "$RUNNER_TEMP/elite-source/"
+            cp -R FreeViewElite "$RUNNER_TEMP/elite-source/"
+          else
+            echo '::error::Build 272 source not found. Upload the 272 source ZIP to the repository root.'
+            exit 1
+          fi
+          cd "$RUNNER_TEMP/elite-source"
+          for f in project.yml Podfile FreeViewElite/FreeViewElite.swift; do
+            if [[ ! -f "$f" ]]; then echo "::error::Missing $f"; exit 1; fi
+          done
+          if ! grep -q "CURRENT_PROJECT_VERSION: '272'" project.yml; then
+            echo '::error::Wrong source version. Replace extracted older source with build 272.'
+            exit 1
+          fi
+      - name: Install project tools
+        run: |
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          command -v pod >/dev/null || brew install cocoapods
+          xcodebuild -version
+          pod --version
+      - name: Add required app icons and orientations
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/elite-source"
+          python3 - <<'PYCODE'
+          import json, struct, zlib
+          from pathlib import Path
+          assets = Path('FreeViewElite/Assets.xcassets')
+          icons = assets / 'AppIcon.appiconset'
+          icons.mkdir(parents=True, exist_ok=True)
+          info = {'author': 'xcode', 'version': 1}
+          (assets / 'Contents.json').write_text(json.dumps({'info': info}))
+          # Opaque RGB icon: dark navy background, cyan TV outline, white play symbol.
+          def png(size):
+              rows = []
+              for y in range(size):
+                  row = bytearray([0])
+                  for x in range(size):
+                      a, b = (x+.5)/size, (y+.5)/size
+                      c = (14, 25, 45)
+                      if .16 <= a <= .84 and .23 <= b <= .73:
+                          c = (38, 195, 224) if min(a-.16,.84-a,b-.23,.73-b) < .035 else (23, 43, 68)
+                      if .42 <= a <= .65 and abs(b-.48) <= .15*(.65-a)/.23: c = (245, 250, 255)
+                      if .36 <= a <= .64 and .78 <= b <= .815: c = (38,195,224)
+                      row.extend(c)
+                  rows.append(bytes(row))
+              def chunk(t,d):
+                  return struct.pack('!I',len(d))+t+d+struct.pack('!I',zlib.crc32(t+d)&0xffffffff)
+              return bytes.fromhex('89504e470d0a1a0a')+chunk(b'IHDR',struct.pack('!2I5B',size,size,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(b''.join(rows),9))+chunk(b'IEND',b'')
+          entries = []
+          for idiom, points, scales in [('iphone',20,[2,3]),('iphone',29,[2,3]),('iphone',40,[2,3]),('iphone',60,[2,3]),('ipad',20,[1,2]),('ipad',29,[1,2]),('ipad',40,[1,2]),('ipad',76,[1,2]),('ipad',83.5,[2]),('ios-marketing',1024,[1])]:
+              for scale in scales:
+                  n = int(points*scale)
+                  fn = f'icon-{n}.png'
+                  if not (icons/fn).exists(): (icons/fn).write_bytes(png(n))
+                  entries.append({'idiom':idiom,'size':f'{points}x{points}','scale':f'{scale}x','filename':fn})
+          (icons/'Contents.json').write_text(json.dumps({'images':entries,'info':info}))
+          p = Path('project.yml')
+          s = p.read_text().replace('com.freeviewelite.nativeplayer','com.blbaeten.freeviewtv')
+          s = s.replace('        GENERATE_INFOPLIST_FILE: YES','        GENERATE_INFOPLIST_FILE: YES\n        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon\n        TARGETED_DEVICE_FAMILY: "1,2"\n        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"\n        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"')
+          # Explicit plist arrays avoid ambiguity in generated build settings.
+          s = s.replace('    settings:\n','    info:\n      path: FreeViewElite/Info.plist\n      properties:\n        CFBundleDisplayName: FreeView Elite\n        UILaunchScreen: {}\n        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]\n        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]\n    settings:\n')
+          p.write_text(s)
+          PYCODE
+      - name: Generate project
+        run: |
+          cd "$RUNNER_TEMP/elite-source"
+          xcodegen generate
+      - name: Install player dependency
+        run: |
+          cd "$RUNNER_TEMP/elite-source"
+          pod install --repo-update
+      - name: Import Apple signing assets and validate profile
+        env:
+          CERT: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          test -n "$CERT" && test -n "$PROFILE" || { echo '::error::Certificate or provisioning profile secret is empty'; exit 1; }
+          printf '%s' "$CERT" | base64 -D > elite.p12
+          printf '%s' "$PROFILE" | base64 -D > elite.mobileprovision
+          security cms -D -i elite.mobileprovision > elite-profile.plist
+          python3 - <<'PYCODE'
+          import plistlib, os, datetime
+          from pathlib import Path
+          p = plistlib.loads(Path('elite-profile.plist').read_bytes())
+          team = p['TeamIdentifier'][0]
+          app = p['Entitlements']['application-identifier']
+          bundle = 'com.blbaeten.freeviewtv'
+          if app.split('.', 1)[1] != bundle:
+              raise SystemExit('::error::Provisioning profile bundle ID '+app.split('.', 1)[1]+' does not match '+bundle)
+          if p.get('ProvisionedDevices') or p.get('ProvisionsAllDevices') or p['Entitlements'].get('get-task-allow'):
+              raise SystemExit('::error::An App Store distribution provisioning profile is required')
+          if p['ExpirationDate'] <= datetime.datetime.utcnow():
+              raise SystemExit('::error::Provisioning profile has expired')
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              f.write(f"ELITE_TEAM={team}\nELITE_PROFILE={p['UUID']}\n")
+          options = dict(method='app-store-connect', signingStyle='manual', teamID=team, signingCertificate='Apple Distribution', provisioningProfiles={bundle:p['UUID']}, manageAppVersionAndBuildNumber=False)
+          Path('elite-export.plist').write_bytes(plistlib.dumps(options))
+          print('Provisioning profile passed validation')
+          PYCODE
+          UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' elite-profile.plist)
+          for DIR in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$DIR"
+            cp elite.mobileprovision "$DIR/$UUID.mobileprovision"
+          done
+          KEYCHAIN="$RUNNER_TEMP/elite-signing.keychain-db"
+          PASSWORD=$(openssl rand -hex 24)
+          security create-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security import elite.p12 -P "$CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" "$HOME/Library/Keychains/login.keychain-db"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$PASSWORD" "$KEYCHAIN" >/dev/null
+          security find-identity -v -p codesigning "$KEYCHAIN" | grep 'Apple Distribution' || { echo '::error::No valid Apple Distribution signing identity'; exit 1; }
+          rm -f elite.p12
+      - name: Configure app target signing
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/elite-source"
+          ruby -rxcodeproj - <<'RUBY'
+          project = Xcodeproj::Project.open('FreeViewElite.xcodeproj')
+          target = project.targets.find { |t| t.name == 'FreeViewElite' }
+          abort 'App target not found' unless target
+          target.build_configurations.each do |config|
+            s = config.build_settings
+            s['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.blbaeten.freeviewtv'
+            s['CODE_SIGN_STYLE'] = 'Manual'
+            s['DEVELOPMENT_TEAM'] = ENV.fetch('ELITE_TEAM')
+            s['CODE_SIGN_IDENTITY'] = 'Apple Distribution'
+            s['PROVISIONING_PROFILE_SPECIFIER'] = ENV.fetch('ELITE_PROFILE')
+          end
+          project.save
+          RUBY
+      - name: Archive signed iPhone app
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/elite-source"
+          xcodebuild -workspace FreeViewElite.xcworkspace -scheme FreeViewElite -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Elite.xcarchive" archive 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: Verify archived app metadata
+        run: |
+          python3 - <<'PYCODE'
+          import os, plistlib, subprocess, re
+          from pathlib import Path
+          app = Path(os.environ['RUNNER_TEMP']) / 'Elite.xcarchive/Products/Applications/FreeViewElite.app'
+          p = plistlib.loads((app/'Info.plist').read_bytes())
+          assert p['CFBundleIdentifier'] == 'com.blbaeten.freeviewtv'
+          required = {'UIInterfaceOrientationPortrait','UIInterfaceOrientationPortraitUpsideDown','UIInterfaceOrientationLandscapeLeft','UIInterfaceOrientationLandscapeRight'}
+          assert required <= set(p.get('UISupportedInterfaceOrientations~ipad', [])), 'Missing iPad orientations'
+          assert p.get('UISupportedInterfaceOrientations'), 'Missing iPhone orientations'
+          sizes = set()
+          for f in app.glob('*.png'):
+              result = subprocess.run(['/usr/bin/sips', '-g', 'pixelWidth', '-g', 'pixelHeight', str(f)], capture_output=True, text=True)
+              w = re.search(r'pixelWidth:\s*(\d+)', result.stdout)
+              h = re.search(r'pixelHeight:\s*(\d+)', result.stdout)
+              if result.returncode == 0 and w and h:
+                  sizes.add((int(w.group(1)), int(h.group(1))))
+                  print(f'{f.name}: {w.group(1)}x{h.group(1)}')
+              else:
+                  print(f'Could not inspect {f.name}: {result.stderr}')
+          assert {(120,120),(152,152)} <= sizes, f'Missing required icons; found {sizes}'
+          print('Archive icon sizes and orientations validated')
+          PYCODE
+      - name: Export signed IPA
+        run: |
+          set -euo pipefail
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Elite.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/elite-export.plist" -exportPath "$RUNNER_TEMP/elite-export" 2>&1 | tee "$RUNNER_TEMP/export.log"
+          test -f "$RUNNER_TEMP/elite-export/FreeViewElite.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FreeViewElite-272-signed
+          path: ${{ runner.temp }}/elite-export/*.ipa
+      - name: Upload to App Store Connect for TestFlight
+        env:
+          API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          API_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+          API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          KEYFILE="$HOME/.appstoreconnect/private_keys/AuthKey_${API_KEY_ID}.p8"
+          trap 'rm -f "$KEYFILE"' EXIT
+          python3 - <<'PYCODE'
+          import os, base64
+          from pathlib import Path
+          key = os.environ['API_PRIVATE_KEY'].strip().replace('\\n', '\n')
+          if 'BEGIN PRIVATE KEY' not in key:
+              key = base64.b64decode(key).decode()
+          if 'BEGIN PRIVATE KEY' not in key:
+              raise SystemExit('::error::Invalid App Store Connect API private key format')
+          Path.home().joinpath('.appstoreconnect/private_keys/AuthKey_'+os.environ['API_KEY_ID']+'.p8').write_text(key+'\n')
+          PYCODE
+          xcrun altool --upload-app --type ios -f "$RUNNER_TEMP/elite-export/FreeViewElite.ipa" --apiKey "$API_KEY_ID" --apiIssuer "$API_ISSUER"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-signing-build-logs
+          path: |
+            ${{ runner.temp }}/build.log
+            ${{ runner.temp }}/export.log
+          if-no-files-found: ignore
+      - name: Clean signing files
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/elite-signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/elite.p12" "$RUNNER_TEMP/elite.mobileprovision" "$RUNNER_TEMP/elite-profile.plist"
