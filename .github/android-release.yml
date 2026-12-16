@@ -1,0 +1,84 @@
+name: Elite Vision Android Release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Uploaded Android build number (e.g. 367)"
+        required: true
+        default: "367"
+        type: string
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      BUILD_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare exact source
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_VERSION" =~ ^[1-9][0-9]{2,6}$ ]] || { echo "Invalid build number"; exit 1; }
+          zipfile=$(find . -type f -name "EliteVision-${BUILD_VERSION}-Android-Project.zip" -print -quit)
+          test -n "$zipfile" || { echo '::error::Upload the exact Android source ZIP first'; exit 1; }
+          unzip -q "$zipfile" -d "$RUNNER_TEMP/elite-release"
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          gradle -p "$RUNNER_TEMP/elite-release" :app:assembleRelease --stacktrace
+      - name: Verify package and version
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$RUNNER_TEMP/elite-release/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/elite-release-badging.txt"
+          grep -F "name='com.freeview.tv'" "$RUNNER_TEMP/elite-release-badging.txt"
+          grep -F "versionCode='$BUILD_VERSION'" "$RUNNER_TEMP/elite-release-badging.txt"
+          grep -F "versionName='$BUILD_VERSION.0'" "$RUNNER_TEMP/elite-release-badging.txt"
+      - name: Sign and verify APK
+        env:
+          SIGNING_BUNDLE: ${{ secrets.FREEVIEW_SIGNING }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_BUNDLE" || { echo '::error::Existing FREEVIEW_SIGNING secret required'; exit 1; }
+          export SIGNING_PASSWORD="$(printf '%s\n' "$SIGNING_BUNDLE" | head -n 1 | tr -d '\r')"
+          echo "::add-mask::$SIGNING_PASSWORD"
+          KEY="$RUNNER_TEMP/elite-release.p12"
+          trap 'rm -f "$KEY"' EXIT
+          umask 077
+          printf '%s\n' "$SIGNING_BUNDLE" | tail -n +2 | tr -d '\r\n ' | base64 -d > "$KEY"
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$TOOLS/zipalign" -f 4 "$RUNNER_TEMP/elite-release/app/build/outputs/apk/release/app-release-unsigned.apk" "$RUNNER_TEMP/elite-release-aligned.apk"
+          "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias freeview --ks-pass env:SIGNING_PASSWORD --out "$RUNNER_TEMP/EliteVision-release.apk" "$RUNNER_TEMP/elite-release-aligned.apk"
+          "$TOOLS/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/EliteVision-release.apk"
+      - name: Publish verified APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)
+          if [[ "$latest" =~ ^v([0-9]+)$ ]] && (( 10#${BASH_REMATCH[1]} > 10#$BUILD_VERSION )); then echo "Refusing to replace a newer release"; exit 1; fi
+          cp "$RUNNER_TEMP/EliteVision-release.apk" "$RUNNER_TEMP/FreeViewTV.apk"
+          if gh release view "v$BUILD_VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "v$BUILD_VERSION" "$RUNNER_TEMP/FreeViewTV.apk" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "v$BUILD_VERSION" --latest --draft=false --prerelease=false --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "v$BUILD_VERSION" "$RUNNER_TEMP/FreeViewTV.apk" --target "$GITHUB_SHA" --title "Elite Vision $BUILD_VERSION" --notes "Signed Android and Firestick build $BUILD_VERSION" --latest --repo "$GITHUB_REPOSITORY"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EliteVision-${{ inputs.version }}-APK
+          path: ${{ runner.temp }}/EliteVision-release.apk
+          if-no-files-found: error
