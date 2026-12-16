@@ -24,7 +24,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -36,7 +36,7 @@ jobs:
           zipfile=$(find . -type f -name "EliteVision-${BUILD_VERSION}-Android-Project.zip" -print -quit)
           test -n "$zipfile" || { echo '::error::Upload the exact Android source ZIP first'; exit 1; }
           unzip -q "$zipfile" -d "$RUNNER_TEMP/elite-release"
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          
           gradle -p "$RUNNER_TEMP/elite-release" :app:assembleRelease --stacktrace
       - name: Verify package and version
         shell: bash
