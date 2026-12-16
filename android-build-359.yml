@@ -1,0 +1,74 @@
+name: Elite Vision Android 359
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare exact source
+        shell: bash
+        run: |
+          set -euo pipefail
+          zipfile=$(find . -type f -name 'EliteVision-359-Android-Project.zip' -print -quit)
+          test -n "$zipfile" || { echo '::error::Upload EliteVision-359-Android-Project.zip first'; exit 1; }
+          unzip -q "$zipfile" -d "$RUNNER_TEMP/elite359"
+          sed -i "s/versionName '359'/versionName '359.0'/" "$RUNNER_TEMP/elite359/app/build.gradle"
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          gradle -p "$RUNNER_TEMP/elite359" :app:assembleRelease --stacktrace
+      - name: Verify package and version
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$RUNNER_TEMP/elite359/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/elite359-badging.txt"
+          grep -F "name='com.freeview.tv'" "$RUNNER_TEMP/elite359-badging.txt"
+          grep -F "versionCode='359'" "$RUNNER_TEMP/elite359-badging.txt"
+          grep -F "versionName='359.0'" "$RUNNER_TEMP/elite359-badging.txt"
+      - name: Sign and verify APK
+        env:
+          SIGNING_BUNDLE: ${{ secrets.FREEVIEW_SIGNING }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_BUNDLE" || { echo '::error::Existing FREEVIEW_SIGNING secret required'; exit 1; }
+          export SIGNING_PASSWORD="$(printf '%s\n' "$SIGNING_BUNDLE" | head -n 1 | tr -d '\r')"
+          echo "::add-mask::$SIGNING_PASSWORD"
+          KEY="$RUNNER_TEMP/elite359.p12"
+          trap 'rm -f "$KEY"' EXIT
+          umask 077
+          printf '%s\n' "$SIGNING_BUNDLE" | tail -n +2 | tr -d '\r\n ' | base64 -d > "$KEY"
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$TOOLS/zipalign" -f 4 "$RUNNER_TEMP/elite359/app/build/outputs/apk/release/app-release-unsigned.apk" "$RUNNER_TEMP/elite359-aligned.apk"
+          "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias freeview --ks-pass env:SIGNING_PASSWORD --out "$RUNNER_TEMP/EliteVision-359.apk" "$RUNNER_TEMP/elite359-aligned.apk"
+          "$TOOLS/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/EliteVision-359.apk"
+      - name: Publish verified APK to release v359
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/EliteVision-359.apk" "$RUNNER_TEMP/FreeViewTV.apk"
+          if gh release view v359 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload v359 "$RUNNER_TEMP/FreeViewTV.apk" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit v359 --latest --draft=false --prerelease=false --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create v359 "$RUNNER_TEMP/FreeViewTV.apk" --target "$GITHUB_SHA" --title "Elite Vision 359" --notes "Signed Android and Firestick build 359" --latest --repo "$GITHUB_REPOSITORY"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EliteVision-359-APK
+          path: ${{ runner.temp }}/EliteVision-359.apk
+          if-no-files-found: error
