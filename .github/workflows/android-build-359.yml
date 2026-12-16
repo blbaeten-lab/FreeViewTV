@@ -13,7 +13,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - name: Check preinstalled Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d "$ANDROID_HOME"
+          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
+          fi
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -25,7 +34,6 @@ jobs:
           test -n "$zipfile" || { echo '::error::Upload EliteVision-359-Android-Project.zip first'; exit 1; }
           unzip -q "$zipfile" -d "$RUNNER_TEMP/elite359"
           sed -i "s/versionName '359'/versionName '359.0'/" "$RUNNER_TEMP/elite359/app/build.gradle"
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
           gradle -p "$RUNNER_TEMP/elite359" :app:assembleRelease --stacktrace
       - name: Verify package and version
         shell: bash
