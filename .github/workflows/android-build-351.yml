@@ -2,7 +2,7 @@ name: Elite Vision Android 351
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -24,6 +24,7 @@ jobs:
           zipfile=$(find . -type f -name 'EliteVision-351-Android-Project.zip' -print -quit)
           test -n "$zipfile" || { echo '::error::Upload EliteVision-351-Android-Project.zip first'; exit 1; }
           unzip -q "$zipfile" -d "$RUNNER_TEMP/elite351"
+          sed -i "s/versionName '351'/versionName '351.0'/" "$RUNNER_TEMP/elite351/app/build.gradle"
           sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
           gradle -p "$RUNNER_TEMP/elite351" :app:assembleRelease --stacktrace
       - name: Verify package and version
@@ -35,6 +36,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/elite351-badging.txt"
           grep -F "name='com.freeview.tv'" "$RUNNER_TEMP/elite351-badging.txt"
           grep -F "versionCode='351'" "$RUNNER_TEMP/elite351-badging.txt"
+          grep -F "versionName='351.0'" "$RUNNER_TEMP/elite351-badging.txt"
       - name: Sign and verify APK
         env:
           SIGNING_BUNDLE: ${{ secrets.FREEVIEW_SIGNING }}
@@ -52,6 +54,19 @@ jobs:
           "$TOOLS/zipalign" -f 4 "$RUNNER_TEMP/elite351/app/build/outputs/apk/release/app-release-unsigned.apk" "$RUNNER_TEMP/elite351-aligned.apk"
           "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias freeview --ks-pass env:SIGNING_PASSWORD --out "$RUNNER_TEMP/EliteVision-351.apk" "$RUNNER_TEMP/elite351-aligned.apk"
           "$TOOLS/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/EliteVision-351.apk"
+      - name: Publish verified APK to release v351
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/EliteVision-351.apk" "$RUNNER_TEMP/FreeViewTV.apk"
+          if gh release view v351 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload v351 "$RUNNER_TEMP/FreeViewTV.apk" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit v351 --latest --draft=false --prerelease=false --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create v351 "$RUNNER_TEMP/FreeViewTV.apk" --target "$GITHUB_SHA" --title "Elite Vision 351" --notes "Signed Android and Firestick build 351" --latest --repo "$GITHUB_REPOSITORY"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: EliteVision-351-APK
