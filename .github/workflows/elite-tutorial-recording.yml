@@ -1,0 +1,124 @@
+name: Elite Vision - record real Home tutorial
+on:
+  workflow_dispatch:
+    inputs:
+      narrate:
+        description: 'Generate ElevenLabs narration (uses API credits)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  record-home:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      DEMO_DIR: ${{ runner.temp }}/elite-tutorial
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare app and recording script
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$DEMO_DIR/source" "$DEMO_DIR/output"
+          mapfile -t zips < <(find . -type f -name 'EliteVision-3828-Android-Project.zip')
+          test "${#zips[@]}" -eq 1 || { echo 'Upload exactly one EliteVision-3828-Android-Project.zip'; exit 1; }
+          unzip -tq "${zips[0]}"
+          unzip -q "${zips[0]}" -d "$DEMO_DIR/source"
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          gradle -p "$DEMO_DIR/source" :app:assembleDebug --stacktrace
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          cat > "$DEMO_DIR/record.py" <<'PY'
+          import json, os, pathlib, re, subprocess, time, urllib.request, urllib.parse, xml.etree.ElementTree as ET
+          root = pathlib.Path(os.environ['DEMO_DIR']); out = root/'output'; work = root/'clips'; work.mkdir(exist_ok=True)
+          def run(*args, **kw): return subprocess.run(args, check=True, **kw)
+          def adb(*args): return run('adb', *args)
+          def probe(p): return float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=nw=1:nk=1',str(p)], text=True).strip())
+          def ui():
+              adb('shell','uiautomator','dump','/sdcard/elite-ui.xml')
+              return ET.fromstring(subprocess.check_output(['adb','shell','cat','/sdcard/elite-ui.xml']))
+          def focused(label):
+              return any(n.get('focused')=='true' and n.get('text','').strip().casefold()==label.casefold() for n in ui().iter('node'))
+          lessons = [
+            ('Live TV', 'Welcome to Elite Vision. Select Live TV to open your television guide and browse channels from your own authorized playlist.'),
+            ('Movies', 'Choose Movies to browse your movie library. Select a title to see its description and available playback options.'),
+            ('TV Series', 'Choose TV Series to browse shows, select seasons and episodes, and resume viewing.'),
+            ('+ Playlists', 'Use Playlists to connect your own authorized media sources. You can add a supported playlist or sign in with your provider details.'),
+            ('App Update', 'App Update checks for a newer version of Elite Vision. Review the available version before installing an update.'),
+            ('Tutorials', 'Tutorials opens the Learning Center. Find instructions and guided tours for the app, settings and remote control.')]
+          narrate = os.environ.get('NARRATE','false').lower()=='true'
+          key = os.environ.get('ELEVENLABS_API_KEY',''); voice = os.environ.get('ELEVENLABS_VOICE_ID','')
+          if narrate and (not key or not re.fullmatch(r'[A-Za-z0-9_-]+',voice)):
+              raise SystemExit('Narration requires ELEVENLABS_API_KEY and ELEVENLABS_VOICE_ID repository secrets.')
+          adb('install','-r',str(root/'source/app/build/outputs/apk/debug/app-debug.apk'))
+          adb('shell','pm','clear','com.freeview.tv')
+          adb('shell','am','start','-W','-n','com.freeview.tv/.MainActivity')
+          for attempt in range(12):
+              tree=ui()
+              if any(n.get('text','').strip().casefold()=='live tv' for n in tree.iter('node')): break
+              time.sleep(2)
+          else: raise SystemExit('Home screen not found; check emulator screenshot.')
+          for _ in range(7): adb('shell','input','keyevent','KEYCODE_DPAD_UP')
+          parts=[]; captions=[]; offset=0.0
+          for i,(label,script) in enumerate(lessons):
+              audio=work/f'{i}.mp3'; raw=work/f'{i}-raw.mp4'; clip=work/f'{i}.mp4'
+              duration=12
+              if narrate:
+                  req=urllib.request.Request('https://api.elevenlabs.io/v1/text-to-speech/'+urllib.parse.quote(voice,safe='')+'?output_format=mp3_44100_128',data=json.dumps({'text':script,'model_id':'eleven_multilingual_v2'}).encode(),headers={'xi-api-key':key,'Content-Type':'application/json','Accept':'audio/mpeg'},method='POST')
+                  with urllib.request.urlopen(req,timeout=90) as response: audio.write_bytes(response.read())
+                  duration=max(12,int(probe(audio)+3.99))
+              remote=f'/sdcard/elite-home-{i}.mp4'
+              capture=subprocess.Popen(['adb','shell','screenrecord','--size','1280x720','--bit-rate','4000000','--time-limit',str(duration),remote])
+              try:
+                  time.sleep(1)
+                  if i: adb('shell','input','keyevent','KEYCODE_DPAD_DOWN')
+                  if not focused(label): raise RuntimeError('Expected focused Home option: '+label)
+                  if capture.wait(timeout=duration+20): raise RuntimeError('screenrecord failed')
+              finally:
+                  if capture.poll() is None: capture.terminate(); capture.wait(timeout=10)
+              adb('pull',remote,str(raw)); adb('shell','rm',remote)
+              actual=probe(raw)
+              if actual<3: raise RuntimeError('Recording too short')
+              if narrate and actual<probe(audio)+1: raise RuntimeError('Recording shorter than narration')
+              cmd=['ffmpeg','-v','error','-y','-i',str(raw)]
+              cmd+=['-i',str(audio)] if narrate else ['-f','lavfi','-i','anullsrc=r=44100:cl=stereo']
+              cmd+=['-map','0:v:0','-map','1:a:0','-vf','fps=30,format=yuv420p','-c:v','libx264','-preset','fast','-af','adelay=1000:all=1,apad','-c:a','aac','-ar','44100','-ac','2','-t',str(actual),str(clip)]
+              run(*cmd); parts.append(clip); captions.append((offset+1,offset+actual,script)); offset+=probe(clip)
+          concat=work/'concat.txt'; concat.write_text(''.join(f"file '{p.name}'\n" for p in parts))
+          run('ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',str(concat),'-c','copy',str(out/'home-walkthrough.mp4'))
+          def stamp(s):
+              ms=round(s*1000); h,ms=divmod(ms,3600000); m,ms=divmod(ms,60000); sec,ms=divmod(ms,1000); return f'{h:02}:{m:02}:{sec:02},{ms:03}'
+          (out/'home-walkthrough.srt').write_text('\n'.join(f'{i+1}\n{stamp(a)} --> {stamp(b)}\n{t}\n' for i,(a,b,t) in enumerate(captions)))
+          (out/'narration-script.txt').write_text('\n\n'.join(f'{a}: {b}' for a,b in lessons))
+          (out/'README.txt').write_text('Real emulator footage of the Home page with remote-focus navigation. No customer playlist, live channels or personal information. Narration: '+('ElevenLabs' if narrate else 'off; captions supplied')+'. This pilot demonstrates Home navigation highlights, not all destination screens. Review before importing into the Learning Center.\n')
+          PY
+      - name: Record actual app on Android TV emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          NARRATE: ${{ inputs.narrate }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+        with:
+          api-level: 33
+          target: android-tv
+          arch: x86_64
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
+          disable-animations: true
+          script: python3 "$DEMO_DIR/record.py"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EliteVision-real-home-tutorial
+          path: ${{ runner.temp }}/elite-tutorial/output/
+          if-no-files-found: error
