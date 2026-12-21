@@ -1,0 +1,75 @@
+name: Elite Vision Android 3797
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare exact source and verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t ZIPFILES < <(find . -type f -name 'EliteVision-3797-Android-Project.zip')
+          test "${#ZIPFILES[@]}" -eq 1 || { echo '::error::Upload exactly one EliteVision-3797-Android-Project.zip'; exit 1; }
+          unzip -tq "${ZIPFILES[0]}"
+          unzip -q "${ZIPFILES[0]}" -d "$RUNNER_TEMP/elite3797"
+          cd "$RUNNER_TEMP/elite3797"
+          bash tools/test-source-preflight.sh
+          python3 tests/apk_verification3789.py
+          bash tools/run-regression.sh | tee "$RUNNER_TEMP/elite3797-regression.txt"
+      - name: Compile Android APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          gradle -p "$RUNNER_TEMP/elite3797" :app:assembleRelease --stacktrace
+      - name: Verify APK metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$RUNNER_TEMP/elite3797/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/elite3797-badging.txt"
+          python3 "$RUNNER_TEMP/elite3797/tools/verify-apk.py" "$RUNNER_TEMP/elite3797-badging.txt" 3797
+      - name: Sign and verify APK
+        env:
+          SIGNING_BUNDLE: ${{ secrets.FREEVIEW_SIGNING }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_BUNDLE" || { echo '::error::Existing FREEVIEW_SIGNING secret required'; exit 1; }
+          export SIGNING_PASSWORD="$(printf '%s\n' "$SIGNING_BUNDLE" | head -n 1 | tr -d '\r')"
+          test -n "$SIGNING_PASSWORD"
+          echo "::add-mask::$SIGNING_PASSWORD"
+          KEY="$RUNNER_TEMP/elite3797.p12"
+          trap 'rm -f "$KEY"' EXIT
+          umask 077
+          printf '%s\n' "$SIGNING_BUNDLE" | tail -n +2 | tr -d '\r\n ' | base64 -d > "$KEY"
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$TOOLS/zipalign" -f 4 "$RUNNER_TEMP/elite3797/app/build/outputs/apk/release/app-release-unsigned.apk" "$RUNNER_TEMP/elite3797-aligned.apk"
+          "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias freeview --ks-pass env:SIGNING_PASSWORD --out "$RUNNER_TEMP/EliteVision-3797.apk" "$RUNNER_TEMP/elite3797-aligned.apk"
+          "$TOOLS/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/EliteVision-3797.apk" | tee "$RUNNER_TEMP/elite3797-signature.txt"
+          "$TOOLS/zipalign" -c 4 "$RUNNER_TEMP/EliteVision-3797.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EliteVision-3797-APK
+          path: ${{ runner.temp }}/EliteVision-3797.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: EliteVision-3797-validation
+          path: ${{ runner.temp }}/elite3797-*.txt
+          if-no-files-found: ignore
