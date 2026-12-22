@@ -1,0 +1,469 @@
+name: Elite Vision - Detailed tutorials V12
+on:
+  workflow_dispatch:
+    inputs:
+      renderer:
+        description: Emulator software graphics renderer
+        type: choice
+        options: [swiftshader, swangle, software]
+        default: swiftshader
+      chapter:
+        description: 'Choose tutorial section (all uses more runner minutes)'
+        type: choice
+        options: [all, home, live, movies, series, settings, playlists, help]
+        default: home
+permissions:
+  contents: read
+jobs:
+  record-home:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    steps:
+      - name: Initialize recording directory
+        shell: bash
+        run: echo "DEMO_DIR=$RUNNER_TEMP/elite-tutorial" >> "$GITHUB_ENV"
+      - name: Install and test free local AI narration
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng libsndfile1 ffmpeg
+          python3 -m venv "$DEMO_DIR-voice"
+          "$DEMO_DIR-voice/bin/python" -m pip install --upgrade pip
+          "$DEMO_DIR-voice/bin/python" -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          "$DEMO_DIR-voice/bin/python" -m pip install 'kokoro==0.9.4' soundfile
+          mkdir -p "$DEMO_DIR/output"
+          cat > "$DEMO_DIR/voice.py" <<'PY'
+          import numpy as np, soundfile as sf, torch, sys
+          from kokoro import KPipeline
+          torch.set_num_threads(2)
+          pipeline = KPipeline(lang_code='a', repo_id='hexgrad/Kokoro-82M', device='cpu')
+          chunks = [audio.detach().cpu().numpy() for _, _, audio in pipeline(sys.argv[1], voice='af_heart', speed=0.95) if audio is not None]
+          if not chunks:
+              raise RuntimeError('Kokoro produced no audio')
+          samples = np.concatenate(chunks)
+          if not np.isfinite(samples).all() or np.max(np.abs(samples)) < 0.001:
+              raise RuntimeError('Kokoro produced invalid or silent audio')
+          sf.write(sys.argv[2], samples, 24000, subtype='PCM_16')
+          PY
+          "$DEMO_DIR-voice/bin/python" "$DEMO_DIR/voice.py" 'Welcome to Elite Vision. Learn how to use your entertainment guide.' "$DEMO_DIR/output/voice-preview.wav"
+          ffprobe -v error -show_entries format=duration "$DEMO_DIR/output/voice-preview.wav"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Setup Android SDK (supported packages only)
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools emulator'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare app and recording script
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$DEMO_DIR/source" "$DEMO_DIR/output"
+          mapfile -t zips < <(find . -type f -name 'EliteVision-3828-Android-Project.zip')
+          test "${#zips[@]}" -eq 1 || { echo 'Upload exactly one EliteVision-3828-Android-Project.zip'; exit 1; }
+          unzip -tq "${zips[0]}"
+          unzip -q "${zips[0]}" -d "$DEMO_DIR/source"
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          gradle -p "$DEMO_DIR/source" :app:assembleDebug --stacktrace
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          cat > "$DEMO_DIR/record.py" <<'PY'
+          import json, os, pathlib, re, subprocess, time, xml.etree.ElementTree as ET, struct, threading
+          root = pathlib.Path(os.environ['DEMO_DIR']); out = root/'output'; work = root/'clips'; work.mkdir(exist_ok=True)
+          def run(*args, **kw): return subprocess.run(args, check=True, **kw)
+          def adb(*args): return run('adb', *args, timeout=30)
+          def probe(p): return float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=nw=1:nk=1',str(p)], text=True).strip())
+          def ui():
+              adb('shell','uiautomator','dump','/sdcard/elite-ui.xml')
+              return ET.fromstring(subprocess.check_output(['adb','shell','cat','/sdcard/elite-ui.xml'],timeout=15))
+          def normalize(value): return ' '.join(value.split()).casefold()
+          def node_label(node): return normalize(node.get('text','') or node.get('content-desc',''))
+          def focused_label(tree):
+              for n in tree.iter('node'):
+                  if n.get('focused')=='true':
+                      if node_label(n): return node_label(n)
+                      for child in n.iter('node'):
+                          if node_label(child): return node_label(child)
+              return ''
+          def diagnostic(tag):
+              try:
+                  with (out/f'{tag}.png').open('wb') as f: run('adb','exec-out','screencap','-p',stdout=f)
+                  tree=ui(); ET.ElementTree(tree).write(out/f'{tag}.xml',encoding='utf-8')
+              except Exception as e: print('Diagnostic capture:',e,flush=True)
+          def home_nodes(tree):
+              result={}
+              for n in tree.iter('node'):
+                  label=node_label(n)
+                  if label not in {normalize(x[0]) for x in lessons}: continue
+                  if n.get('package')!='com.freeview.tv' or n.get('clickable')!='true' or n.get('enabled')!='true': continue
+                  coords=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
+                  if len(coords)==4 and coords[2]>coords[0] and coords[3]>coords[1]: result[label]=coords
+              return result
+          def return_home():
+              adb('shell','am','force-stop','com.freeview.tv')
+              adb('shell','am','start','-W','-n','com.freeview.tv/.MainActivity')
+              for attempt in range(15):
+                  nodes=home_nodes(ui())
+                  if normalize('Live TV') in nodes and normalize('Movies') in nodes: return
+                  time.sleep(1)
+              raise RuntimeError('Home controls not found')
+          def locate_option(label):
+              for attempt in range(6):
+                  nodes=home_nodes(ui())
+                  if normalize(label) in nodes: return nodes[normalize(label)]
+                  # Scroll the real Home sidebar via remote if the option is offscreen.
+                  adb('shell','input','keyevent','KEYCODE_DPAD_DOWN')
+                  time.sleep(.4)
+              raise RuntimeError('Home option not visible: '+label)
+          def demonstrate(label,bounds):
+              target=normalize(label)
+              # TV buttons are normally activated through remote focus and DPAD_CENTER.
+              for attempt in range(12):
+                  tree=ui()
+                  if focused_label(tree)==target:
+                      adb('shell','input','keyevent','KEYCODE_DPAD_CENTER')
+                      break
+                  nodes=home_nodes(tree)
+                  current=nodes.get(focused_label(tree))
+                  desired=nodes.get(target)
+                  if not desired: raise RuntimeError('Home button disappeared: '+label)
+                  if current:
+                      direction='KEYCODE_DPAD_DOWN' if desired[1]>current[1] else 'KEYCODE_DPAD_UP'
+                      adb('shell','input','keyevent',direction)
+                  else:
+                      adb('shell','input','keyevent','KEYCODE_DPAD_DOWN')
+                  time.sleep(.3)
+              else:
+                  # Touch fallback for emulator configurations which support it.
+                  x1,y1,x2,y2=bounds
+                  adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2))
+              for attempt in range(5):
+                  time.sleep(1)
+                  tree=ui()
+                  labels={node_label(n) for n in tree.iter('node') if node_label(n)}
+                  home=home_nodes(tree)
+                  if len(home)<6 or labels!=before_labels:
+                      diagnostic('destination-'+re.sub(r'[^a-z0-9]+','-',target))
+                      return
+              raise RuntimeError('No visible page transition for '+label)
+          def capture_host(raw,duration,index):
+              frames=work/f'frames-{index}'; frames.mkdir(exist_ok=True)
+              times=[]; begin=time.monotonic()
+              while time.monotonic()-begin<duration:
+                  t=time.monotonic()-begin
+                  try:
+                      data=subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=8)
+                      if len(data)<100 or not data.startswith(b'\x89PNG\r\n\x1a\n'): raise ValueError('Invalid PNG')
+                      path=frames/f'{len(times):05}.png'; path.write_bytes(data); times.append((t,path))
+                  except Exception as e: print('Frame skipped:',e,flush=True)
+                  time.sleep(.08)
+              if len(times)<2:
+                  diagnostic('capture-failure'); raise RuntimeError('Not enough real emulator frames')
+              if not any(frame_is_visible(path.read_bytes()) for _,path in (times[0],times[len(times)//2],times[-1])):
+                  raise RuntimeError('Capture contains only blank sampled frames')
+              listing=frames/'frames.txt'
+              lines=[]
+              for j,(t,path) in enumerate(times):
+                  next_t=times[j+1][0] if j+1<len(times) else duration
+                  lines.extend([f"file '{path.name}'",f'duration {max(.04,next_t-(t if j else 0)):.6f}'])
+              lines.append(f"file '{times[-1][1].name}'")
+              listing.write_text('\n'.join(lines)+'\n')
+              run('ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',str(listing),'-vf','scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25','-t',str(duration),'-c:v','libx264','-preset','fast','-pix_fmt','yuv420p',str(raw),timeout=duration+60)
+              (out/'capture-method.txt').write_text('Actual emulator screenshots encoded on host. Motion may be less smooth than full-rate screen recording.\n')
+          lessons = [
+            ('Live TV', 'Welcome to Elite Vision. Select Live TV to open your television guide and browse channels from your own authorized playlist.'),
+            ('Movies', 'Choose Movies to browse your movie library. Select a title to see its description and available playback options.'),
+            ('TV Series', 'Choose TV Series to browse shows, select seasons and episodes, and resume viewing.'),
+            ('+ Playlists', 'Use Playlists to connect your own authorized media sources. You can add a supported playlist or sign in with your provider details.'),
+            ('App Update', 'App Update checks for a newer version of Elite Vision. Review the available version before installing an update.'),
+            ('Tutorials', 'Tutorials opens the Learning Center. Find instructions and guided tours for the app, settings and remote control.')]
+          def install_ready():
+              apk = root/'source/app/build/outputs/apk/debug/app-debug.apk'
+              if not apk.is_file(): raise RuntimeError('APK missing: '+str(apk))
+              log = out/'adb-install.log'
+              def check(*args, timeout=20):
+                  result = subprocess.run(['adb', *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=timeout)
+                  with log.open('a') as f: f.write(repr(args)+'\n'+result.stdout+'\n')
+                  return result
+              last = 'emulator not ready'
+              for attempt in range(1, 7):
+                  try:
+                      stable = 0
+                      deadline = time.monotonic()+100
+                      while time.monotonic()<deadline and stable<3:
+                          state = check('get-state')
+                          boot = check('shell','getprop','sys.boot_completed')
+                          pm = check('shell','pm','path','android')
+                          ready = state.returncode==boot.returncode==pm.returncode==0 and state.stdout.strip()=='device' and boot.stdout.strip()=='1' and 'package:' in pm.stdout
+                          stable = stable+1 if ready else 0
+                          time.sleep(4)
+                      if stable<3: raise RuntimeError('ADB or package manager not stable')
+                      # Non-streaming install avoids the streamed transport used in V8.
+                      result=check('install','--no-streaming','-r',str(apk),timeout=180)
+                      if result.returncode==0 and 'Success' in result.stdout:
+                          if check('shell','pm','path','com.freeview.tv').returncode==0: return
+                      last=result.stdout.strip()
+                      if re.search(r'INSTALL_FAILED_(INVALID_APK|NO_MATCHING_ABIS|OLDER_SDK|UPDATE_INCOMPATIBLE|INSUFFICIENT_STORAGE)',last):
+                          raise ValueError(last)
+                  except ValueError: raise
+                  except Exception as e: last=str(e)
+                  print(f'Install attempt {attempt} failed: {last}',flush=True)
+                  try: check('devices','-l')
+                  except Exception: pass
+                  time.sleep(min(15,attempt*3))
+              raise RuntimeError('APK install failed after retries: '+last+'; see adb-install.log')
+          def frame_is_visible(data):
+              # Decode real PNG pixels rather than trusting a PNG header or file length.
+              result=subprocess.run(['ffmpeg','-v','error','-f','image2pipe','-i','pipe:0','-vf','scale=64:36','-frames:v','1','-pix_fmt','rgb24','-f','rawvideo','pipe:1'],input=data,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=15)
+              pixels=result.stdout
+              return result.returncode==0 and len(pixels)==64*36*3 and max(pixels)>=32 and max(pixels)-min(pixels)>=20
+
+          def check_rendering():
+              for attempt in range(6):
+                  data=subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=20)
+                  (out/f'render-check-{attempt}.png').write_bytes(data)
+                  if frame_is_visible(data):
+                      print('Rendering preflight passed: non-black screen',flush=True)
+                      return
+                  time.sleep(2)
+              raise RuntimeError('Rendering preflight failed: all screenshots black or blank. Retry with alternate renderer; see diagnostic images.')
+
+          install_ready()
+          adb('shell','wm','size','1280x720')
+          adb('shell','wm','density','160')
+          adb('shell','settings','put','system','accelerometer_rotation','0')
+          adb('shell','settings','put','system','user_rotation','0')
+          adb('shell','pm','clear','com.freeview.tv')
+          adb('shell','am','start','-W','-n','com.freeview.tv/.MainActivity')
+          for attempt in range(12):
+              tree=ui()
+              if any(n.get('text','').strip().casefold()=='live tv' for n in tree.iter('node')): break
+              time.sleep(2)
+          else:
+              diagnostic('home-not-found')
+              raise SystemExit('Home screen not found; check diagnostic artifact.')
+          (out/'display-info.txt').write_text(subprocess.check_output(['adb','shell','wm','size'],text=True)+subprocess.check_output(['adb','shell','wm','density'],text=True))
+          diagnostic('home-start')
+          check_rendering()
+          # Every route uses verified Home buttons followed by explicit non-destructive targets.
+          # Only show choices; never submit credentials, install updates or confirm deletion.
+          plans=[]
+          def add(group, name, path, speech, expect=()):
+              plans.append((group,name,path,speech,expect))
+          for label,speech in lessons:
+              add('home',label,[label],speech)
+          for group,section,search,views in [
+              ('live','Live TV','Search channels','Premium Guide combines the picture and timeline. Cinema View emphasizes a larger picture. Elite Spotlight uses channel cards. Multi-Screen lets you choose two to four channels.'),
+              ('movies','Movies','Search movies','Cinematic shows a poster row. Poster Gallery offers more covers. Detailed List emphasizes text. Featured Movie emphasizes one title. Elite Horizon offers another browsing layout.'),
+              ('series','TV Series','Search series','Series Showcase and Series Gallery emphasize artwork. Episode Browser and Season Browser organize episodes and seasons. Elite Horizon provides another browsing layout.')]:
+              add(group,'Browse',[section], 'The left column contains categories. Favorites shows saved titles or channels. The upper bar contains Settings, View, other sections, and Search. '+('The guide shows channel names, program times and a video preview. Missing schedules require an EPG source.' if group=='live' else 'Add an authorized playlist to populate the library. Select a title for details when content is available.'))
+              add(group,'View options',[section,'View'],views,('Live TV • View',) if group=='live' else ('Choose your view',))
+              add(group,'Search',[section,search],'Select Search, type a few letters or use the remote microphone if supported. The library filters matching titles. Press Back to leave search.')
+              add(group,'Favorites',[section,'Favorites'],'Favorites filters your library to saved items. Add favorites from title or channel options. An empty list means you have no matching favorites yet.')
+              if group!='live':
+                  add(group,'Continue Watching',[section,'Continue Watching'],'Continue Watching shows titles with saved playback positions. Resume playback from the title page. Your library must contain playable titles.')
+              add(group,'Settings overview',[section,'⚙ Settings'],'Settings are separated by content type. The navigation column opens settings pages; the right side contains controls. Use Back to return to browsing.')
+              add(group,'Channels visibility',[section,'⚙ Settings','Channels'], 'Use category and title visibility settings to hide unwanted entries without deleting the underlying playlist.')
+              add(group,'Playback options',[section,'⚙ Settings','Playback'],'Playback contains stability, picture quality, subtitles and audio, and text size. Live television also offers a default viewing mode.')
+              add(group,'Playback stability',[section,'⚙ Settings','Playback','Playback stability'],'Choose a buffer profile. Fast startup prioritizes getting a picture quickly. Balanced is a general starting point. Ultra Stability favors a larger recovery reserve. The other controls manage caching and automatic recovery; experimental features may require extra resources.',('Playback Stability',))
+              add(group,'Buffer profiles',[section,'⚙ Settings','Playback','Playback stability','Buffer profile'],'Compare Fast startup, Balanced and Ultra Stability here. Choose a profile for your source and connection. Reopen playback to apply the change.')
+              add(group,'Picture quality',[section,'⚙ Settings','Playback','Picture quality'],'Auto adapts to the source and network. Data saver limits resolution. HD, Full HD and 4K are upper limits, not guarantees of source quality. Reliable HD targets a smaller bandwidth budget.')
+              add(group,'Subtitles and audio',[section,'⚙ Settings','Playback','Subtitles & audio'],'Turn subtitles on or off and choose tracks when the stream provides them. Audio compatibility and resynchronization can help with playback issues. The subtitle display test checks rendering only.')
+              add(group,'Diagnostics',[section,'⚙ Settings','Diagnostics'],'Playback health describes current player status. Stream diagnostics helps investigate playback faults. Live TV also offers startup timing history and EPG diagnostics.')
+              if group!='live':
+                  add(group,'Browsing settings',[section,'⚙ Settings'],'Auto-Play Trailers controls preview playback. Trailer Sound controls its audio. Display layout changes browsing presentation. Sort titles changes order. Poster highlight changes focus visibility. Clear Continue Watching removes saved resume positions; do not confirm unless intended.')
+          add('live','Guide settings',['Live TV','⚙ Settings'],'EPG diagnostics reviews schedules. Picture size changes the preview. Guide colors and density customizes the guide. TV Layout selects viewing styles. Refresh TV guide requests fresh schedules. TV guide source lets you use an authorized XMLTV address.')
+          add('live','Guide colors and density',['Live TV','⚙ Settings','Guide colors and density'],'Channel rows controls how much fits on screen. Palette changes guide colors. The sample shows selected, current and upcoming programs. Apply saves changes.',('Guide colors and density',))
+          add('live','Guide density choices',['Live TV','⚙ Settings','Guide colors and density','Channel rows'],'Balanced offers a compromise. Compact fits more channels, and Comfort gives text more space. Choose the option that suits your television.')
+          add('live','Guide palette choices',['Live TV','⚙ Settings','Guide colors and density','Palette'],'Choose Midnight slate, Warm charcoal or Cool slate. Preview the colors and apply only when you are happy with the result.')
+          add('live','Guide source',['Live TV','⚙ Settings','TV guide source'],'Detect from saved playlists tries to find a guide address. Enter XMLTV address lets you provide a schedule URL. Only use authorized sources.')
+          add('live','Guide diagnostics',['Live TV','⚙ Settings','EPG diagnostics'],'Review whether program listings are available and matched to channels. A guide may have missing data even when the channel itself plays normally.')
+          add('live','TV Layout',['Live TV','⚙ Settings','TV Layout'],'The layout settings let you choose a different presentation for the television guide. Select a layout to suit your screen; use Done when finished.')
+          add('live','Multi-Screen selection',['Live TV','View','Multi-Screen'],'Multi-Screen lets you select two to four channels directly from the guide. The View or menu controls let you start or cancel the selection. Provider connection limits still apply. No simultaneous playback is started in this demonstration.')
+          add('settings','Personalization',['Live TV','⚙ Settings','Personalization'],'Color theme changes appearance, Display density changes spacing, and Text size adjusts readability. Restore personalization defaults returns these preferences to their original values.')
+          for control,explanation in [('Color theme','Choose a color theme that suits your television and viewing environment.'),('Display density','Comfortable provides more space, Optimized balances space and readability, and Compact fits more information.'),('Text size','Choose Standard, Large or Extra large text for viewing from across the room.')]:
+              add('settings',control,['Live TV','⚙ Settings','Personalization',control],explanation)
+          add('settings','Playlist settings',['Live TV','⚙ Settings','Playlists'],'Add a new authorized playlist or open Manage Playlists to review existing sources. Never share your playlist credentials with other people.')
+          add('settings','Personal Media',['Live TV','⚙ Settings','Personal Media'],'Personal Media lets you access your own photos, music and videos. Use the device file picker when selecting media.')
+          add('settings','Elite Ambient',['Live TV','⚙ Settings','Elite Ambient'],'Ambient preferences control the clock and display appearance when using the ambient screen.')
+          add('settings','Network',['Live TV','⚙ Settings','Network'],'Network settings describe connection options. The app depends on your network and authorized provider; device VPN configuration is separate.')
+          add('settings','Help and Maintenance',['Live TV','⚙ Settings','Help & Maintenance'],'Privacy and data, startup history, storage, backup and library health are available here. Read confirmation messages before clearing or restoring information.')
+          add('settings','Privacy and data',['Live TV','⚙ Settings','Help & Maintenance','Privacy and data'],'Layout-only backups exclude source links and viewing history. Other controls can clear saved viewing positions and startup history. Full playlist backups may contain credentials. No data is cleared in this demonstration.')
+          add('settings','App Update settings',['Live TV','⚙ Settings','App Update'],'Review the installed version and check for available updates. Install only verified releases from the trusted app publisher.')
+          for control,explanation in [('Xtream Codes','Enter the authorized server address, username and password supplied by your provider. Never reveal credentials in a recording.'),('M3U URL','Enter an authorized playlist URL and a descriptive name if requested. Do not enter private account details in a tutorial.')]:
+              add('playlists',control,['+ Playlists',control],explanation)
+          add('playlists','Local playlist file',['+ Playlists'],'The M3U or M3U8 File option opens the device file picker. Select a playlist you own or are authorized to use. This demonstration does not import a file.')
+          add('playlists','Manage Playlists',['Live TV','⚙ Settings','Playlists','Manage Playlists'],'Manage Playlists lists saved sources and their status. Select a source to review available controls, such as refresh or rename. Be careful with removal options.')
+          add('help','App Update',['App Update'],'The update screen shows installed and available versions. If an update is offered, review it before downloading and installing. This recording does not install anything.')
+          add('help','Learning Center',['Tutorials'],'The Learning Center provides recorded walkthroughs and live guided tours. Use the tutorial search, progress controls and the offline help chat. Recorded lesson availability depends on the installed release.')
+          add('help','Offline help chat',['Tutorials','Ask AI • Offline help'],'Ask a question about the app. The current offline assistant provides local instructions, not live AI answers. Avoid entering passwords or private links.')
+          add('help','Remote navigation',['Live TV'],'Use the directional pad to move focus. OK selects an item. Back returns to the previous screen. Use the playback buttons when supported. The on-screen focus indicates what will be selected.')
+
+          def clean(s):
+              return normalize(s).lstrip('✓⚙ ').rstrip(' ›').strip()
+          def clickable_nodes(tree):
+              for n in tree.iter('node'):
+                  if n.get('package')!='com.freeview.tv' or n.get('clickable')!='true' or n.get('enabled')!='true': continue
+                  text=n.get('text') or n.get('content-desc') or ''
+                  bounds=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
+                  if len(bounds)==4 and bounds[2]>bounds[0] and bounds[3]>bounds[1]: yield n,text,bounds
+
+          def match_target(tree,label):
+              target=clean(label); candidates=[]
+              for n,text,bounds in clickable_nodes(tree):
+                  first=clean(text.splitlines()[0]) if text else ''
+                  whole=clean(text)
+                  if first==target or whole==target:
+                      candidates.append((0 if whole==target else 1,bounds[1],bounds[0],bounds))
+              return min(candidates)[-1] if candidates else None
+
+          def labels_now(tree):
+              return {clean(n.get('text') or n.get('content-desc') or '') for n in tree.iter('node') if n.get('package')=='com.freeview.tv' and (n.get('text') or n.get('content-desc'))}
+          def follow_nested(label):
+              tree=ui(); before=labels_now(tree); bounds=match_target(tree,label)
+              # Scroll the actual settings navigation / content only when no matching visible control exists.
+              for x in (175,850):
+                  if bounds: break
+                  for _ in range(4):
+                      adb('shell','input','swipe',str(x),'620',str(x),'240','450'); time.sleep(.4)
+                      tree=ui(); bounds=match_target(tree,label)
+                      if bounds: break
+              if not bounds: raise RuntimeError('Visible control not found: '+label)
+              x1,y1,x2,y2=bounds
+              adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2))
+              for _ in range(5):
+                  time.sleep(.6); after=labels_now(ui())
+                  if after!=before: return
+              # Search input or already selected settings tab may legitimately keep labels unchanged.
+              if label.startswith('Search '): return
+              if clean(label) in before and clean(label) in after and label in ('TV Guide','Movies','TV Series'): return
+              raise RuntimeError('Unconfirmed transition: '+label)
+
+          def open_path(path):
+              global before_labels
+              return_home(); bounds=locate_option(path[0]); before_labels={node_label(n) for n in ui().iter('node') if node_label(n)}
+              demonstrate(path[0],bounds)
+              for label in path[1:]: follow_nested(label)
+
+          def visible_expect(expected):
+              if not expected: return
+              seen=labels_now(ui())
+              if not any(clean(e) in seen for e in expected): raise RuntimeError('Expected destination not visible: '+str(expected))
+
+          chapter=os.environ.get('CHAPTER','home')
+          selected=[p for p in plans if chapter=='all' or p[0]==chapter]
+          if not selected: raise RuntimeError('No selected lessons')
+          failures=[]; results=[]; groups={}; offsets={}
+          for i,(group,name,path,script,expected) in enumerate(selected):
+              tag=f'{i+1:02}-{group}-'+re.sub(r'[^a-z0-9]+','-',normalize(name)).strip('-')
+              try:
+                  # Set up the parent page before recording; capture the final selection and its result.
+                  if len(path)==1: return_home()
+                  else: open_path(path[:-1])
+                  tree=ui(); last=path[-1]
+                  # A static explanation may simply show the actual parent page; all action clips must verify navigation.
+                  if len(path)==1:
+                      bounds=locate_option(last); before_labels={node_label(n) for n in ui().iter('node') if node_label(n)}
+                  elif not match_target(tree,last):
+                      # Let navigation handle scrolling. If the target is absent, mark the clip failed rather than fabricate a screen.
+                      print('Target may require scrolling:',last,flush=True)
+                  # Synthesize voice only after reaching the actual parent screen.
+                  audio=work/f'{i}.wav'; raw=work/f'{i}-raw.mp4'; clip=work/f'{i}.mp4'
+                  run(str(root.parent/(root.name+'-voice')/'bin/python'), str(root/'voice.py'), script, str(audio), timeout=180)
+                  spoken=probe(audio)
+                  if spoken<1: raise RuntimeError('Invalid narration audio')
+                  duration=max(18,int(spoken+12.99)); errors=[]
+                  def act():
+                      try:
+                          time.sleep(1)
+                          if len(path)==1: demonstrate(last,bounds)
+                          else: follow_nested(last)
+                          visible_expect(expected)
+                          diagnostic('destination-'+tag)
+                      except Exception as e: errors.append(str(e))
+                  thread=threading.Thread(target=act); thread.start()
+                  try: capture_host(raw,duration,i)
+                  finally: thread.join(timeout=90)
+                  if thread.is_alive(): raise RuntimeError('Navigation thread did not finish')
+                  if errors: raise RuntimeError(errors[0])
+                  actual=probe(raw)
+                  if actual<spoken+1: raise RuntimeError('Video too short for narration')
+                  run('ffmpeg','-v','error','-y','-i',str(raw),'-i',str(audio),'-map','0:v:0','-map','1:a:0','-vf','fps=30,format=yuv420p','-c:v','libx264','-preset','fast','-af','adelay=1000:all=1,apad','-c:a','aac','-ar','44100','-ac','2','-t',str(actual),str(clip))
+                  # Validate actual audio stream; fail rather than publish silent fallback.
+                  streams=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',str(clip)]))['streams']
+                  if not any(x.get('codec_type')=='audio' for x in streams): raise RuntimeError('Missing audio stream')
+                  import shutil
+                  shutil.copy2(clip,out/(tag+'.mp4'))
+                  start=offsets.get(group,0.0); groups.setdefault(group,[]).append((clip,start+1,start+1+spoken,script)); offsets[group]=start+probe(clip)
+                  results.append({'chapter':group,'lesson':name,'route':path,'status':'recorded','file':tag+'.mp4','narration_seconds':spoken})
+              except Exception as e:
+                  failures.append(f'{group}/{name}: {e}'); results.append({'chapter':group,'lesson':name,'route':path,'status':'failed','reason':str(e)}); diagnostic('failed-'+tag); print(failures[-1],flush=True)
+              finally:
+                  (out/'lesson-results.json').write_text(json.dumps({'completed':sum(r['status']=='recorded' for r in results),'total':len(selected),'failures':failures,'lessons':results},indent=2))
+                  # Keep disk usage bounded: retain encoded clips, not intermediate screenshots.
+                  import shutil
+                  shutil.rmtree(work/f'frames-{i}',ignore_errors=True)
+                  for p in (work/f'{i}.mp3',work/f'{i}-raw.mp4'):
+                      p.unlink(missing_ok=True)
+          def stamp(s):
+              ms=round(s*1000); h,ms=divmod(ms,3600000); m,ms=divmod(ms,60000); sec,ms=divmod(ms,1000); return f'{h:02}:{m:02}:{sec:02},{ms:03}'
+          for group,items in groups.items():
+              listing=work/f'{group}-concat.txt'; listing.write_text(''.join(f"file '{p.name}'\n" for p,_,_,_ in items))
+              run('ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',str(listing),'-c','copy',str(out/f'{group}-walkthrough.mp4'))
+              (out/f'{group}-walkthrough.srt').write_text('\n'.join(f'{i+1}\n{stamp(a)} --> {stamp(b)}\n{t}\n' for i,(_,a,b,t) in enumerate(items)))
+          (out/'narration-script.txt').write_text('\n\n'.join(f'{g} / {n}: {t}' for g,n,_,t,_ in selected))
+          (out/'README.txt').write_text('Actual emulator screen captures, with local Kokoro AI narration. Each chapter has separate clips and a combined video with captions. See lesson-results.json for failures. No user playlist, credentials, update installation or data deletion. Movie/episode playback and remote hardware/voice demonstrations require authorized sample content or actual remote footage. This is not complete coverage of every individual control yet. Review visuals, narration and synchronization before importing.\n')
+          if failures or not groups: raise RuntimeError('Incomplete tutorial recording; see lesson-results.json and artifacts')
+          PY
+      - name: Discover available Android TV emulator image
+        id: tv-image
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --list --channel=0 > "$DEMO_DIR/sdk-packages.txt"
+          python3 - <<'PY'
+          import os, re, pathlib
+          listing = pathlib.Path(os.environ['DEMO_DIR'], 'sdk-packages.txt').read_text()
+          matches = set(re.findall(r'^\s*system-images;android-(\d+);(android-tv|google-tv);(x86_64|x86)\s*\|', listing, re.M))
+          choices = [(int(api), target, arch) for api,target,arch in matches if 28 <= int(api) <= 36]
+          if not choices:
+              raise SystemExit('No compatible stable x86 Android TV image found in SDK catalog. See sdk-packages.txt artifact.')
+          api,target,arch = max(choices, key=lambda x: (x[1]=='android-tv', x[2]=='x86_64', {34: 100, 35: 90, 32: 80, 31: 70, 30: 60, 36: 50}.get(x[0], x[0])))
+          print(f'Selected system-images;android-{api};{target};{arch}')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              f.write(f'api={api}\ntarget={target}\narch={arch}\n')
+          PY
+      - name: Record actual app on Android TV emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          CHAPTER: ${{ inputs.chapter }}
+        with:
+          api-level: ${{ steps.tv-image.outputs.api }}
+          target: ${{ steps.tv-image.outputs.target }}
+          arch: ${{ steps.tv-image.outputs.arch }}
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu ${{ inputs.renderer }} -no-snapshot
+          disable-animations: true
+          script: python3 "$DEMO_DIR/record.py"
+      - name: Capture emulator setup diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: EliteVision-emulator-sdk-catalog
+          path: ${{ env.DEMO_DIR }}/sdk-packages.txt
+          if-no-files-found: ignore
+      - name: Upload recording and focus diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: EliteVision-detailed-tutorials-v12
+          path: ${{ env.DEMO_DIR }}/output/
+          if-no-files-found: warn
