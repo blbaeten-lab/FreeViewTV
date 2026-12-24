@@ -1,0 +1,130 @@
+name: Elite Vision Android 3959
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare exact source and verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t ZIPFILES < <(find . -type f -name 'EliteVision-3959-Android-Project.zip')
+          test "${#ZIPFILES[@]}" -eq 1 || { echo '::error::Upload exactly one EliteVision-3959-Android-Project.zip'; exit 1; }
+          unzip -tq "${ZIPFILES[0]}"
+          unzip -q "${ZIPFILES[0]}" -d "$RUNNER_TEMP/elite3959"
+          cd "$RUNNER_TEMP/elite3959"
+          javac -d "$RUNNER_TEMP/elite3959-cache-tests" -sourcepath app/src/main/java tests/CachePressure3938Test.java
+          java -cp "$RUNNER_TEMP/elite3959-cache-tests" com.freeview.tv.CachePressure3938Test
+          javac -d "$RUNNER_TEMP/elite3959-cache-tests" -sourcepath app/src/main/java tests/ArtworkPublish3940Test.java
+          java -cp "$RUNNER_TEMP/elite3959-cache-tests" com.freeview.tv.ArtworkPublish3940Test
+          javac -d "$RUNNER_TEMP/elite3959-cache-tests" -sourcepath app/src/main/java tests/ArtworkDeadline3958Test.java
+          java -cp "$RUNNER_TEMP/elite3959-cache-tests" com.freeview.tv.ArtworkDeadline3958Test
+          javac -d "$RUNNER_TEMP/elite3959-cache-tests" -sourcepath app/src/main/java tests/ArtworkReserve3957Test.java
+          java -cp "$RUNNER_TEMP/elite3959-cache-tests" com.freeview.tv.ArtworkReserve3957Test
+          javac -d "$RUNNER_TEMP/elite3959-cache-tests" -sourcepath app/src/main/java tests/CatalogPerformance3942Test.java
+          java -ea -cp "$RUNNER_TEMP/elite3959-cache-tests" com.freeview.tv.CatalogPerformance3942Test
+          python3 tools/verify-learning-recordings.py
+          javac -d "$RUNNER_TEMP/elite3959-learning-tests" -sourcepath app/src/main/java tests/LearningPlayback3947Test.java
+          java -ea -cp "$RUNNER_TEMP/elite3959-learning-tests" com.freeview.tv.LearningPlayback3947Test
+          bash tools/test-source-preflight.sh
+          node --test licensing-server/*.test.mjs
+          python3 tests/apk_verification3789.py
+          javac -d "$RUNNER_TEMP/elite3959-license-tests" -sourcepath app/src/main/java tools/TestLicenseManager3843.java
+          java -cp "$RUNNER_TEMP/elite3959-license-tests" TestLicenseManager3843
+          javac -d "$RUNNER_TEMP/elite3959-license-tests" -sourcepath app/src/main/java tools/TestAccountTransport3865.java
+          java -cp "$RUNNER_TEMP/elite3959-license-tests" TestAccountTransport3865
+          javac -d "$RUNNER_TEMP/elite3959-license-tests" -sourcepath app/src/main/java tools/TestAccountInput3866.java
+          java -cp "$RUNNER_TEMP/elite3959-license-tests" TestAccountInput3866
+          javac -d "$RUNNER_TEMP/elite3959-license-tests" -sourcepath app/src/main/java tools/TestCheckoutPolicy3875.java
+          java -cp "$RUNNER_TEMP/elite3959-license-tests" TestCheckoutPolicy3875
+          javac -d "$RUNNER_TEMP/elite3959-license-tests" -sourcepath app/src/main/java tools/TestMembershipDisplay3903.java
+          java -cp "$RUNNER_TEMP/elite3959-license-tests" TestMembershipDisplay3903
+          javac -d "$RUNNER_TEMP/elite3959-license-tests" -sourcepath app/src/main/java tools/TestPurchaseStatus3913.java
+          java -cp "$RUNNER_TEMP/elite3959-license-tests" TestPurchaseStatus3913
+          javac -d "$RUNNER_TEMP/elite3959-live-tests" -sourcepath app/src/main/java tests/LivePerformance3941Test.java
+          java -ea -cp "$RUNNER_TEMP/elite3959-live-tests" com.freeview.tv.LivePerformance3941Test
+          javac -d "$RUNNER_TEMP/elite3959-nav-tests" -sourcepath app/src/main/java tests/Navigation3943Test.java
+          java -cp "$RUNNER_TEMP/elite3959-nav-tests" com.freeview.tv.Navigation3943Test
+          javac -d "$RUNNER_TEMP/elite3959-nav-tests" -sourcepath app/src/main/java tests/Playback3944Test.java tests/StorageGuide3945Test.java
+          java -ea -cp "$RUNNER_TEMP/elite3959-nav-tests" com.freeview.tv.Playback3944Test
+          java -ea -cp "$RUNNER_TEMP/elite3959-nav-tests" com.freeview.tv.StorageGuide3945Test
+          javac -d "$RUNNER_TEMP/elite3959-update-tests" -sourcepath app/src/main/java tests/UpdateRelease3949Test.java
+          java -cp "$RUNNER_TEMP/elite3959-update-tests" com.freeview.tv.UpdateRelease3949Test
+          javac -d "$RUNNER_TEMP/elite3959-update-tests" -sourcepath app/src/main/java tests/UpdateReliability3950Test.java
+          java -ea -cp "$RUNNER_TEMP/elite3959-update-tests" com.freeview.tv.UpdateReliability3950Test
+          javac -d "$RUNNER_TEMP/elite3959-update-tests" -sourcepath app/src/main/java tests/UpdateMetadata3951Test.java
+          java -ea -cp "$RUNNER_TEMP/elite3959-update-tests" com.freeview.tv.UpdateMetadata3951Test
+          javac -d "$RUNNER_TEMP/elite3959-cache-tests" -sourcepath app/src/main/java tests/CategorySearch3956Test.java
+          java -ea -cp "$RUNNER_TEMP/elite3959-cache-tests" com.freeview.tv.CategorySearch3956Test
+          bash tools/run-regression.sh | tee "$RUNNER_TEMP/elite3959-regression.txt"
+      - name: Compile Android APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          gradle -p "$RUNNER_TEMP/elite3959" :app:assembleRelease --stacktrace
+      - name: Verify APK metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$RUNNER_TEMP/elite3959/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/elite3959-badging.txt"
+          python3 "$RUNNER_TEMP/elite3959/tools/verify-apk.py" "$RUNNER_TEMP/elite3959-badging.txt" 3959
+      - name: Sign and verify APK
+        env:
+          SIGNING_BUNDLE: ${{ secrets.FREEVIEW_SIGNING }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_BUNDLE" || { echo '::error::Existing FREEVIEW_SIGNING secret required'; exit 1; }
+          export SIGNING_PASSWORD="$(printf '%s\n' "$SIGNING_BUNDLE" | head -n 1 | tr -d '\r')"
+          test -n "$SIGNING_PASSWORD"
+          echo "::add-mask::$SIGNING_PASSWORD"
+          KEY="$RUNNER_TEMP/elite3959.p12"
+          trap 'rm -f "$KEY"' EXIT
+          umask 077
+          printf '%s\n' "$SIGNING_BUNDLE" | tail -n +2 | tr -d '\r\n ' | base64 -d > "$KEY"
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$TOOLS/zipalign" -f 4 "$RUNNER_TEMP/elite3959/app/build/outputs/apk/release/app-release-unsigned.apk" "$RUNNER_TEMP/elite3959-aligned.apk"
+          "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias freeview --ks-pass env:SIGNING_PASSWORD --out "$RUNNER_TEMP/EliteVision-3959.apk" "$RUNNER_TEMP/elite3959-aligned.apk"
+          "$TOOLS/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/EliteVision-3959.apk" | tee "$RUNNER_TEMP/elite3959-signature.txt"
+          "$TOOLS/zipalign" -c 4 "$RUNNER_TEMP/EliteVision-3959.apk"
+          "$TOOLS/aapt" dump badging "$RUNNER_TEMP/EliteVision-3959.apk" > "$RUNNER_TEMP/elite3959-signed-badging.txt"
+          python3 "$RUNNER_TEMP/elite3959/tools/verify-apk.py" "$RUNNER_TEMP/elite3959-signed-badging.txt" 3959
+          (cd "$RUNNER_TEMP" && sha256sum EliteVision-3959.apk > elite3959-sha256.txt)
+          mkdir -p "$RUNNER_TEMP/elite3959-publish"
+          cp "$RUNNER_TEMP/EliteVision-3959.apk" "$RUNNER_TEMP/elite3959-publish/FreeViewTV.apk"
+          (cd "$RUNNER_TEMP/elite3959-publish" && sha256sum FreeViewTV.apk > FreeViewTV.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EliteVision-3959-Release-Assets
+          path: ${{ runner.temp }}/elite3959-publish/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EliteVision-3959-APK
+          path: ${{ runner.temp }}/EliteVision-3959.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: EliteVision-3959-validation
+          path: ${{ runner.temp }}/elite3959-*.txt
+          if-no-files-found: ignore
