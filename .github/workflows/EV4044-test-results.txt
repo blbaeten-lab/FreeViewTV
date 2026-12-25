@@ -1,0 +1,10 @@
+729 live mode recovery assertions passed
+301 adaptive live restart checks passed
+50 live switch policy checks passed
+PASS 160 startup policy combinations
+480 startup cache publication checks passed
+28 recovery checks passed
+Preflight: 450 Java files; 0 syntax/duplicate errors
+
+Android APK compilation and Firestick measurement not performed.
+ZIP integrity verified.
