@@ -1,0 +1,295 @@
+name: Elite Vision Android 4061
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare exact source and verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t ZIPFILES < <(find . -type f -name 'EliteVision-4061-Android-Project.zip')
+          test "${#ZIPFILES[@]}" -eq 1 || { echo '::error::Upload exactly one EliteVision-4061-Android-Project.zip'; exit 1; }
+          unzip -tq "${ZIPFILES[0]}"
+          unzip -q "${ZIPFILES[0]}" -d "$RUNNER_TEMP/elite4061"
+      - name: Compile Android APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          gradle -p "$RUNNER_TEMP/elite4061" :app:assembleRelease --stacktrace
+          cd "$RUNNER_TEMP/elite4061"
+          javac -d "$RUNNER_TEMP/elite4061-resume" -sourcepath app/src/main/java tests/ResumeReserve4061Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-resume" com.freeview.tv.ResumeReserve4061Test
+          javac -d "$RUNNER_TEMP/elite4061-single-start" -sourcepath app/src/main/java tests/StandardStartup4060Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-single-start" com.freeview.tv.StandardStartup4060Test
+          cd "$RUNNER_TEMP/elite4061"
+          javac -d "$RUNNER_TEMP/elite4061-native" -sourcepath app/src/main/java tests/NativeRecovery4055Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-native" com.freeview.tv.NativeRecovery4055Test
+          javac -d "$RUNNER_TEMP/elite4061-adaptive-native" -sourcepath app/src/main/java tests/AdaptiveNative4057Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-adaptive-native" com.freeview.tv.AdaptiveNative4057Test
+          javac -d "$RUNNER_TEMP/elite4061-live-native" -sourcepath app/src/main/java tests/LiveNative4056Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-live-native" com.freeview.tv.LiveNative4056Test
+          javac -d "$RUNNER_TEMP/elite4061-live-native" -sourcepath app/src/main/java tests/LiveNative4058Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-live-native" com.freeview.tv.LiveNative4058Test
+          javac -d "$RUNNER_TEMP/elite4061-live-reserve" -sourcepath app/src/main/java tests/LiveReserve4059Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-live-reserve" com.freeview.tv.LiveReserve4059Test
+          javac -d "$RUNNER_TEMP/elite4061-startup" -sourcepath app/src/main/java tests/AdaptiveStartup4054Test.java tests/Playback592Test.java tests/Prebuffer783Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-startup" com.freeview.tv.AdaptiveStartup4054Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-startup" com.freeview.tv.Playback592Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-startup" com.freeview.tv.Prebuffer783Test
+          javac -d "$RUNNER_TEMP/elite4061-adaptive" -sourcepath app/src/main/java tests/AdaptiveRestart4053Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-adaptive" com.freeview.tv.AdaptiveRestart4053Test
+          javac -d "$RUNNER_TEMP/elite4061-reserve" -sourcepath app/src/main/java tests/ReserveRecovery4052Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-reserve" com.freeview.tv.ReserveRecovery4052Test
+          javac -d "$RUNNER_TEMP/elite4061-startstall" -sourcepath app/src/main/java tests/StartupStall4050Test.java tests/Standard867Test.java tests/RecoveryTelemetry4051Test.java tests/Live550Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-startstall" com.freeview.tv.StartupStall4050Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-startstall" com.freeview.tv.Standard867Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-startstall" com.freeview.tv.RecoveryTelemetry4051Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-startstall" com.freeview.tv.Live550Test
+          javac -d "$RUNNER_TEMP/elite4061-key" -sourcepath app/src/main/java tests/PlaybackKey4049Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-key" com.freeview.tv.PlaybackKey4049Test
+          javac -d "$RUNNER_TEMP/elite4061-artfail" -sourcepath app/src/main/java tests/ArtworkFailure4048Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-artfail" com.freeview.tv.ArtworkFailure4048Test
+          javac -d "$RUNNER_TEMP/elite4061-visible-art" -sourcepath app/src/main/java tests/VisibleArtwork4046Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-visible-art" com.freeview.tv.VisibleArtwork4046Test
+          javac -d "$RUNNER_TEMP/elite4061-probe" -sourcepath app/src/main/java tests/ArtworkDiskProbe4047Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-probe" com.freeview.tv.ArtworkDiskProbe4047Test
+          javac -d "$RUNNER_TEMP/elite4061-livehold" -sourcepath app/src/main/java tests/LiveRecovery4044Test.java tests/LiveRestart3731Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-livehold" com.freeview.tv.LiveRecovery4044Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-livehold" com.freeview.tv.LiveRestart3731Test
+          javac -d "$RUNNER_TEMP/elite4061-vodspeed" -sourcepath app/src/main/java tests/VodSpeed4045Test.java tests/Vod523Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-vodspeed" com.freeview.tv.VodSpeed4045Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-vodspeed" com.freeview.tv.Vod523Test
+          javac -d "$RUNNER_TEMP/elite4061-detail" -sourcepath app/src/main/java tests/FinalDetail4042Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-detail" com.freeview.tv.FinalDetail4042Test
+          javac -d "$RUNNER_TEMP/elite4061-recovery" -sourcepath app/src/main/java tests/PlaybackRecovery4043Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-recovery" com.freeview.tv.PlaybackRecovery4043Test
+          javac -d "$RUNNER_TEMP/elite4061-startup-cache" -sourcepath app/src/main/java tests/GuideCacheStartup4041Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-startup-cache" com.freeview.tv.GuideCacheStartup4041Test
+          javac -d "$RUNNER_TEMP/elite4061-preview" -sourcepath app/src/main/java tests/GuidePreview4039Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-preview" com.freeview.tv.GuidePreview4039Test
+          javac -d "$RUNNER_TEMP/elite4061-ends" -sourcepath app/src/main/java tests/GuideEnds4035Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-ends" com.freeview.tv.GuideEnds4035Test
+          javac -d "$RUNNER_TEMP/elite4061-meta" -sourcepath app/src/main/java tests/GuideMetadata4036Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-meta" com.freeview.tv.GuideMetadata4036Test
+          javac -d "$RUNNER_TEMP/elite4061-perf" -sourcepath app/src/main/java tests/Performance4034Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-perf" com.freeview.tv.Performance4034Test
+          javac -d "$RUNNER_TEMP/elite4061-refresh" -sourcepath app/src/main/java tests/GuideRefresh4033Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-refresh" com.freeview.tv.GuideRefresh4033Test
+          javac -d "$RUNNER_TEMP/elite4061-write" -sourcepath app/src/main/java tests/ArtworkWrite4032Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-write" com.freeview.tv.ArtworkWrite4032Test
+          cd "$RUNNER_TEMP/elite4061"
+          javac -d "$RUNNER_TEMP/elite4061-restore" -sourcepath app/src/main/java tests/LiveRestore4014Test.java tests/SearchCompatibility4012Test.java tests/EpisodeEntry4016Test.java tests/LivePerformance4017Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-restore" com.freeview.tv.LiveRestore4014Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-restore" com.freeview.tv.SearchCompatibility4012Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-restore" com.freeview.tv.EpisodeEntry4016Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-restore" com.freeview.tv.LivePerformance4017Test
+          javac -d "$RUNNER_TEMP/elite4061-playback" -sourcepath app/src/main/java tests/Playback4018Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-playback" com.freeview.tv.Playback4018Test
+          javac -d "$RUNNER_TEMP/elite4061-movie" -sourcepath app/src/main/java tests/MovieDetail4020Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-movie" com.freeview.tv.MovieDetail4020Test
+          javac -d "$RUNNER_TEMP/elite4061-series" -sourcepath app/src/main/java tests/SeriesDetail4021Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-series" com.freeview.tv.SeriesDetail4021Test
+          javac -d "$RUNNER_TEMP/elite4061-interface" -sourcepath app/src/main/java tests/Interface4022Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-interface" com.freeview.tv.Interface4022Test
+          javac -d "$RUNNER_TEMP/elite4061-final" -sourcepath app/src/main/java tests/Release4023Test.java tests/Correction4024Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-final" com.freeview.tv.Release4023Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-final" com.freeview.tv.Correction4024Test
+          javac -d "$RUNNER_TEMP/elite4061-final" -sourcepath app/src/main/java tests/GuideImport4025Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-final" com.freeview.tv.GuideImport4025Test
+          javac -d "$RUNNER_TEMP/elite4061-final" -sourcepath app/src/main/java tests/ArtworkDisk3303Test.java tests/ArtworkDisk4026Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-final" com.freeview.tv.ArtworkDisk3303Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-final" com.freeview.tv.ArtworkDisk4026Test
+          javac -d "$RUNNER_TEMP/elite4061-final" -sourcepath app/src/main/java tests/GuideSample4028Test.java tests/GuideNormalize4030Test.java tests/GuideAscii4031Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-final" com.freeview.tv.GuideSample4028Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-final" com.freeview.tv.GuideNormalize4030Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-final" com.freeview.tv.GuideAscii4031Test
+      - name: Run regression and commercial checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/elite4061"
+          javac -d "$RUNNER_TEMP/elite4061-guide-cache" -sourcepath app/src/main/java tests/GuideMatchCache3980Test.java tests/GuideMatch449Test.java tests/GuideViewport3981Test.java tests/GuideFormat3982Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-guide-cache" com.freeview.tv.GuideMatchCache3980Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-guide-cache" com.freeview.tv.GuideMatch449Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-guide-cache" com.freeview.tv.GuideViewport3981Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-guide-cache" com.freeview.tv.GuideFormat3982Test
+          javac -d "$RUNNER_TEMP/elite4061-switch-tests" -sourcepath app/src/main/java tests/LiveSwitch3983Test.java tests/SwitchHistory3800Test.java tests/LiveTiming3672Test.java
+          for t in LiveSwitch3983Test SwitchHistory3800Test LiveTiming3672Test; do java -ea -cp "$RUNNER_TEMP/elite4061-switch-tests" com.freeview.tv.$t; done
+          javac -d "$RUNNER_TEMP/elite4061-cache" -sourcepath app/src/main/java tests/GuideCache4005Test.java tests/ArtworkRefresh4004Test.java tests/ResumeWrite4006Test.java
+          for t in GuideCache4005Test ArtworkRefresh4004Test ResumeWrite4006Test; do java -ea -cp "$RUNNER_TEMP/elite4061-cache" com.freeview.tv.$t; done
+          javac -d "$RUNNER_TEMP/elite4061-crash" -sourcepath app/src/main/java tests/CrashReport4009Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-crash" com.freeview.tv.CrashReport4009Test
+          javac -d "$RUNNER_TEMP/elite4061-search" -sourcepath app/src/main/java tests/SearchCompatibility4012Test.java tests/Search3264Test.java tests/Release4000Test.java
+          for t in SearchCompatibility4012Test Search3264Test Release4000Test; do java -ea -cp "$RUNNER_TEMP/elite4061-search" com.freeview.tv.$t; done
+          javac -d "$RUNNER_TEMP/elite4061-crash" -sourcepath app/src/main/java tests/RecoveryPolicy4010Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-crash" com.freeview.tv.RecoveryPolicy4010Test
+          python3 tools/test-performance-3973.py
+          python3 tools/test-performance-3974.py
+          python3 tools/test-performance-3975.py
+          python3 tools/test-performance-3984.py
+          python3 tools/test-performance-3985.py
+          python3 tools/test-performance-3986.py
+          python3 tools/test-performance-3987.py
+          python3 tools/test-performance-3995.py
+          python3 tools/test-performance-3996.py
+          javac -d "$RUNNER_TEMP/elite4061-timeline" -sourcepath app/src/main/java tests/GuideTimeline3998Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-timeline" com.freeview.tv.GuideTimeline3998Test
+          javac -d "$RUNNER_TEMP/elite4061-layout" -sourcepath app/src/main/java tests/GuideLayout4001Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-layout" com.freeview.tv.GuideLayout4001Test
+          javac -d "$RUNNER_TEMP/elite4061-layout" -sourcepath app/src/main/java:tests tests/GuideStudio4003Test.java tests/GuideConcept3710Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-layout" com.freeview.tv.GuideStudio4003Test
+          javac -d "$RUNNER_TEMP/elite4061-layout" -sourcepath app/src/main/java tests/GuideBrowse4002Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-layout" com.freeview.tv.GuideBrowse4002Test
+          python3 tools/test-performance-3997.py
+          javac -d "$RUNNER_TEMP/elite4061-new" -sourcepath app/src/main/java tests/StartupWork3997Test.java tests/GuideSchedule3997Test.java tests/GuideSchedule4037Test.java
+          for t in StartupWork3997Test GuideSchedule3997Test GuideSchedule4037Test; do java -ea -cp "$RUNNER_TEMP/elite4061-new" com.freeview.tv.$t; done
+          javac -d "$RUNNER_TEMP/elite4061-category" -sourcepath app/src/main/java tests/CategoryNav466Test.java tests/Remote3965Test.java
+          for t in CategoryNav466Test Remote3965Test; do java -ea -cp "$RUNNER_TEMP/elite4061-category" com.freeview.tv.$t; done
+          javac -d "$RUNNER_TEMP/elite4061-redesign" -sourcepath app/src/main/java tests/PremiumTile3991Test.java tests/PremiumInfo3989Test.java tests/PremiumGuide3988Test.java tests/GuideConcept3710Test.java tests/GuideSeries3707Test.java tests/PremiumStage3990Test.java tests/PremiumStage3705Test.java tests/PremiumStage3706Test.java tests/GuideRows3373Test.java
+          for t in PremiumTile3991Test PremiumInfo3989Test PremiumGuide3988Test GuideConcept3710Test GuideSeries3707Test PremiumStage3990Test PremiumStage3705Test PremiumStage3706Test GuideRows3373Test; do java -ea -cp "$RUNNER_TEMP/elite4061-redesign" com.freeview.tv.$t; done
+          javac -d "$RUNNER_TEMP/elite4061-snapshot-tests" -sourcepath app/src/main/java tests/CatalogSnapshot3985Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-snapshot-tests" com.freeview.tv.CatalogSnapshot3985Test
+          python3 tests/local3334.py
+          javac -d "$RUNNER_TEMP/elite4061-surface-tests" -sourcepath app/src/main/java tests/LiveSurface3833Test.java tests/LowStorage3259Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-surface-tests" com.freeview.tv.LiveSurface3833Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-surface-tests" com.freeview.tv.LowStorage3259Test
+          javac -d "$RUNNER_TEMP/elite4061-surface-tests" -sourcepath app/src/main/java tests/InstallerReclaim3978Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-surface-tests" com.freeview.tv.InstallerReclaim3978Test
+          javac -d "$RUNNER_TEMP/elite4061-preload-tests" -sourcepath app/src/main/java tests/PageStart3976Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-preload-tests" com.freeview.tv.PageStart3976Test
+          javac -d "$RUNNER_TEMP/elite4061-retry-tests" -sourcepath app/src/main/java tests/ArtworkRetry3975Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-retry-tests" com.freeview.tv.ArtworkRetry3975Test
+          javac -d "$RUNNER_TEMP/elite4061-artwork-tests" -sourcepath app/src/main/java tests/ArtworkQueue3974Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-artwork-tests" com.freeview.tv.ArtworkQueue3974Test
+          javac -d "$RUNNER_TEMP/elite4061-playback-tests" -sourcepath app/src/main/java tests/Playback3964Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-playback-tests" com.freeview.tv.Playback3964Test
+          javac -d "$RUNNER_TEMP/elite4061-catalog-tests" -sourcepath app/src/main/java tests/Catalog3963Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-catalog-tests" com.freeview.tv.Catalog3963Test
+          javac -d "$RUNNER_TEMP/elite4061-cache-tests" -sourcepath app/src/main/java tests/CachePressure3938Test.java
+          java -cp "$RUNNER_TEMP/elite4061-cache-tests" com.freeview.tv.CachePressure3938Test
+          javac -d "$RUNNER_TEMP/elite4061-cache-tests" -sourcepath app/src/main/java tests/ArtworkPublish3940Test.java
+          java -cp "$RUNNER_TEMP/elite4061-cache-tests" com.freeview.tv.ArtworkPublish3940Test
+          javac -d "$RUNNER_TEMP/elite4061-cache-tests" -sourcepath app/src/main/java tests/ArtworkDeadline3958Test.java
+          java -cp "$RUNNER_TEMP/elite4061-cache-tests" com.freeview.tv.ArtworkDeadline3958Test
+          javac -d "$RUNNER_TEMP/elite4061-cache-tests" -sourcepath app/src/main/java tests/ArtworkReserve3957Test.java
+          java -cp "$RUNNER_TEMP/elite4061-cache-tests" com.freeview.tv.ArtworkReserve3957Test
+          javac -d "$RUNNER_TEMP/elite4061-cache-tests" -sourcepath app/src/main/java tests/CatalogPerformance3942Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-cache-tests" com.freeview.tv.CatalogPerformance3942Test
+          python3 tools/verify-learning-recordings.py
+          javac -d "$RUNNER_TEMP/elite4061-learning-tests" -sourcepath app/src/main/java tests/LearningPlayback3947Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-learning-tests" com.freeview.tv.LearningPlayback3947Test
+          javac -d "$RUNNER_TEMP/elite4061-interface-tests" -sourcepath app/src/main/java tests/Interface3967Test.java tests/Accent3829Test.java tests/Density482Test.java
+          for suite in Interface3967Test Accent3829Test Density482Test; do java -ea -cp "$RUNNER_TEMP/elite4061-interface-tests" "com.freeview.tv.$suite"; done
+          bash tools/test-source-preflight.sh
+          node --test licensing-server/*.test.mjs
+          python3 tests/apk_verification3789.py
+          javac -d "$RUNNER_TEMP/elite4061-license-tests" -sourcepath app/src/main/java tools/TestLicenseManager3843.java
+          java -cp "$RUNNER_TEMP/elite4061-license-tests" TestLicenseManager3843
+          javac -d "$RUNNER_TEMP/elite4061-license-tests" -sourcepath app/src/main/java tools/TestAccountTransport3865.java
+          java -cp "$RUNNER_TEMP/elite4061-license-tests" TestAccountTransport3865
+          javac -d "$RUNNER_TEMP/elite4061-license-tests" -sourcepath app/src/main/java tools/TestAccountInput3866.java
+          java -cp "$RUNNER_TEMP/elite4061-license-tests" TestAccountInput3866
+          javac -d "$RUNNER_TEMP/elite4061-license-tests" -sourcepath app/src/main/java tools/TestCheckoutPolicy3875.java
+          java -cp "$RUNNER_TEMP/elite4061-license-tests" TestCheckoutPolicy3875
+          javac -d "$RUNNER_TEMP/elite4061-license-tests" -sourcepath app/src/main/java tools/TestMembershipDisplay3903.java
+          java -cp "$RUNNER_TEMP/elite4061-license-tests" TestMembershipDisplay3903
+          javac -d "$RUNNER_TEMP/elite4061-license-tests" -sourcepath app/src/main/java tools/TestPurchaseStatus3913.java
+          java -cp "$RUNNER_TEMP/elite4061-license-tests" TestPurchaseStatus3913
+          javac -d "$RUNNER_TEMP/elite4061-live-tests" -sourcepath app/src/main/java tests/LivePerformance3941Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-live-tests" com.freeview.tv.LivePerformance3941Test
+          javac -d "$RUNNER_TEMP/elite4061-nav-tests" -sourcepath app/src/main/java tests/Navigation3943Test.java
+          java -cp "$RUNNER_TEMP/elite4061-nav-tests" com.freeview.tv.Navigation3943Test
+          javac -d "$RUNNER_TEMP/elite4061-nav-tests" -sourcepath app/src/main/java tests/Playback3944Test.java tests/StorageGuide3945Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-nav-tests" com.freeview.tv.Playback3944Test
+          java -ea -cp "$RUNNER_TEMP/elite4061-nav-tests" com.freeview.tv.StorageGuide3945Test
+          javac -d "$RUNNER_TEMP/elite4061-update-tests" -sourcepath app/src/main/java tests/UpdateRelease3949Test.java
+          java -cp "$RUNNER_TEMP/elite4061-update-tests" com.freeview.tv.UpdateRelease3949Test
+          javac -d "$RUNNER_TEMP/elite4061-update-tests" -sourcepath app/src/main/java tests/UpdateReliability3950Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-update-tests" com.freeview.tv.UpdateReliability3950Test
+          javac -d "$RUNNER_TEMP/elite4061-update-tests" -sourcepath app/src/main/java tests/UpdateMetadata3951Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-update-tests" com.freeview.tv.UpdateMetadata3951Test
+          javac -d "$RUNNER_TEMP/elite4061-cache-tests" -sourcepath app/src/main/java tests/CategorySearch3956Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-cache-tests" com.freeview.tv.CategorySearch3956Test
+          javac -d "$RUNNER_TEMP/elite4061-live-tests" -sourcepath app/src/main/java tests/HomeHandover3960Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-live-tests" com.freeview.tv.HomeHandover3960Test
+          javac -d "$RUNNER_TEMP/elite4061-live-tests" -sourcepath app/src/main/java tests/HomeRetention3961Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-live-tests" com.freeview.tv.HomeRetention3961Test
+          javac -d "$RUNNER_TEMP/elite4061-live-tests" -sourcepath app/src/main/java tests/LivePerformance3962Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-live-tests" com.freeview.tv.LivePerformance3962Test
+          javac -d "$RUNNER_TEMP/elite4061-nav-tests" -sourcepath app/src/main/java tests/Remote3965Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-nav-tests" com.freeview.tv.Remote3965Test
+          javac -d "$RUNNER_TEMP/elite4061-storage-tests" -sourcepath app/src/main/java tests/StorageGuide3966Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-storage-tests" com.freeview.tv.StorageGuide3966Test
+          javac -d "$RUNNER_TEMP/elite4061-learning-tests" -sourcepath app/src/main/java tests/Learning3969Test.java
+          java -ea -cp "$RUNNER_TEMP/elite4061-learning-tests" com.freeview.tv.Learning3969Test
+          python3 tests/corrective3972.py
+          bash tools/run-regression.sh | tee "$RUNNER_TEMP/elite4061-regression.txt"
+          test "$(find tests -maxdepth 1 -name '*.java' -type f | wc -l)" -ge 573
+          grep -Eq '^Summary: [0-9]+ passed, 0 failed$' "$RUNNER_TEMP/elite4061-regression.txt"
+      - name: Verify APK metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$RUNNER_TEMP/elite4061/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/elite4061-badging.txt"
+          python3 "$RUNNER_TEMP/elite4061/tools/verify-apk.py" "$RUNNER_TEMP/elite4061-badging.txt" 4061
+      - name: Sign and verify APK
+        env:
+          SIGNING_BUNDLE: ${{ secrets.FREEVIEW_SIGNING }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_BUNDLE" || { echo '::error::Existing FREEVIEW_SIGNING secret required'; exit 1; }
+          export SIGNING_PASSWORD="$(printf '%s\n' "$SIGNING_BUNDLE" | head -n 1 | tr -d '\r')"
+          test -n "$SIGNING_PASSWORD"
+          echo "::add-mask::$SIGNING_PASSWORD"
+          KEY="$RUNNER_TEMP/elite4061.p12"
+          trap 'rm -f "$KEY"' EXIT
+          umask 077
+          printf '%s\n' "$SIGNING_BUNDLE" | tail -n +2 | tr -d '\r\n ' | base64 -d > "$KEY"
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$TOOLS/zipalign" -f 4 "$RUNNER_TEMP/elite4061/app/build/outputs/apk/release/app-release-unsigned.apk" "$RUNNER_TEMP/elite4061-aligned.apk"
+          "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias freeview --ks-pass env:SIGNING_PASSWORD --out "$RUNNER_TEMP/EliteVision-4061.apk" "$RUNNER_TEMP/elite4061-aligned.apk"
+          "$TOOLS/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/EliteVision-4061.apk" | tee "$RUNNER_TEMP/elite4061-signature.txt"
+          "$TOOLS/zipalign" -c 4 "$RUNNER_TEMP/EliteVision-4061.apk"
+          "$TOOLS/aapt" dump badging "$RUNNER_TEMP/EliteVision-4061.apk" > "$RUNNER_TEMP/elite4061-signed-badging.txt"
+          python3 "$RUNNER_TEMP/elite4061/tools/verify-apk.py" "$RUNNER_TEMP/elite4061-signed-badging.txt" 4061
+          (cd "$RUNNER_TEMP" && sha256sum EliteVision-4061.apk > elite4061-sha256.txt)
+          mkdir -p "$RUNNER_TEMP/elite4061-publish"
+          cp "$RUNNER_TEMP/EliteVision-4061.apk" "$RUNNER_TEMP/elite4061-publish/FreeViewTV.apk"
+          (cd "$RUNNER_TEMP/elite4061-publish" && sha256sum FreeViewTV.apk > FreeViewTV.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EliteVision-4061-Release-Assets
+          path: ${{ runner.temp }}/elite4061-publish/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EliteVision-4061-APK
+          path: ${{ runner.temp }}/EliteVision-4061.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: EliteVision-4061-validation
+          path: ${{ runner.temp }}/elite4061-*.txt
+          if-no-files-found: ignore
