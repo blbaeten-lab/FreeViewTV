@@ -38,7 +38,10 @@ jobs:
           } | Sort-Object Version -Descending)
           if (!$candidates.Count) { throw 'Upload a numbered Windows project ZIP first' }
           $chosen = $candidates[0]
-          "version=$($chosen.Version)" >> $env:GITHUB_OUTPUT
+          $version = $chosen.Version
+          if ($version -eq 422) { $version = 423 }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "ELITE_SOURCE_VERSION=$($chosen.Version)" >> $env:GITHUB_ENV
           "ELITE_ARCHIVE=$($chosen.Path)" >> $env:GITHUB_ENV
       - name: Extract source and install dependencies
         shell: pwsh
@@ -46,6 +49,25 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Expand-Archive -LiteralPath $env:ELITE_ARCHIVE -DestinationPath "$env:RUNNER_TEMP\elite-build" -Force
           Set-Location "$env:RUNNER_TEMP\elite-build"
+          if ($env:ELITE_SOURCE_VERSION -eq '422') {
+            @'
+          from pathlib import Path
+          def change(name, old, new, count):
+              p = Path(name)
+              text = p.read_text(encoding="utf-8")
+              if text.count(old) != count:
+                  raise RuntimeError(f"Unexpected source baseline: {name}")
+              p.write_text(text.replace(old, new), encoding="utf-8")
+          change("Install.ps1", "422", "423", 5)
+          change("Uninstall.ps1", "422", "423", 2)
+          change("update_policy.py", "CURRENT=422", "CURRENT=423", 1)
+          change("main.py", "Elite Vision | Windows 422", "Elite Vision | Windows 423", 1)
+          change("main.py", "no newer compatible published release was found. GitHub Actions artifacts are not published updates.", "You are up to date.", 1)
+          with Path("README.md").open("a", encoding="utf-8") as f:
+              f.write("\n## Windows 423\nVersion-to-version updater acceptance release based on 422; simplified up-to-date message.\n")
+          '@ | python -
+            if ($LASTEXITCODE -ne 0) { throw '423 source promotion failed' }
+          }
           python -m pip install -r requirements.txt
           if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
           python -m pip check
