@@ -1,0 +1,96 @@
+name: Elite Vision Windows 354
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Extract source and install dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archives = @(Get-ChildItem -Recurse -File -Filter 'EliteVision-354-Windows-Project.zip')
+          if ($archives.Count -ne 1) { throw 'Upload exactly one EliteVision-354-Windows-Project.zip' }
+          Expand-Archive $archives[0].FullName -DestinationPath "$env:RUNNER_TEMP\elite354" -Force
+          Set-Location "$env:RUNNER_TEMP\elite354"
+          python -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+          python -m pip check
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency check failed' }
+      - name: Test and package embedded player
+        shell: pwsh
+        working-directory: ${{ runner.temp }}/elite354
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { throw 'Regression tests failed' }
+          python smoke.py
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop smoke test failed' }
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name EliteVision354 --add-data 'elite_icon.png;.' --add-data 'smoke_video.mp4;.' --collect-all PySide6.QtMultimedia --collect-all PySide6.QtMultimediaWidgets main.py
+          if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
+          if (!(Test-Path 'dist\EliteVision354\EliteVision354.exe')) { throw 'Executable missing' }
+          $p = Start-Process 'dist\EliteVision354\EliteVision354.exe' -ArgumentList '--smoke-test' -PassThru
+          if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'Packaged smoke test timed out' }
+          if ($p.ExitCode -ne 0) { throw 'Packaged smoke test failed' }
+          if (!(Test-Path 'dist\EliteVision354\_internal')) { throw 'Packaged runtime missing' }
+          foreach ($script in @('Install.ps1','Uninstall.ps1')) {
+            $tokens = $null; $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Get-Location) $script), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) { throw "Invalid installer script: $script" }
+          }
+          Copy-Item Install.ps1,Uninstall.ps1,README.md -Destination dist
+      - name: Create versioned release archive and checksum
+        shell: pwsh
+        working-directory: ${{ runner.temp }}/elite354
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path release -Force | Out-Null
+          $zip = Join-Path (Get-Location) 'release/EliteVision-354-Windows-x64.zip'
+          Compress-Archive -Path dist/* -DestinationPath $zip -Force
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath "$zip.sha256" -Value "$hash  EliteVision-354-Windows-x64.zip" -Encoding ascii
+          python release_archive.py $zip 354
+          if ($LASTEXITCODE -ne 0) { throw 'Release structure validation failed' }
+          Expand-Archive -LiteralPath $zip -DestinationPath release-check -Force
+          if (!(Test-Path 'release-check/EliteVision354/EliteVision354.exe')) { throw 'Release archive missing executable' }
+          $p = Start-Process 'release-check/EliteVision354/EliteVision354.exe' -ArgumentList '--smoke-test' -PassThru
+          if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'Extracted release smoke test timed out' }
+          if ($p.ExitCode -ne 0) { throw 'Extracted release smoke test failed' }
+      - name: Verify per-user installation and removal
+        shell: pwsh
+        working-directory: ${{ runner.temp }}/elite354/release-check
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $target = Join-Path $env:LOCALAPPDATA 'Programs\EliteVision\354'
+          $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Elite Vision.lnk'
+          try {
+            & .\Install.ps1
+            if (!(Test-Path $link)) { throw 'Start menu shortcut missing' }
+            $shell = New-Object -ComObject WScript.Shell
+            if ($shell.CreateShortcut($link).TargetPath -ne (Join-Path $target 'EliteVision354.exe')) { throw 'Incorrect shortcut target' }
+            $p = Start-Process (Join-Path $target 'EliteVision354.exe') -ArgumentList '--smoke-test' -PassThru
+            if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'Installed smoke test timed out' }
+            if ($p.ExitCode -ne 0) { throw 'Installed application smoke test failed' }
+          } finally {
+            & .\Uninstall.ps1
+          }
+          if ((Test-Path $target) -or (Test-Path $link)) { throw 'Uninstallation left application files or shortcut' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EliteVision-354-Windows-x64
+          path: ${{ runner.temp }}/elite354/dist/
+          if-no-files-found: error
+          include-hidden-files: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EliteVision-354-Publishable-Release
+          path: ${{ runner.temp }}/elite354/release/
+          if-no-files-found: error
