@@ -39,7 +39,7 @@ jobs:
           if (!$candidates.Count) { throw 'Upload a numbered Windows project ZIP first' }
           $chosen = $candidates[0]
           $version = $chosen.Version
-          if ($version -eq 422) { $version = 426 }
+          if ($version -eq 422) { $version = 427 }
           "version=$version" >> $env:GITHUB_OUTPUT
           "ELITE_SOURCE_VERSION=$($chosen.Version)" >> $env:GITHUB_ENV
           "ELITE_ARCHIVE=$($chosen.Path)" >> $env:GITHUB_ENV
@@ -58,10 +58,10 @@ jobs:
               if text.count(old) != count:
                   raise RuntimeError(f"Unexpected source baseline: {name}")
               p.write_text(text.replace(old, new), encoding="utf-8")
-          change("Install.ps1", "422", "426", 5)
-          change("Uninstall.ps1", "422", "426", 2)
-          change("update_policy.py", "CURRENT=422", "CURRENT=426", 1)
-          change("main.py", "Elite Vision | Windows 422", "Elite Vision | Windows 426", 1)
+          change("Install.ps1", "422", "427", 5)
+          change("Uninstall.ps1", "422", "427", 2)
+          change("update_policy.py", "CURRENT=422", "CURRENT=427", 1)
+          change("main.py", "Elite Vision | Windows 422", "Elite Vision | Windows 427", 1)
           change("main.py", "no newer compatible published release was found. GitHub Actions artifacts are not published updates.", "You are up to date.", 1)
           change("preferences.py", "'live_autoplay':'On'}", "'live_autoplay':'On','guide_color':'Uniform'}", 1)
           change("preferences.py", "'live_autoplay':('On','Off')}", "'live_autoplay':('On','Off'),'guide_color':('Current','Uniform','Classic blue')}", 1)
@@ -156,10 +156,45 @@ jobs:
           Path("tests/test_update_progress425.py").write_text("import unittest\nfrom update_install import SCRIPT\nclass ProgressTests(unittest.TestCase):\n    def test_independent_window_and_terminal_states(self):\n        for marker in ('ProgressOnly','ShowDialog','Marquee','Set-UpdateStatus','SUCCESS','FAILED'):\n            self.assertIn(marker,SCRIPT)\n        self.assertLess(SCRIPT.index('if (!$confirmed)'),SCRIPT.index(\"Set-UpdateStatus 'SUCCESS'\"))\n",encoding="utf-8")
           change("main.py", "        lessons=[]", "        lessons=[('Home and settings','win_home.mp4'),('Download movies','win_movies.mp4'),('Download TV episodes','win_series.mp4'),('Record Live TV','win_record.mp4'),('Schedule recordings','win_schedule.mp4'),('Offline playback and compression','win_offline.mp4')]\n        lessons=[(label,file) for label,file in lessons if Path(asset('tutorials/'+file)).is_file()]", 1)
           change("main.py", "Windows video tutorials are being rebuilt. No playable Windows recordings are installed yet.", "No Windows tutorial videos are installed.", 1)
+          # A real visible-window acknowledgement is required before closing the running app.
+          change("update_install.py", "[switch]$ProgressOnly)", "[switch]$ProgressOnly,[string]$ProgressReady)", 1)
+          change("update_install.py", "    $timer.Start()\n    [void]$form.ShowDialog()", "    $form.Add_Shown({ [IO.File]::WriteAllText($env:ELITE_PROGRESS_READY,'visible') })\n    $timer.Start()\n    [void]$form.ShowDialog()", 1)
+          change("update_install.py", "  $env:ELITE_PROGRESS_PID = [string]$PID", "  $env:ELITE_PROGRESS_PID = [string]$PID\n  $env:ELITE_PROGRESS_READY = $ProgressReady", 1)
+          change("update_install.py", "    Remove-Item Env:ELITE_PROGRESS_PATH,Env:ELITE_PROGRESS_PID -ErrorAction SilentlyContinue", "    Remove-Item Env:ELITE_PROGRESS_PATH,Env:ELITE_PROGRESS_PID,Env:ELITE_PROGRESS_READY -ErrorAction SilentlyContinue", 1)
+          change("update_install.py", "import subprocess\n", "import subprocess\nimport time\nimport uuid\n", 1)
+          change("update_install.py", "    return subprocess.Popen([str(powershell)", "    ready=path/('progress-ready-'+uuid.uuid4().hex+'.txt')\n    process=subprocess.Popen([str(powershell)", 1)
+          change("update_install.py", "'-Previous',sys.executable],creationflags=", "'-Previous',sys.executable,'-ProgressReady',str(ready)],creationflags=", 1)
+          change("update_install.py", "close_fds=True)", "close_fds=True)\n    deadline=time.monotonic()+20\n    try:\n        while time.monotonic()<deadline:\n            if process.poll() is not None:raise RuntimeError('Update window could not start')\n            if ready.is_file() and ready.read_text(encoding='utf-8')=='visible':return process\n            time.sleep(.05)\n        raise RuntimeError('Update window did not become visible; application remains open')\n    except Exception:\n        if process.poll() is None:process.terminate()\n        raise\n    finally:\n        ready.unlink(missing_ok=True)", 1)
+          change("main.py", "                self.install_after_exit=path\n                if not self.close():self.install_after_exit=None", "                try:\n                    installer=launch_installer(path,CURRENT)\n                except Exception as error:\n                    QMessageBox.warning(self,'Update installation',str(error));return\n                if not self.close():installer.terminate()", 1)
+          change("main.py", "    if getattr(w,\"install_after_exit\",None):\n        try:launch_installer(w.install_after_exit,CURRENT)\n        except Exception as error:\n            QMessageBox.warning(None,\"Update installation\",f\"Could not start installer: {error}. Your previous installation is unchanged.\")\n", "", 1)
+          change("update_install.py", "$script:finished = $true; $timer.Stop(); $form.Close()", "$script:finished = $true; $timer.Stop(); $bar.Style = 'Blocks'; $bar.Value = 100; $label.Text = 'Update completed successfully'; $note.Text = 'Elite Vision has reopened. You may close this window.'; $form.TopMost = $false", 1)
+          Path("tests/test_update_handoff427.py").write_text("import unittest\nfrom pathlib import Path\nfrom update_install import SCRIPT\nclass HandoffTest(unittest.TestCase):\n    def test_visible_before_close(self):\n        source=Path('main.py').read_text(encoding='utf-8')\n        self.assertIn('installer=launch_installer(path,CURRENT)',source)\n        self.assertNotIn('launch_installer(w.install_after_exit',source)\n        self.assertIn('Add_Shown',SCRIPT)\n        self.assertIn('Update completed successfully',SCRIPT)\n",encoding="utf-8")
+          # Validate actual Qt multimedia playback, including moving video position and decoded frames.
+          Path("verify_tutorial_playback.py").write_text("""import sys,time
+          from pathlib import Path
+          from PySide6.QtWidgets import QApplication
+          from PySide6.QtCore import QUrl
+          from PySide6.QtMultimedia import QMediaPlayer,QAudioOutput,QVideoSink
+          app=QApplication([])
+          for file in sorted(Path('tutorials').glob('win_*.mp4')):
+              player=QMediaPlayer();audio=QAudioOutput();audio.setMuted(True);sink=QVideoSink()
+              player.setAudioOutput(audio);player.setVideoSink(sink)
+              frames=[];errors=[]
+              sink.videoFrameChanged.connect(lambda frame:frames.append(1) if frame.isValid() else None)
+              player.errorOccurred.connect(lambda *args:errors.append(player.errorString()))
+              player.setSource(QUrl.fromLocalFile(str(file.resolve())));player.play()
+              deadline=time.monotonic()+25
+              while time.monotonic()<deadline and not errors and not (frames and player.position()>500):
+                  app.processEvents();time.sleep(.025)
+              if errors or not frames or player.position()<=500:
+                  raise RuntimeError(f'Tutorial playback failed: {file}: {errors}')
+              print('Qt playback verified:',file,flush=True)
+              player.stop();player.setSource(QUrl());app.processEvents()
+          """,encoding="utf-8")
           with Path("README.md").open("a", encoding="utf-8") as f:
-              f.write("\n## Windows 426\nNarrated screen-based Windows tutorials generated from demo application captures; retains update progress and uniform guide.\n")
+              f.write("\n## Windows 427\nVisible update handoff acknowledgement before shutdown and Qt tutorial playback validation.\n")
           '@ | python -
-            if ($LASTEXITCODE -ne 0) { throw '426 source promotion failed' }
+            if ($LASTEXITCODE -ne 0) { throw '427 source promotion failed' }
           }
           python -m pip install -r requirements.txt
           if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
@@ -181,6 +216,8 @@ jobs:
             Copy-Item -LiteralPath "$env:GITHUB_WORKSPACE/windows-tools/generate_tutorials.py" -Destination "generate_tutorials.py"
             python generate_tutorials.py
             if ($LASTEXITCODE -ne 0) { throw 'Windows tutorial generation or decode validation failed' }
+            python verify_tutorial_playback.py
+            if ($LASTEXITCODE -ne 0) { throw 'Tutorial Qt playback validation failed' }
             foreach ($name in @('win_home','win_movies','win_series','win_record','win_schedule','win_offline')) {
               if (!(Test-Path "tutorials/$name.mp4") -or (Get-Item "tutorials/$name.mp4").Length -lt 1000) { throw "Tutorial missing: $name" }
             }
