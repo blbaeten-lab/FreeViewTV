@@ -39,7 +39,7 @@ jobs:
           if (!$candidates.Count) { throw 'Upload a numbered Windows project ZIP first' }
           $chosen = $candidates[0]
           $version = $chosen.Version
-          if ($version -eq 422) { $version = 428 }
+          if ($version -eq 422) { $version = 429 }
           "version=$version" >> $env:GITHUB_OUTPUT
           "ELITE_SOURCE_VERSION=$($chosen.Version)" >> $env:GITHUB_ENV
           "ELITE_ARCHIVE=$($chosen.Path)" >> $env:GITHUB_ENV
@@ -58,10 +58,10 @@ jobs:
               if text.count(old) != count:
                   raise RuntimeError(f"Unexpected source baseline: {name}; expected {count} matches, got {text.count(old)}; anchor={old[:140]!r}")
               p.write_text(text.replace(old, new), encoding="utf-8")
-          change("Install.ps1", "422", "428", 5)
-          change("Uninstall.ps1", "422", "428", 2)
-          change("update_policy.py", "CURRENT=422", "CURRENT=428", 1)
-          change("main.py", "Elite Vision | Windows 422", "Elite Vision | Windows 428", 1)
+          change("Install.ps1", "422", "429", 5)
+          change("Uninstall.ps1", "422", "429", 2)
+          change("update_policy.py", "CURRENT=422", "CURRENT=429", 1)
+          change("main.py", "Elite Vision | Windows 422", "Elite Vision | Windows 429", 1)
           change("main.py", "no newer compatible published release was found. GitHub Actions artifacts are not published updates.", "You are up to date.", 1)
           change("preferences.py", "'live_autoplay':'On'}", "'live_autoplay':'On','guide_color':'Uniform'}", 1)
           change("preferences.py", "'live_autoplay':('On','Off')}", "'live_autoplay':('On','Off'),'guide_color':('Current','Uniform','Classic blue')}", 1)
@@ -169,6 +169,15 @@ jobs:
           change("main.py", "    if getattr(w,\"install_after_exit\",None):\n        try:launch_installer(w.install_after_exit,CURRENT)\n        except Exception as error:\n            QMessageBox.warning(None,\"Update installation\",f\"Could not start installer: {error}. Your previous installation is unchanged.\")\n", "", 1)
           change("update_install.py", "$script:finished = $true; $timer.Stop(); $form.Close()", "$script:finished = $true; $timer.Stop(); $bar.Style = 'Blocks'; $bar.Value = 100; $label.Text = 'Update completed successfully'; $note.Text = 'Elite Vision has reopened. You may close this window.'; $form.TopMost = $false", 1)
           Path("tests/test_update_handoff427.py").write_text("import unittest\nfrom pathlib import Path\nfrom update_install import SCRIPT\nclass HandoffTest(unittest.TestCase):\n    def test_visible_before_close(self):\n        source=Path('main.py').read_text(encoding='utf-8')\n        self.assertIn('installer=launch_installer(path,CURRENT)',source)\n        self.assertNotIn('launch_installer(w.install_after_exit',source)\n        self.assertIn('Add_Shown',SCRIPT)\n        self.assertIn('Update completed successfully',SCRIPT)\n",encoding="utf-8")
+          # Never launch a visible form using SW_HIDE. Start the separate PowerShell
+          # process with a normal window, and keep the status file
+          # outside the application/install staging directories.
+          change("update_install.py", "$statusPath = Join-Path $Prepared ('progress-' + [guid]::NewGuid().ToString('N') + '.txt')", "$statusPath = Join-Path ([IO.Path]::GetTempPath()) ('EliteVision-progress-' + [guid]::NewGuid().ToString('N') + '.txt')", 1)
+          change("update_install.py", "Start-Process -FilePath $ps -WindowStyle Hidden -ArgumentList", "Start-Process -FilePath $ps -WindowStyle Normal -ArgumentList", 1)
+          change("update_install.py", "$form.TopMost = $true", "$form.TopMost = $true\n  $form.ShowInTaskbar = $true\n  $form.Add_Shown({ $form.WindowState = 'Normal'; $form.Activate(); $form.BringToFront() })", 1)
+          change("update_install.py", "$form.TopMost = $false", "$form.TopMost = $true; $form.Activate(); $form.BringToFront()", 1)
+          change("update_install.py", "$state = ''", "$state = ''\n    if ($form.WindowState -eq 'Minimized') { $form.WindowState = 'Normal' }", 1)
+          Path("tests/test_update_visibility429.py").write_text("import unittest\nfrom update_install import SCRIPT\nclass VisibilityTests(unittest.TestCase):\n    def test_window_not_hidden(self):\n        self.assertNotIn('Start-Process -FilePath $ps -WindowStyle Hidden',SCRIPT)\n        self.assertIn('Start-Process -FilePath $ps -WindowStyle Normal',SCRIPT)\n        self.assertIn('ShowInTaskbar = $true',SCRIPT)\n        self.assertIn('BringToFront()',SCRIPT)\n        self.assertIn('[IO.Path]::GetTempPath()',SCRIPT)\n",encoding="utf-8")
           # Validate actual Qt multimedia playback, including moving video position and decoded frames.
           Path("verify_tutorial_playback.py").write_text("""import sys,time
           from pathlib import Path
@@ -192,9 +201,9 @@ jobs:
               player.stop();player.setSource(QUrl());app.processEvents()
           """,encoding="utf-8")
           with Path("README.md").open("a", encoding="utf-8") as f:
-              f.write("\n## Windows 428\nTen narrated Windows screenshot tutorials with required file and Qt playback checks; retains visible update handoff.\n")
+              f.write("\n## Windows 429\nNormal visible independent update window, taskbar visibility and status file outside installation staging. Retains ten tutorial playback checks.\n")
           '@ | python -
-            if ($LASTEXITCODE -ne 0) { throw '428 source promotion failed' }
+            if ($LASTEXITCODE -ne 0) { throw '429 source promotion failed' }
           }
           python -m pip install -r requirements.txt
           if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
