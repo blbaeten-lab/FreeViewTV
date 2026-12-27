@@ -42,6 +42,29 @@ def main():
                 app.processEvents();time.sleep(.02)
             if w.catalog_loading:raise RuntimeError('Tutorial catalog timeout')
             app.processEvents()
+        def record_navigation(kind):
+            # Record actual Qt window frames while the application changes sections.
+            folder=tmp/('motion-'+kind)
+            folder.mkdir()
+            count=0
+            def frame():
+                nonlocal count
+                pix=w.grab()
+                if not pix.save(str(folder/('%05d.png'%count))):
+                    raise RuntimeError('Navigation frame capture failed')
+                count+=1
+            def hold(seconds):
+                end=time.monotonic()+seconds
+                while time.monotonic()<end:
+                    app.processEvents();frame();time.sleep(.1)
+            hold(.6)
+            timer=QTimer()
+            timer.timeout.connect(frame);timer.start(100)
+            try:enter(kind)
+            finally:timer.stop()
+            hold(2)
+            if count<10:raise RuntimeError('Insufficient navigation frames')
+            return folder
         def capture(widget,name,button=None):
             app.processEvents()
             pix=widget.grab()
@@ -76,11 +99,11 @@ def main():
             return seen[0]
         try:
             home=capture(w,'home','Elite Offline')
-            enter('movies');w.posters.setCurrentRow(0)
+            movies_motion=record_navigation('movies');w.posters.setCurrentRow(0)
             movie=dialog(w.details,'movie-download','Save offline')
-            enter('series');w.posters.setCurrentRow(0)
+            series_motion=record_navigation('series');w.posters.setCurrentRow(0)
             series=dialog(w.details,'series-download','Save offline')
-            enter('live')
+            live_motion=record_navigation('live')
             live=capture(w,'live')
             QMessageBox.question=lambda *a,**k:QMessageBox.StandardButton.Yes
             try:record=dialog(w.schedule_recording,'record','Schedule')
@@ -105,6 +128,8 @@ def main():
           ('win_playlists.mp4',[(home,'Use your own authorized playlist. Open playlist management to add the M three U address or Xtream credentials provided by your service. Never share passwords or playlist addresses.'),(live,'After importing, check your Live TV channels. Your provider determines which channels and guide information are available.'),(home,'Use the home screen to check Movies and TV Series separately.')]),
           ('win_update.mp4',[(home,'Open App Update to check for a newer published Windows release. Download only verified releases. Do not shut down your computer during installation.'),(home,'When the update is ready, the independent installation window should appear before the main application closes. Elite Vision will reopen automatically. Review any error shown before retrying.')])
         ])
+        navigation={'win_movies.mp4':(movies_motion,'Open Movies from the application navigation.'),'win_series.mp4':(series_motion,'Open TV Series and browse the available shows.'),'win_live.mp4':(live_motion,'Watch the actual Windows application switch to the Live TV guide.')}
+        lessons=[(name,([navigation[name]] if name in navigation else [])+segments) for name,segments in lessons]
         ffmpeg=encoder_path()
         voice=tmp/'voice.ps1'
         voice.write_text("param([string]$TextFile,[string]$WaveFile)\n$ErrorActionPreference='Stop'\nAdd-Type -AssemblyName System.Speech\n$s=New-Object System.Speech.Synthesis.SpeechSynthesizer\ntry {$s.Rate=0;$s.SetOutputToWaveFile($WaveFile);$s.Speak([IO.File]::ReadAllText($TextFile))} finally {$s.Dispose()}\n",encoding='utf-8')
@@ -115,7 +140,10 @@ def main():
                 txt=tmp/(stem+'.txt');wav=tmp/(stem+'.wav');clip=tmp/(stem+'.mp4')
                 txt.write_text(narration,encoding='utf-8')
                 subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-File',str(voice),str(txt),str(wav)],check=True,timeout=60)
-                subprocess.run([ffmpeg,'-hide_banner','-loglevel','error','-y','-loop','1','-framerate','15','-i',str(image),'-i',str(wav),'-vf','scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1','-c:v','libx264','-preset','fast','-crf','23','-pix_fmt','yuv420p','-c:a','aac','-ar','48000','-ac','1','-shortest',str(clip)],check=True,timeout=120)
+                video_input=['-framerate','10','-i',str(image/'%05d.png')] if image.is_dir() else ['-loop','1','-framerate','15','-i',str(image)]
+                filters='scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=15'
+                if image.is_dir():filters+=',tpad=stop_mode=clone:stop_duration=60'
+                subprocess.run([ffmpeg,'-hide_banner','-loglevel','error','-y',*video_input,'-i',str(wav),'-vf',filters,'-c:v','libx264','-preset','fast','-crf','23','-pix_fmt','yuv420p','-c:a','aac','-ar','48000','-ac','1','-shortest',str(clip)],check=True,timeout=120)
                 parts.append(clip)
             listing=tmp/(filename+'.txt')
             listing.write_text(''.join("file '"+p.as_posix()+"'\n" for p in parts),encoding='utf-8')
