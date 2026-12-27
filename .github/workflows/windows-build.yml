@@ -56,7 +56,7 @@ jobs:
               p = Path(name)
               text = p.read_text(encoding="utf-8")
               if text.count(old) != count:
-                  raise RuntimeError(f"Unexpected source baseline: {name}")
+                  raise RuntimeError(f"Unexpected source baseline: {name}; expected {count} matches, got {text.count(old)}; anchor={old[:140]!r}")
               p.write_text(text.replace(old, new), encoding="utf-8")
           change("Install.ps1", "422", "427", 5)
           change("Uninstall.ps1", "422", "427", 2)
@@ -158,9 +158,9 @@ jobs:
           change("main.py", "Windows video tutorials are being rebuilt. No playable Windows recordings are installed yet.", "No Windows tutorial videos are installed.", 1)
           # A real visible-window acknowledgement is required before closing the running app.
           change("update_install.py", "[switch]$ProgressOnly)", "[switch]$ProgressOnly,[string]$ProgressReady)", 1)
-          change("update_install.py", "    $timer.Start()\n    [void]$form.ShowDialog()", "    $form.Add_Shown({ [IO.File]::WriteAllText($env:ELITE_PROGRESS_READY,'visible') })\n    $timer.Start()\n    [void]$form.ShowDialog()", 1)
-          change("update_install.py", "  $env:ELITE_PROGRESS_PID = [string]$PID", "  $env:ELITE_PROGRESS_PID = [string]$PID\n  $env:ELITE_PROGRESS_READY = $ProgressReady", 1)
-          change("update_install.py", "    Remove-Item Env:ELITE_PROGRESS_PATH,Env:ELITE_PROGRESS_PID -ErrorAction SilentlyContinue", "    Remove-Item Env:ELITE_PROGRESS_PATH,Env:ELITE_PROGRESS_PID,Env:ELITE_PROGRESS_READY -ErrorAction SilentlyContinue", 1)
+          change("update_install.py", "  $timer.Start()\n  [void]$form.ShowDialog()", "  $form.Add_Shown({ [IO.File]::WriteAllText($env:ELITE_PROGRESS_READY,'visible') })\n  $timer.Start()\n  [void]$form.ShowDialog()", 1)
+          change("update_install.py", "\n$env:ELITE_PROGRESS_PID = [string]$PID", "\n$env:ELITE_PROGRESS_PID = [string]$PID\n$env:ELITE_PROGRESS_READY = $ProgressReady", 1)
+          change("update_install.py", "  Remove-Item Env:ELITE_PROGRESS_PATH,Env:ELITE_PROGRESS_PID -ErrorAction SilentlyContinue", "  Remove-Item Env:ELITE_PROGRESS_PATH,Env:ELITE_PROGRESS_PID,Env:ELITE_PROGRESS_READY -ErrorAction SilentlyContinue", 1)
           change("update_install.py", "import subprocess\n", "import subprocess\nimport time\nimport uuid\n", 1)
           change("update_install.py", "    return subprocess.Popen([str(powershell)", "    ready=path/('progress-ready-'+uuid.uuid4().hex+'.txt')\n    process=subprocess.Popen([str(powershell)", 1)
           change("update_install.py", "'-Previous',sys.executable],creationflags=", "'-Previous',sys.executable,'-ProgressReady',str(ready)],creationflags=", 1)
