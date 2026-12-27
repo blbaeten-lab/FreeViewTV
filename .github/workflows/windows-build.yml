@@ -39,7 +39,7 @@ jobs:
           if (!$candidates.Count) { throw 'Upload a numbered Windows project ZIP first' }
           $chosen = $candidates[0]
           $version = $chosen.Version
-          if ($version -eq 422) { $version = 424 }
+          if ($version -eq 422) { $version = 425 }
           "version=$version" >> $env:GITHUB_OUTPUT
           "ELITE_SOURCE_VERSION=$($chosen.Version)" >> $env:GITHUB_ENV
           "ELITE_ARCHIVE=$($chosen.Path)" >> $env:GITHUB_ENV
@@ -58,12 +58,12 @@ jobs:
               if text.count(old) != count:
                   raise RuntimeError(f"Unexpected source baseline: {name}")
               p.write_text(text.replace(old, new), encoding="utf-8")
-          change("Install.ps1", "422", "424", 5)
-          change("Uninstall.ps1", "422", "424", 2)
-          change("update_policy.py", "CURRENT=422", "CURRENT=424", 1)
-          change("main.py", "Elite Vision | Windows 422", "Elite Vision | Windows 424", 1)
+          change("Install.ps1", "422", "425", 5)
+          change("Uninstall.ps1", "422", "425", 2)
+          change("update_policy.py", "CURRENT=422", "CURRENT=425", 1)
+          change("main.py", "Elite Vision | Windows 422", "Elite Vision | Windows 425", 1)
           change("main.py", "no newer compatible published release was found. GitHub Actions artifacts are not published updates.", "You are up to date.", 1)
-          change("preferences.py", "'live_autoplay':'On'}", "'live_autoplay':'On','guide_color':'Current'}", 1)
+          change("preferences.py", "'live_autoplay':'On'}", "'live_autoplay':'On','guide_color':'Uniform'}", 1)
           change("preferences.py", "'live_autoplay':('On','Off')}", "'live_autoplay':('On','Off'),'guide_color':('Current','Uniform','Classic blue')}", 1)
           change("main.py", "self.setStyleSheet(style_for(STYLE,self.pref('theme')))", "self.setStyleSheet(style_for(STYLE,self.pref('theme')));self.guide.color_style=self.pref('guide_color');self.guide.update()", 1)
           change("main.py", "preference(layout,'live_autoplay','Start first channel')", "preference(layout,'live_autoplay','Start first channel');preference(layout,'guide_color','Guide color style')", 1)
@@ -73,11 +73,91 @@ jobs:
           change("main.py", "for label,file in lessons:rail.addItem(label+('' if file else '  ·  Not recorded'))", "lessons=[(label,file) for label,file in lessons if file and Path(asset('tutorials/'+file)).is_file() and Path(asset('tutorials/'+file)).stat().st_size>0]\n        for label,file in lessons:rail.addItem(label)", 1)
           change("main.py", "player=QMediaPlayer(d);audio=QAudioOutput(d);player.setAudioOutput(audio);player.setVideoOutput(video)", "player=QMediaPlayer(d);audio=QAudioOutput(d);player.setAudioOutput(audio);player.setVideoOutput(video)\n        player.errorOccurred.connect(lambda *_:status.setText('Tutorial playback error: '+player.errorString()))\n        player.mediaStatusChanged.connect(lambda state:status.setText('Loading tutorial…' if state==QMediaPlayer.MediaStatus.LoadingMedia else 'Firestick recording — Windows controls may differ.') if state in (QMediaPlayer.MediaStatus.LoadingMedia,QMediaPlayer.MediaStatus.LoadedMedia,QMediaPlayer.MediaStatus.BufferedMedia) else None)", 1)
           change("main.py", "rail.currentRowChanged.connect(choose);rail.setCurrentRow(0)", "rail.currentRowChanged.connect(choose);rail.setCurrentRow(0)\n        if not lessons:choose(-1);status.setText('No tutorial recordings are installed.')", 1)
-          Path("tests/test_guide_color424.py").write_text("import unittest\nfrom preferences import normalize, OPTIONS\nclass GuideColorTests(unittest.TestCase):\n    def test_styles(self):\n        for style in ('Current','Uniform','Classic blue'):\n            self.assertEqual(normalize('guide_color',style),style)\n        self.assertEqual(normalize('guide_color','invalid'),'Current')\n",encoding="utf-8")
+          Path("tests/test_guide_color424.py").write_text("import unittest\nfrom preferences import normalize, OPTIONS\nclass GuideColorTests(unittest.TestCase):\n    def test_styles(self):\n        for style in ('Current','Uniform','Classic blue'):\n            self.assertEqual(normalize('guide_color',style),style)\n        self.assertEqual(normalize('guide_color','invalid'),'Uniform')\n",encoding="utf-8")
+          # Windows tutorial assets must never fall back to Firestick recordings.
+          import ast
+          tutorial=Path("main.py")
+          text=tutorial.read_text(encoding="utf-8")
+          start=text.index("        lessons=[",text.index("    def tutorials(self):"))
+          end=text.index("        body=QVBoxLayout()",start)
+          text=text[:start]+"""        lessons=[]
+          """ .rstrip()+"\n"+"""        for label,file in lessons:rail.addItem(label)
+          """.rstrip()+"\n"+text[end:]
+          text=text.replace("Firestick recording — Windows controls may differ.","Windows tutorial")
+          text=text.replace("No tutorial recordings are installed.","Windows video tutorials are being rebuilt. No playable Windows recordings are installed yet.")
+          ast.parse(text)
+          tutorial.write_text(text,encoding="utf-8")
+          for filename in ("lesson_00.mp4","lesson_11.mp4"):
+              (Path("tutorials")/filename).unlink(missing_ok=True)
+          Path("tutorials/README.txt").write_text("Windows recordings only. Firestick recordings removed.\n",encoding="utf-8")
+          # Independent updater window polls a private status file while the handoff installs.
+          change("update_install.py", "[string]$Previous)", "[string]$Previous,[switch]$ProgressOnly)", 1)
+          change("update_install.py", "$ErrorActionPreference = 'Stop'\n$log", r"""$ErrorActionPreference = 'Stop'
+          if ($ProgressOnly) {
+            Add-Type -AssemblyName System.Windows.Forms
+            Add-Type -AssemblyName System.Drawing
+            $form = New-Object System.Windows.Forms.Form
+            $form.Text = 'Elite Vision - App Update'
+            $form.ClientSize = New-Object System.Drawing.Size(460,180)
+            $form.StartPosition = 'CenterScreen'
+            $form.FormBorderStyle = 'FixedDialog'
+            $form.MaximizeBox = $false
+            $form.TopMost = $true
+            $label = New-Object System.Windows.Forms.Label
+            $label.Location = New-Object System.Drawing.Point(20,20)
+            $label.Size = New-Object System.Drawing.Size(420,50)
+            $label.Text = 'Preparing verified update...'
+            $bar = New-Object System.Windows.Forms.ProgressBar
+            $bar.Location = New-Object System.Drawing.Point(20,78)
+            $bar.Size = New-Object System.Drawing.Size(420,22)
+            $bar.Style = 'Marquee'
+            $note = New-Object System.Windows.Forms.Label
+            $note.Location = New-Object System.Drawing.Point(20,112)
+            $note.Size = New-Object System.Drawing.Size(420,50)
+            $note.Text = 'Elite Vision will reopen automatically. Please do not shut down your computer.'
+            $form.Controls.AddRange(@($label,$bar,$note))
+            $script:finished = $false
+            $form.Add_FormClosing({ param($sender,$e) if (!$script:finished) { $e.Cancel = $true } })
+            $timer = New-Object System.Windows.Forms.Timer
+            $timer.Interval = 350
+            $timer.Add_Tick({
+              $state = ''
+              try { $state = [IO.File]::ReadAllText($env:ELITE_PROGRESS_PATH) } catch {}
+              if ($state -eq 'SUCCESS') {
+                $script:finished = $true; $timer.Stop(); $form.Close()
+              } elseif ($state -eq 'FAILED' -or !(Get-Process -Id ([int]$env:ELITE_PROGRESS_PID) -ErrorAction SilentlyContinue)) {
+                $script:finished = $true; $timer.Stop()
+                $bar.Style = 'Blocks'; $bar.Value = 0
+                $label.Text = 'Update did not complete. Close this window.'
+                $note.Text = 'Check the update log in the prepared update folder. Your previous installation is retained.'
+              } elseif ($state) { $label.Text = $state }
+            })
+            $timer.Start()
+            [void]$form.ShowDialog()
+            $timer.Dispose(); $form.Dispose()
+            exit
+          }
+          $statusPath = Join-Path $Prepared ('progress-' + [guid]::NewGuid().ToString('N') + '.txt')
+          function Set-UpdateStatus([string]$message) { [IO.File]::WriteAllText($statusPath,$message) }
+          Set-UpdateStatus 'Waiting for Elite Vision to close...'
+          $env:ELITE_PROGRESS_PATH = $statusPath
+          $env:ELITE_PROGRESS_PID = [string]$PID
+          try {
+            $ps = Join-Path $PSHOME 'powershell.exe'
+            Start-Process -FilePath $ps -WindowStyle Hidden -ArgumentList @('-NoProfile','-NonInteractive','-STA','-ExecutionPolicy','Bypass','-File',('"' + $PSCommandPath + '"'),'-ProgressOnly') | Out-Null
+          } finally {
+            Remove-Item Env:ELITE_PROGRESS_PATH,Env:ELITE_PROGRESS_PID -ErrorAction SilentlyContinue
+          }
+          $log""", 1)
+          change("update_install.py", "  & (Join-Path $Prepared 'Install.ps1') *>> $log", "  Set-UpdateStatus 'Installing verified application files...'\n  & (Join-Path $Prepared 'Install.ps1') *>> $log", 1)
+          change("update_install.py", "  $token = [guid]::NewGuid()", "  Set-UpdateStatus 'Reopening Elite Vision and checking startup...'\n  $token = [guid]::NewGuid()", 1)
+          change("update_install.py", "  Add-Content -LiteralPath $log -Value 'New application launched.'", "  Add-Content -LiteralPath $log -Value 'New application launched.'\n  Set-UpdateStatus 'SUCCESS'", 1)
+          change("update_install.py", "} catch {\n  Add-Content -LiteralPath $log", "} catch {\n  Set-UpdateStatus 'FAILED'\n  Add-Content -LiteralPath $log", 1)
+          Path("tests/test_update_progress425.py").write_text("import unittest\nfrom update_install import SCRIPT\nclass ProgressTests(unittest.TestCase):\n    def test_independent_window_and_terminal_states(self):\n        for marker in ('ProgressOnly','ShowDialog','Marquee','Set-UpdateStatus','SUCCESS','FAILED'):\n            self.assertIn(marker,SCRIPT)\n        self.assertLess(SCRIPT.index('if (!$confirmed)'),SCRIPT.index(\"Set-UpdateStatus 'SUCCESS'\"))\n",encoding="utf-8")
           with Path("README.md").open("a", encoding="utf-8") as f:
-              f.write("\n## Windows 424\nGuide color choices and tutorial availability/error handling; retains updater acceptance changes.\n")
+              f.write("\n## Windows 425\nPersistent update progress window; Windows-only tutorial policy; uniform guide default.\n")
           '@ | python -
-            if ($LASTEXITCODE -ne 0) { throw '424 source promotion failed' }
+            if ($LASTEXITCODE -ne 0) { throw '425 source promotion failed' }
           }
           python -m pip install -r requirements.txt
           if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
