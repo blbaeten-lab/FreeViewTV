@@ -114,7 +114,12 @@ def main():
             if count<15:raise RuntimeError('Incomplete dialog capture: '+name)
             return frames
         try:
-            home=capture(w,'home','Elite Offline')
+            home=capture(w,'home')
+            offline_home=capture(w,'offline-home','Elite Offline')
+            playlist_buttons=[b for b in w.findChildren(QPushButton) if b.isVisible() and 'playlist' in b.text().casefold()]
+            if not playlist_buttons:raise RuntimeError('Playlist tutorial requires a visible playlist control')
+            playlist_button=next((b for b in playlist_buttons if 'manage' in b.text().casefold()),playlist_buttons[0])
+            playlist_home=capture(w,'playlist-home',playlist_button.text().strip())
             movies_motion=record_navigation('movies');w.posters.setCurrentRow(0)
             movie=dialog(w.details,'movie-download','Save offline')
             series_motion=record_navigation('series');w.posters.setCurrentRow(0)
@@ -140,11 +145,11 @@ def main():
           ('win_series.mp4',[(series,'Open a TV series, select the season and episode, then choose Save offline. Download each episode that you have permission to save. The saved Elite archive can be opened without internet after the download completes.')]),
           ('win_record.mp4',[(live,'Open Live TV, select a channel, and open the guide actions menu. Choose Schedule recording and confirm that your provider permits recording.'),(record,'To start recording now, leave the start at the current time, choose an end time and maximum size, and select Schedule. Choose a destination. Keep Elite Vision running and connected.'),(schedules,'Open Scheduled recordings to monitor your recordings or stop a selected active recording.')]),
           ('win_schedule.mp4',[(record,'To record later, set the future start and end date and time. Choose Once, Daily, or Weekly. The maximum media size is optional. Select Schedule and choose where to save the archive. Keep the application running and connected at the scheduled time.'),(schedules,'Review your scheduled recordings here. You can cancel a selected future recording or stop an active recording.')]),
-          ('win_offline.mp4',[(home,'Select Elite Offline from Home.'),(offline,'Choose your storage folder and select a completed archive. Select Play to watch it offline. Select Verify to check its integrity. Optimize can re-encode video to reduce storage, but picture quality may change. The original is retained when optimization cannot save space.')])]
+          ('win_offline.mp4',[(offline_home,'Select Elite Offline from Home.'),(offline,'Choose your storage folder and select a completed archive. Select Play to watch it offline. Select Verify to check its integrity. Optimize can re-encode video to reduce storage, but picture quality may change. The original is retained when optimization cannot save space.')])]
         lessons.extend([
           ('win_live.mp4',[(home,'Select Live TV on the home screen. Use a playlist that you are authorized to watch.'),(live,'The guide shows the available channels and programs. Select a channel to tune it. Use the guide to browse current and upcoming programs. Program information depends on your provider.'),(settings,'Use section Settings to customize available viewing options.')]),
           ('win_settings.mp4',[(settings,'This is the Live TV Settings screen. Select a category to view its controls. Review available preferences before making changes.'),(movie_settings,'Movies has its own Settings screen. Open it while browsing movies to review the available options.'),(series_settings,'TV Series also has section-specific Settings. Return Home to switch between sections.')]),
-          ('win_playlists.mp4',[(home,'Use your own authorized playlist. Open playlist management to add the M three U address or Xtream credentials provided by your service. Never share passwords or playlist addresses.'),(live,'After importing, check your Live TV channels. Your provider determines which channels and guide information are available.'),(home,'Use the home screen to check Movies and TV Series separately.')]),
+          ('win_playlists.mp4',[(playlist_home,'Use your own authorized playlist. Select the highlighted playlist control to add the M three U address or Xtream credentials provided by your service. Never share passwords or playlist addresses.'),(live,'After importing, check your Live TV channels. Your provider determines which channels and guide information are available.'),(home,'Use the home screen to check Movies and TV Series separately.')]),
           ('win_update.mp4',[(home,'Open App Update to check for a newer published Windows release. Download only verified releases. Do not shut down your computer during installation.'),(home,'When the update is ready, the independent installation window should appear before the main application closes. Elite Vision will reopen automatically. Review any error shown before retrying.')])
         ])
         navigation={'win_movies.mp4':(movies_motion,'Open Movies from the application navigation.'),'win_series.mp4':(series_motion,'Open TV Series and browse the available shows.'),'win_live.mp4':(live_motion,'Watch the actual Windows application switch to the Live TV guide.')}
