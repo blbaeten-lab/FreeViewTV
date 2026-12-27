@@ -39,7 +39,7 @@ jobs:
           if (!$candidates.Count) { throw 'Upload a numbered Windows project ZIP first' }
           $chosen = $candidates[0]
           $version = $chosen.Version
-          if ($version -eq 422) { $version = 425 }
+          if ($version -eq 422) { $version = 426 }
           "version=$version" >> $env:GITHUB_OUTPUT
           "ELITE_SOURCE_VERSION=$($chosen.Version)" >> $env:GITHUB_ENV
           "ELITE_ARCHIVE=$($chosen.Path)" >> $env:GITHUB_ENV
@@ -58,10 +58,10 @@ jobs:
               if text.count(old) != count:
                   raise RuntimeError(f"Unexpected source baseline: {name}")
               p.write_text(text.replace(old, new), encoding="utf-8")
-          change("Install.ps1", "422", "425", 5)
-          change("Uninstall.ps1", "422", "425", 2)
-          change("update_policy.py", "CURRENT=422", "CURRENT=425", 1)
-          change("main.py", "Elite Vision | Windows 422", "Elite Vision | Windows 425", 1)
+          change("Install.ps1", "422", "426", 5)
+          change("Uninstall.ps1", "422", "426", 2)
+          change("update_policy.py", "CURRENT=422", "CURRENT=426", 1)
+          change("main.py", "Elite Vision | Windows 422", "Elite Vision | Windows 426", 1)
           change("main.py", "no newer compatible published release was found. GitHub Actions artifacts are not published updates.", "You are up to date.", 1)
           change("preferences.py", "'live_autoplay':'On'}", "'live_autoplay':'On','guide_color':'Uniform'}", 1)
           change("preferences.py", "'live_autoplay':('On','Off')}", "'live_autoplay':('On','Off'),'guide_color':('Current','Uniform','Classic blue')}", 1)
@@ -154,10 +154,12 @@ jobs:
           change("update_install.py", "  Add-Content -LiteralPath $log -Value 'New application launched.'", "  Add-Content -LiteralPath $log -Value 'New application launched.'\n  Set-UpdateStatus 'SUCCESS'", 1)
           change("update_install.py", "} catch {\n  Add-Content -LiteralPath $log", "} catch {\n  Set-UpdateStatus 'FAILED'\n  Add-Content -LiteralPath $log", 1)
           Path("tests/test_update_progress425.py").write_text("import unittest\nfrom update_install import SCRIPT\nclass ProgressTests(unittest.TestCase):\n    def test_independent_window_and_terminal_states(self):\n        for marker in ('ProgressOnly','ShowDialog','Marquee','Set-UpdateStatus','SUCCESS','FAILED'):\n            self.assertIn(marker,SCRIPT)\n        self.assertLess(SCRIPT.index('if (!$confirmed)'),SCRIPT.index(\"Set-UpdateStatus 'SUCCESS'\"))\n",encoding="utf-8")
+          change("main.py", "        lessons=[]", "        lessons=[('Home and settings','win_home.mp4'),('Download movies','win_movies.mp4'),('Download TV episodes','win_series.mp4'),('Record Live TV','win_record.mp4'),('Schedule recordings','win_schedule.mp4'),('Offline playback and compression','win_offline.mp4')]\n        lessons=[(label,file) for label,file in lessons if Path(asset('tutorials/'+file)).is_file()]", 1)
+          change("main.py", "Windows video tutorials are being rebuilt. No playable Windows recordings are installed yet.", "No Windows tutorial videos are installed.", 1)
           with Path("README.md").open("a", encoding="utf-8") as f:
-              f.write("\n## Windows 425\nPersistent update progress window; Windows-only tutorial policy; uniform guide default.\n")
+              f.write("\n## Windows 426\nNarrated screen-based Windows tutorials generated from demo application captures; retains update progress and uniform guide.\n")
           '@ | python -
-            if ($LASTEXITCODE -ne 0) { throw '425 source promotion failed' }
+            if ($LASTEXITCODE -ne 0) { throw '426 source promotion failed' }
           }
           python -m pip install -r requirements.txt
           if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
@@ -175,6 +177,14 @@ jobs:
           $smokeExit = $LASTEXITCODE
           Remove-Item Env:ELITE_SMOKE_SCREENSHOTS
           if ($smokeExit -ne 0) { throw 'Desktop smoke test failed' }
+          if ($env:ELITE_SOURCE_VERSION -eq '422') {
+            Copy-Item -LiteralPath "$env:GITHUB_WORKSPACE/windows-tools/generate_tutorials.py" -Destination "generate_tutorials.py"
+            python generate_tutorials.py
+            if ($LASTEXITCODE -ne 0) { throw 'Windows tutorial generation or decode validation failed' }
+            foreach ($name in @('win_home','win_movies','win_series','win_record','win_schedule','win_offline')) {
+              if (!(Test-Path "tutorials/$name.mp4") -or (Get-Item "tutorials/$name.mp4").Length -lt 1000) { throw "Tutorial missing: $name" }
+            }
+          }
           python -m PyInstaller --noconfirm --clean --windowed --onedir --name EliteVision${{ steps.select.outputs.version }} --add-data 'elite_icon.png;.' --add-data 'smoke_video.mp4;.' --add-data 'smoke_hls;smoke_hls' --add-data 'tutorials;tutorials' --collect-all imageio_ffmpeg --collect-all PySide6.QtMultimedia --collect-all PySide6.QtMultimediaWidgets launcher.py
           if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
           if (!(Test-Path 'dist\EliteVision${{ steps.select.outputs.version }}\EliteVision${{ steps.select.outputs.version }}.exe')) { throw 'Executable missing' }
