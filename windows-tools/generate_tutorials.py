@@ -83,20 +83,36 @@ def main():
             return path
         def dialog(action,name,button=None):
             seen=[]; errors=[]
+            frames=tmp/('dialog-motion-'+name);frames.mkdir()
             timer=QTimer()
+            count=0
             def inspect():
                 d=app.activeModalWidget()
                 if not isinstance(d,QDialog):return
-                timer.stop()
-                try:seen.append(capture(d,name,button))
-                except Exception as e:errors.append(e)
-                finally:d.reject()
-            timer.timeout.connect(inspect);timer.start(200)
+                nonlocal count
+                try:
+                    if count==0:seen.append(capture(d,name,button))
+                    pix=d.grab()
+                    if button:
+                        from PySide6.QtCore import QPoint,QRect
+                        matches=[b for b in d.findChildren(QPushButton) if b.isVisible() and b.text().strip()==button]
+                        if matches:
+                            b=matches[0];pos=b.mapTo(d,QPoint(0,0))
+                            painter=QPainter(pix);painter.setPen(QPen(QColor('#f8c94e'),4))
+                            painter.drawRoundedRect(QRect(pos,b.size()).adjusted(-3,-3,3,3),5,5);painter.end()
+                    if not pix.save(str(frames/('%05d.png'%count))):raise RuntimeError('Dialog frame capture failed')
+                    count+=1
+                    if count>=15:
+                        timer.stop();d.reject()
+                except Exception as e:
+                    errors.append(e);timer.stop();d.reject()
+            timer.timeout.connect(inspect);timer.start(100)
             try:action()
             finally:timer.stop()
             if errors:raise errors[0]
             if not seen:raise RuntimeError('Tutorial dialog not found: '+name)
-            return seen[0]
+            if count<15:raise RuntimeError('Incomplete dialog capture: '+name)
+            return frames
         try:
             home=capture(w,'home','Elite Offline')
             movies_motion=record_navigation('movies');w.posters.setCurrentRow(0)
@@ -111,7 +127,10 @@ def main():
             schedules=dialog(w.dvr.show,'schedules','Stop selected recording')
             QSettings('EliteVision','Offline').setValue('folder',str(tmp))
             offline=dialog(lambda:offline_menu(w),'offline','Play')
-            settings=dialog(w.settings,'settings')
+            live_settings=dialog(w.settings,'live-settings')
+            enter('movies');movie_settings=dialog(w.settings,'movie-settings')
+            enter('series');series_settings=dialog(w.settings,'series-settings')
+            settings=live_settings
         finally:
             QMessageBox.question=original_question
             w.close();app.processEvents()
@@ -124,7 +143,7 @@ def main():
           ('win_offline.mp4',[(home,'Select Elite Offline from Home.'),(offline,'Choose your storage folder and select a completed archive. Select Play to watch it offline. Select Verify to check its integrity. Optimize can re-encode video to reduce storage, but picture quality may change. The original is retained when optimization cannot save space.')])]
         lessons.extend([
           ('win_live.mp4',[(home,'Select Live TV on the home screen. Use a playlist that you are authorized to watch.'),(live,'The guide shows the available channels and programs. Select a channel to tune it. Use the guide to browse current and upcoming programs. Program information depends on your provider.'),(settings,'Use section Settings to customize available viewing options.')]),
-          ('win_settings.mp4',[(settings,'This is the Windows Settings screen. Select a category to view its controls. Review available preferences before making changes. Settings may differ by section and device.'),(live,'Return to your guide after changing its appearance. Use the selection highlight to identify the current item.'),(home,'Return Home to switch between Live TV, Movies and TV Series.')]),
+          ('win_settings.mp4',[(settings,'This is the Live TV Settings screen. Select a category to view its controls. Review available preferences before making changes.'),(movie_settings,'Movies has its own Settings screen. Open it while browsing movies to review the available options.'),(series_settings,'TV Series also has section-specific Settings. Return Home to switch between sections.')]),
           ('win_playlists.mp4',[(home,'Use your own authorized playlist. Open playlist management to add the M three U address or Xtream credentials provided by your service. Never share passwords or playlist addresses.'),(live,'After importing, check your Live TV channels. Your provider determines which channels and guide information are available.'),(home,'Use the home screen to check Movies and TV Series separately.')]),
           ('win_update.mp4',[(home,'Open App Update to check for a newer published Windows release. Download only verified releases. Do not shut down your computer during installation.'),(home,'When the update is ready, the independent installation window should appear before the main application closes. Elite Vision will reopen automatically. Review any error shown before retrying.')])
         ])
