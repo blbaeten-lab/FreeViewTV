@@ -39,7 +39,7 @@ jobs:
           if (!$candidates.Count) { throw 'Upload a numbered Windows project ZIP first' }
           $chosen = $candidates[0]
           $version = $chosen.Version
-          if ($version -eq 422) { $version = 423 }
+          if ($version -eq 422) { $version = 424 }
           "version=$version" >> $env:GITHUB_OUTPUT
           "ELITE_SOURCE_VERSION=$($chosen.Version)" >> $env:GITHUB_ENV
           "ELITE_ARCHIVE=$($chosen.Path)" >> $env:GITHUB_ENV
@@ -58,15 +58,26 @@ jobs:
               if text.count(old) != count:
                   raise RuntimeError(f"Unexpected source baseline: {name}")
               p.write_text(text.replace(old, new), encoding="utf-8")
-          change("Install.ps1", "422", "423", 5)
-          change("Uninstall.ps1", "422", "423", 2)
-          change("update_policy.py", "CURRENT=422", "CURRENT=423", 1)
-          change("main.py", "Elite Vision | Windows 422", "Elite Vision | Windows 423", 1)
+          change("Install.ps1", "422", "424", 5)
+          change("Uninstall.ps1", "422", "424", 2)
+          change("update_policy.py", "CURRENT=422", "CURRENT=424", 1)
+          change("main.py", "Elite Vision | Windows 422", "Elite Vision | Windows 424", 1)
           change("main.py", "no newer compatible published release was found. GitHub Actions artifacts are not published updates.", "You are up to date.", 1)
+          change("preferences.py", "'live_autoplay':'On'}", "'live_autoplay':'On','guide_color':'Current'}", 1)
+          change("preferences.py", "'live_autoplay':('On','Off')}", "'live_autoplay':('On','Off'),'guide_color':('Current','Uniform','Classic blue')}", 1)
+          change("main.py", "self.setStyleSheet(style_for(STYLE,self.pref('theme')))", "self.setStyleSheet(style_for(STYLE,self.pref('theme')));self.guide.color_style=self.pref('guide_color');self.guide.update()", 1)
+          change("main.py", "preference(layout,'live_autoplay','Start first channel')", "preference(layout,'live_autoplay','Start first channel');preference(layout,'guide_color','Guide color style')", 1)
+          change("guide_widget.py", "self.rows=[];self.logo_urls", "self.color_style='Current';self.rows=[];self.logo_urls", 1)
+          change("guide_widget.py", "QColor('#eeeeee' if i==self.chosen else '#303030' if row[0]==self.tuned else '#202020')", "QColor('#eeeeee' if i==self.chosen else '#222222' if self.color_style=='Uniform' else '#202d3c' if self.color_style=='Classic blue' else '#303030' if row[0]==self.tuned else '#202020')", 1)
+          change("guide_widget.py", "QColor('#555555' if known and a<=now<b and row[0]==self.tuned else '#484848' if known and a<=now<b else '#303030' if row[0]==self.tuned else '#222222')", "QColor('#222222' if self.color_style=='Uniform' else ('#42566c' if known and a<=now<b else '#202d3c' if known else '#171e27') if self.color_style=='Classic blue' else '#555555' if known and a<=now<b and row[0]==self.tuned else '#484848' if known and a<=now<b else '#303030' if row[0]==self.tuned else '#222222')", 1)
+          change("main.py", "for label,file in lessons:rail.addItem(label+('' if file else '  ·  Not recorded'))", "lessons=[(label,file) for label,file in lessons if file and Path(asset('tutorials/'+file)).is_file() and Path(asset('tutorials/'+file)).stat().st_size>0]\n        for label,file in lessons:rail.addItem(label)", 1)
+          change("main.py", "player=QMediaPlayer(d);audio=QAudioOutput(d);player.setAudioOutput(audio);player.setVideoOutput(video)", "player=QMediaPlayer(d);audio=QAudioOutput(d);player.setAudioOutput(audio);player.setVideoOutput(video)\n        player.errorOccurred.connect(lambda *_:status.setText('Tutorial playback error: '+player.errorString()))\n        player.mediaStatusChanged.connect(lambda state:status.setText('Loading tutorial…' if state==QMediaPlayer.MediaStatus.LoadingMedia else 'Firestick recording — Windows controls may differ.') if state in (QMediaPlayer.MediaStatus.LoadingMedia,QMediaPlayer.MediaStatus.LoadedMedia,QMediaPlayer.MediaStatus.BufferedMedia) else None)", 1)
+          change("main.py", "rail.currentRowChanged.connect(choose);rail.setCurrentRow(0)", "rail.currentRowChanged.connect(choose);rail.setCurrentRow(0)\n        if not lessons:choose(-1);status.setText('No tutorial recordings are installed.')", 1)
+          Path("tests/test_guide_color424.py").write_text("import unittest\nfrom preferences import normalize, OPTIONS\nclass GuideColorTests(unittest.TestCase):\n    def test_styles(self):\n        for style in ('Current','Uniform','Classic blue'):\n            self.assertEqual(normalize('guide_color',style),style)\n        self.assertEqual(normalize('guide_color','invalid'),'Current')\n",encoding="utf-8")
           with Path("README.md").open("a", encoding="utf-8") as f:
-              f.write("\n## Windows 423\nVersion-to-version updater acceptance release based on 422; simplified up-to-date message.\n")
+              f.write("\n## Windows 424\nGuide color choices and tutorial availability/error handling; retains updater acceptance changes.\n")
           '@ | python -
-            if ($LASTEXITCODE -ne 0) { throw '423 source promotion failed' }
+            if ($LASTEXITCODE -ne 0) { throw '424 source promotion failed' }
           }
           python -m pip install -r requirements.txt
           if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
