@@ -40,7 +40,7 @@ jobs:
           if (!$candidates.Count) { throw 'Upload a numbered Windows project ZIP first' }
           $chosen = $candidates[0]
           $version = $chosen.Version
-          if ($version -eq 422) { $version = 430 }
+          if ($version -eq 422) { $version = 431 }
           "version=$version" >> $env:GITHUB_OUTPUT
           "ELITE_SOURCE_VERSION=$($chosen.Version)" >> $env:GITHUB_ENV
           "ELITE_ARCHIVE=$($chosen.Path)" >> $env:GITHUB_ENV
@@ -59,10 +59,10 @@ jobs:
               if text.count(old) != count:
                   raise RuntimeError(f"Unexpected source baseline: {name}; expected {count} matches, got {text.count(old)}; anchor={old[:140]!r}")
               p.write_text(text.replace(old, new), encoding="utf-8")
-          change("Install.ps1", "422", "430", 5)
-          change("Uninstall.ps1", "422", "430", 2)
-          change("update_policy.py", "CURRENT=422", "CURRENT=430", 1)
-          change("main.py", "Elite Vision | Windows 422", "Elite Vision | Windows 430", 1)
+          change("Install.ps1", "422", "431", 5)
+          change("Uninstall.ps1", "422", "431", 2)
+          change("update_policy.py", "CURRENT=422", "CURRENT=431", 1)
+          change("main.py", "Elite Vision | Windows 422", "Elite Vision | Windows 431", 1)
           change("main.py", "no newer compatible published release was found. GitHub Actions artifacts are not published updates.", "You are up to date.", 1)
           change("preferences.py", "'live_autoplay':'On'}", "'live_autoplay':'On','guide_color':'Uniform'}", 1)
           change("preferences.py", "'live_autoplay':('On','Off')}", "'live_autoplay':('On','Off'),'guide_color':('Current','Uniform','Classic blue')}", 1)
@@ -202,9 +202,9 @@ jobs:
               player.stop();player.setSource(QUrl());app.processEvents()
           """,encoding="utf-8")
           with Path("README.md").open("a", encoding="utf-8") as f:
-              f.write("\n## Windows 430\nRecorded Windows section transitions in Live TV, Movies and Series tutorials. Retains existing ten tutorial playback checks and unchanged updater.\n")
+              f.write("\n## Windows 431\nRecorded tutorial dialog frames and section-specific Settings demonstrations. Retains ten tutorial playback checks and unchanged updater.\n")
           '@ | python -
-            if ($LASTEXITCODE -ne 0) { throw '430 source promotion failed' }
+            if ($LASTEXITCODE -ne 0) { throw '431 source promotion failed' }
           }
           python -m pip install -r requirements.txt
           if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
