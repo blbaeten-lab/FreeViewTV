@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "platform": "windows-x64",
-  "version": 488,
-  "archive": "https://github.com/blbaeten-lab/FreeViewTV/releases/download/windows-488/EliteVision-488-Windows-x64.zip",
-  "checksum": "https://github.com/blbaeten-lab/FreeViewTV/releases/download/windows-488/EliteVision-488-Windows-x64.zip.sha256"
+  "version": 489,
+  "archive": "https://github.com/blbaeten-lab/FreeViewTV/releases/download/windows-489/EliteVision-489-Windows-x64.zip",
+  "checksum": "https://github.com/blbaeten-lab/FreeViewTV/releases/download/windows-489/EliteVision-489-Windows-x64.zip.sha256"
 }
