@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "platform": "windows-x64",
-  "version": 479,
-  "archive": "https://github.com/blbaeten-lab/FreeViewTV/releases/download/windows-479/EliteVision-479-Windows-x64.zip",
-  "checksum": "https://github.com/blbaeten-lab/FreeViewTV/releases/download/windows-479/EliteVision-479-Windows-x64.zip.sha256"
+  "version": 480,
+  "archive": "https://github.com/blbaeten-lab/FreeViewTV/releases/download/windows-480/EliteVision-480-Windows-x64.zip",
+  "checksum": "https://github.com/blbaeten-lab/FreeViewTV/releases/download/windows-480/EliteVision-480-Windows-x64.zip.sha256"
 }
