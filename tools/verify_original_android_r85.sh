@@ -70,6 +70,8 @@ complete(){
   temporal-10|temporal-10-replay|temporal-hls-10|temporal-hls-10-replay) expected=c24b293b56434db37c5ec756be88188d14cbae5ce1172be237e2787f184699de ;;
   combined-8|combined-8-replay|combined-hls-8|combined-hls-8-replay) expected=0911e6bcc499196e20063b68ed9f38b9d037d50a229f1676f9ac74a075e21372 ;;
   combined-10|combined-10-replay|combined-hls-10|combined-hls-10-replay) expected=8c8a7363c00335754203955ff0bb404e649eb0989e4aaf695781d3475b6842f8 ;;
+  poc-wrap-mkv-8|poc-wrap-mkv-8-replay|poc-wrap-hls-8|poc-wrap-hls-8-replay) expected=5b588f29ea43f9646db6cd07f65f4e122f65896c5a2b3ab155d972da70296926 ;;
+  poc-wrap-mkv-10|poc-wrap-mkv-10-replay|poc-wrap-hls-10|poc-wrap-hls-10-replay) expected=57383a80288136e7bdab7818564454e8b56e0f6dff20200b575714bded7964d7 ;;
   b-reorder-mkv-8|b-reorder-mkv-8-replay) expected=9f2acedc5f65a0cfccdb53a00b6b081a0a00107d5b88eddb7013947777f1cb43 ;;
   b-reorder-mkv-10|b-reorder-mkv-10-replay) expected=79d002597471ef4634d4bd8dbf9b2cf64cdcc74997e8ac57fc7f3d6ee0a5ec07 ;;
   b-reorder-hls-8|b-reorder-hls-8-replay) expected=63ad4741b1ca3ab9664a504b151dc0745f69a2cf03beedb0231e0095754d113b ;;
@@ -265,4 +267,19 @@ for depth in 8 10; do
  restart "b-reorder-mkv-$depth"
  complete "b-reorder-mkv-$depth-replay" 2 Playback 18 172800 64x64
 done
-echo 'Exact R140 Android original low-res/full-HD/multi-GOP and complex/actual moving, multi-reference, weighted, temporal and combined P / reordered B Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'
+# Actual 23-frame POC wrap with duplicate matching headers and original audio.
+for depth in 8 10; do
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hevc_trial true --ei original_complex_demo "$depth" --ez original_moving_demo true --ez original_multiref_demo true --ez original_b_reorder_demo true --ez original_poc_wrap_demo true | tee "$E/start-poc-wrap-mkv-$depth.txt"
+ grep -F 'Status: ok' "$E/start-poc-wrap-mkv-$depth.txt"
+ complete "poc-wrap-mkv-$depth" 1 Playback 23 220800 64x64
+ restart "poc-wrap-mkv-$depth"
+ complete "poc-wrap-mkv-$depth-replay" 2 Playback 23 220800 64x64
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true --ei original_complex_demo "$depth" --ez original_moving_demo true --ez original_multiref_demo true --ez original_b_reorder_demo true --ez original_poc_wrap_demo true | tee "$E/start-poc-wrap-hls-$depth.txt"
+ grep -F 'Status: ok' "$E/start-poc-wrap-hls-$depth.txt"
+ complete "poc-wrap-hls-$depth" 1 'Live demo' 23 222208 64x64
+ restart "poc-wrap-hls-$depth"
+ complete "poc-wrap-hls-$depth-replay" 2 'Live demo' 23 222208 64x64
+done
+echo 'Exact R141 Android original low-res/full-HD/multi-GOP and complex/actual moving, multi-reference, weighted, temporal and combined P / reordered B Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'
