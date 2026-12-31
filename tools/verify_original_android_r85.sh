@@ -335,4 +335,13 @@ for depth in 8 10; do
  restart "temporal-layers-hls-$depth"
  complete "temporal-layers-hls-$depth-replay" 2 'Live demo' 9 88064 64x64
 done
-echo 'Exact R170 Android original existing private routes, adaptive WPP and two temporal sublayers Main/Main10 finite/HLS bitmap and audio counts, first and replay passed; no provider or realtime acceptance.'
+# Actual private 5.1 FLAC downmixed to stereo AudioTrack.
+adb shell am force-stop com.freeview.tv
+adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_flac_downmix true | tee "$E/start-surround-downmix.txt"
+grep -F 'Status: ok' "$E/start-surround-downmix.txt"
+complete "surround-downmix" 1 Playback 4 38400 64x64
+grep -Fq 'Stereo downmix' "$E/surround-downmix.xml"
+restart "surround-downmix"
+complete "surround-downmix-replay" 2 Playback 4 38400 64x64
+grep -Fq 'Stereo downmix' "$E/surround-downmix-replay.xml"
+echo 'Exact R171 Android existing private video routes plus FLAC 5.1 stereo AudioTrack first/replay passed; no provider or realtime acceptance.'
