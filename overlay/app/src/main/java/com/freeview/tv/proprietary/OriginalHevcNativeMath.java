@@ -13,7 +13,7 @@ final class OriginalHevcNativeMath{
     int[] c=new int[n*n];c[0]=137;c[n*n-1]=-89;
     if(!Arrays.equals(OriginalHevcReconstruction.inverseJava(c,n,d,false),inverseNative(c,n,d,false)))return false;
    }
-   enabled.set(new long[11]);return true;
+   enabled.set(new long[13]);return true;
   }catch(LinkageError|RuntimeException e){return false;}
  }
  static void disable(){enabled.remove();}
@@ -75,6 +75,18 @@ final class OriginalHevcNativeMath{
  }
  static byte[] demux(byte[] media){long[] c=enabled.get();if(c==null||c[10]!=1)throw new IllegalStateException("native demux not enabled");byte[] result=demuxNative(media);c[9]++;return result;}
  private static native byte[] demuxNative(byte[] media);
+ static boolean flacActive(){long[] c=enabled.get();return c!=null&&c[12]==1;}
+ static long flacCalls(){long[] c=enabled.get();return c==null?0:c[11];}
+ static boolean enableFlacForPrivateTest(){long[] c=enabled.get();if(c==null)return false;c[12]=0;
+  try{flacNative(new byte[34],new byte[1]);return false;}catch(IllegalArgumentException expected){c[12]=1;return true;}catch(LinkageError|RuntimeException e){return false;}
+ }
+ static OriginalFlac.Audio flac(byte[] privateData,byte[] frame){
+  long[] c=enabled.get();if(c==null||c[12]!=1)throw new IllegalStateException("native FLAC not enabled");
+  int[] result=flacNative(privateData,frame);
+  if(result==null||result.length<5||result[0]<=0||result[1]<1||result[1]>8||result[2]<4||result[2]>32||result[3]<1||result.length!=4+(long)result[1]*result[3])throw new IllegalArgumentException("native FLAC shape");
+  c[11]++;return new OriginalFlac.Audio(result[0],result[1],result[2],Arrays.copyOfRange(result,4,result.length));
+ }
+ private static native int[] flacNative(byte[] privateData,byte[] frame);
  private static native int[] colorNative(int[] y,int[] u,int[] v,int w,int h,int depth,boolean bt709);
  private static native int[] inverseNative(int[] input,int n,int depth,boolean dst);
 }

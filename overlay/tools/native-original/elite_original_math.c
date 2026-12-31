@@ -212,3 +212,32 @@ cleanup:
     if(bad){invalid(env,"native Matroska bounds");return NULL;}
     return result;
 }
+
+// Exact shared single-frame portable FLAC decode path. Java keeps whole-file MD5 handling.
+#include "elite_original_flac.h"
+JNIEXPORT jintArray JNICALL Java_com_freeview_tv_proprietary_OriginalHevcNativeMath_flacNative
+ (JNIEnv *env,jclass cls,jbyteArray private_data,jbyteArray frame){
+    (void)cls;
+    if(private_data==NULL||frame==NULL){invalid(env,"native FLAC input");return NULL;}
+    jsize ps=(*env)->GetArrayLength(env,private_data),fs=(*env)->GetArrayLength(env,frame);
+    if(ps<34||ps>4*1024*1024||fs<1||fs>4*1024*1024){invalid(env,"native FLAC input size");return NULL;}
+    const size_t cap=65535U*8U;
+    int32_t *out=malloc(cap*sizeof(*out));jbyte *pd=NULL,*fr=NULL;jintArray result=NULL;bool bad=false,oom=false;
+    if(out==NULL){oom=true;goto cleanup;}
+    pd=(*env)->GetByteArrayElements(env,private_data,NULL);if(pd==NULL)goto cleanup;
+    fr=(*env)->GetByteArrayElements(env,frame,NULL);if(fr==NULL)goto cleanup;
+    elite_flac_info info={0,0,0,0};size_t count=0;
+    int rc=elite_flac_decode_frame((const uint8_t *)pd,(size_t)ps,(const uint8_t *)fr,(size_t)fs,out,cap,&info,&count);
+    if(rc!=ELITE_FLAC_OK||count<1||count>cap||info.channels<1||info.channels>8||info.bits<4||info.bits>32||info.block_samples<1||count!=(size_t)info.channels*info.block_samples){bad=true;goto cleanup;}
+    result=(*env)->NewIntArray(env,(jsize)count+4);if(result==NULL)goto cleanup;
+    jint header[4]={(jint)info.sample_rate,(jint)info.channels,(jint)info.bits,(jint)info.block_samples};
+    (*env)->SetIntArrayRegion(env,result,0,4,header);
+    if(!(*env)->ExceptionCheck(env))(*env)->SetIntArrayRegion(env,result,4,(jsize)count,out);
+cleanup:
+    if(fr!=NULL)(*env)->ReleaseByteArrayElements(env,frame,fr,JNI_ABORT);
+    if(pd!=NULL)(*env)->ReleaseByteArrayElements(env,private_data,pd,JNI_ABORT);
+    free(out);
+    if(oom){jclass c=(*env)->FindClass(env,"java/lang/OutOfMemoryError");if(c!=NULL)(*env)->ThrowNew(env,c,"native FLAC samples");return NULL;}
+    if(bad){invalid(env,"native FLAC frame");return NULL;}
+    return result;
+}

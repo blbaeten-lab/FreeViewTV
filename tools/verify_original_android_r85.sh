@@ -343,22 +343,26 @@ else
 fi
 # Actual private 5.1 FLAC downmixed to stereo AudioTrack.
 adb shell am force-stop com.freeview.tv
-adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_flac_downmix true | tee "$E/start-surround-downmix.txt"
+adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_flac_downmix true --ez original_native_math true --ez original_native_flac true | tee "$E/start-surround-downmix.txt"
 grep -F 'Status: ok' "$E/start-surround-downmix.txt"
 complete "surround-downmix" 1 Playback 4 38400 64x64
 grep -Fq 'Stereo downmix' "$E/surround-downmix.xml"
+grep -Eq '[1-9][0-9]* native FLAC frames' "$E/surround-downmix.xml"
 restart "surround-downmix"
 complete "surround-downmix-replay" 2 Playback 4 38400 64x64
 grep -Fq 'Stereo downmix' "$E/surround-downmix-replay.xml"
+grep -Eq '[1-9][0-9]* native FLAC frames' "$E/surround-downmix-replay.xml"
 # Native FLAC 5.1 sink with explicit permitted stereo fallback.
 adb shell am force-stop com.freeview.tv
-adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_flac_surround true --ez original_flac_downmix true | tee "$E/start-surround-prefer-native.txt"
+adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_flac_surround true --ez original_flac_downmix true --ez original_native_math true --ez original_native_flac true | tee "$E/start-surround-prefer-native.txt"
 grep -F 'Status: ok' "$E/start-surround-prefer-native.txt"
 complete "surround-prefer-native" 1 Playback 4 38400 64x64
 grep -Eq '5\.1 sink|Stereo downmix' "$E/surround-prefer-native.xml"
+grep -Eq '[1-9][0-9]* native FLAC frames' "$E/surround-prefer-native.xml"
 restart "surround-prefer-native"
 complete "surround-prefer-native-replay" 2 Playback 4 38400 64x64
 grep -Eq '5\.1 sink|Stereo downmix' "$E/surround-prefer-native-replay.xml"
+grep -Eq '[1-9][0-9]* native FLAC frames' "$E/surround-prefer-native-replay.xml"
 echo 'Explicit FLAC stereo fallback and preferred 5.1 sink first/replay passed; actual selected sink labeled in evidence; no provider or realtime acceptance.'
 # Explicit WAVE speaker-mask 0x3f known PCM 5.1 sink and authorized fallback.
 adb shell am force-stop com.freeview.tv
@@ -380,13 +384,13 @@ grep -Eq '5\.1 sink|Stereo downmix' "$E/pcm-surround-prefer-native-replay.xml"
 # Explicit native transform route. No native selection for any other activity.
 for depth in 8 10;do
  adb shell am force-stop com.freeview.tv
- adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hevc_trial true --ei original_wavefront_depth "$depth" --ez original_native_math true --ez original_native_color true --ez original_native_sao true --ez original_native_intra true --ez original_native_motion true --ez original_native_demux true | tee "$E/start-native-wavefront-mkv-$depth.txt"
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hevc_trial true --ei original_wavefront_depth "$depth" --ez original_native_math true --ez original_native_color true --ez original_native_sao true --ez original_native_intra true --ez original_native_motion true --ez original_native_demux true --ez original_native_flac true | tee "$E/start-native-wavefront-mkv-$depth.txt"
  grep -F 'Status: ok' "$E/start-native-wavefront-mkv-$depth.txt"
  complete "native-wavefront-mkv-$depth" 1 Playback 5 48000 256x192
- grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames • [1-9][0-9]* native SAO planes • [1-9][0-9]* native intra blocks • [1-9][0-9]* native motion blocks • [1-9][0-9]* native Matroska indexes' "$E/native-wavefront-mkv-$depth.xml"
+ grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames • [1-9][0-9]* native SAO planes • [1-9][0-9]* native intra blocks • [1-9][0-9]* native motion blocks • [1-9][0-9]* native Matroska indexes • [1-9][0-9]* native FLAC frames' "$E/native-wavefront-mkv-$depth.xml"
  restart "native-wavefront-mkv-$depth"
  complete "native-wavefront-mkv-$depth-replay" 2 Playback 5 48000 256x192
- grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames • [1-9][0-9]* native SAO planes • [1-9][0-9]* native intra blocks • [1-9][0-9]* native motion blocks • [1-9][0-9]* native Matroska indexes' "$E/native-wavefront-mkv-$depth-replay.xml"
+ grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames • [1-9][0-9]* native SAO planes • [1-9][0-9]* native intra blocks • [1-9][0-9]* native motion blocks • [1-9][0-9]* native Matroska indexes • [1-9][0-9]* native FLAC frames' "$E/native-wavefront-mkv-$depth-replay.xml"
  adb shell am force-stop com.freeview.tv
  adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true --ei original_wavefront_depth "$depth" --ez original_native_math true --ez original_native_color true --ez original_native_sao true --ez original_native_intra true --ez original_native_motion true | tee "$E/start-native-wavefront-hls-$depth.txt"
  grep -F 'Status: ok' "$E/start-native-wavefront-hls-$depth.txt"
