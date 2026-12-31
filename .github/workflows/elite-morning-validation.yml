@@ -16,12 +16,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Assemble exact R127 source from verified R67 and overlay
+      - name: Assemble exact R128 source from verified R67 and overlay
         run: |
           set -euo pipefail
           curl --fail --location --retry 2 --silent --show-error 'https://raw.githubusercontent.com/blbaeten-lab/FreeViewTV/674a7f3e662bec29f42b6326799adcbf81458787/experimental/EliteVision-4364-R67-Android-Project.zip' -o "$RUNNER_TEMP/R67.zip"
-          python3 tools/assemble_candidate.py "$RUNNER_TEMP/R67.zip" "$RUNNER_TEMP/EliteVision-4364-R127-Android-Project.zip"
-          unzip -q "$RUNNER_TEMP/EliteVision-4364-R127-Android-Project.zip" -d "$RUNNER_TEMP/elite-source"
+          python3 tools/assemble_candidate.py "$RUNNER_TEMP/R67.zip" "$RUNNER_TEMP/EliteVision-4364-R128-Android-Project.zip"
+          unzip -q "$RUNNER_TEMP/EliteVision-4364-R128-Android-Project.zip" -d "$RUNNER_TEMP/elite-source"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -62,15 +62,15 @@ jobs:
           bash tools/run-regression.sh 2>&1 | tee "$RUNNER_TEMP/elite-regression.txt"
       - uses: actions/upload-artifact@v4
         with:
-          name: Elite-4364-R127-validation-only
+          name: Elite-4364-R128-validation-only
           path: |
-            ${{ runner.temp }}/EliteVision-4364-R127-Android-Project.zip
+            ${{ runner.temp }}/EliteVision-4364-R128-Android-Project.zip
             ${{ runner.temp }}/elite-source/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Elite-4364-R127-validation-logs
+          name: Elite-4364-R128-validation-logs
           path: ${{ runner.temp }}/elite-*.txt
           if-no-files-found: ignore
   original-output-emulator:
@@ -83,13 +83,13 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: Elite-4364-R127-validation-only
+          name: Elite-4364-R128-validation-only
           path: ${{ runner.temp }}/candidate
       - name: Test actual original finite and synthetic HLS Android output
         run: bash tools/verify_original_android_r85.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Elite-4364-R127-original-output-device-evidence
+          name: Elite-4364-R128-original-output-device-evidence
           path: ${{ runner.temp }}/original-android-evidence/
           if-no-files-found: ignore

@@ -3,14 +3,14 @@ import java.io.IOException;
 import java.util.*;
 /** Restricted real explicit square B inter residual and skip, single short-term reference per list, no temporal/deblock/SAO. */
 final class OriginalHevcBExplicit {
- record Result(List<OriginalHevcDisplayQueue.Frame> frames,int skips,int explicit,int uni0,int uni1,int bi,int residual,int intra,int mvd){}
+ record Result(List<OriginalHevcDisplayQueue.Frame> frames,int skips,int explicit,int uni0,int uni1,int bi,int residual,int intra,int mvd,int rectangularHorizontal,int rectangularVertical,int ampHorizontal,int ampVertical){}
  static Result decode(OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int poc,OriginalHevcInterSequence seq)throws IOException{
   if(p==null||h==null||seq==null||h.sliceType()!=0||h.l0Count()!=1||h.l1Count()!=1||!h.l0Modification().isEmpty()||!h.l1Modification().isEmpty()||h.temporal()||h.cabacInit()||h.saoLuma()||h.saoChroma()||!h.deblockDisabled()||p.overrideDeblock()||p.transquantBypass()||p.qpDelta()||p.chromaOffsets()||p.scalingEnabled()||p.transformSkip()||(p.profileIdc()!=1&&p.profileIdc()!=2)||(p.depth()!=8&&p.depth()!=10)||Math.floorMod(poc,1<<p.pocBits())!=h.pocLsb())throw new IOException("unsupported original B explicit configuration");
   int[] l0,l1;try{l0=h.references().list(poc,seq.references(),false,1,null);l1=h.references().list(poc,seq.references(),true,1,null);}catch(IllegalArgumentException e){throw new IOException("invalid B reference lists",e);}
   var grid=new OriginalHevcBMotionGrid(p.width(),p.height(),p.parallelMergeLog2(),poc,l0,l1);
   var bank=new OriginalHevcContextBank(new OriginalAvcCabacCore(h.payload()),OriginalHevcPResidual.initB(),h.qp());
   int[][] weights=new int[3][];if(h.weights()!=null)for(int k=0;k<3;k++)weights[k]=OriginalHevcSliceWeights.resolve(h.weights(),k,true);
-  var blocks=new ArrayList<OriginalHevcInterSequence.Block>();int[] stat=new int[8];int modeCols=p.width()/4;int[] modes=new int[modeCols*(p.height()/4)];Arrays.fill(modes,1);
+  var blocks=new ArrayList<OriginalHevcInterSequence.Block>();int[] stat=new int[12];int modeCols=p.width()/4;int[] modes=new int[modeCols*(p.height()/4)];Arrays.fill(modes,1);
   OriginalHevcSkipTree.read(p.width(),p.height(),p.minCbSize(),p.ctuSize(),new OriginalHevcSkipTree.Bins(){
    public int split(int c)throws IOException{return bank.decision(c);}
    public int skip(int c)throws IOException{return bank.decision(3+c);}
@@ -33,7 +33,7 @@ final class OriginalHevcBExplicit {
      else{int m=bank.lumaMode(left(x,y),above(x,y),OriginalHevcPResidual.INTRA_LUMA);fill(x,y,n,m);result=OriginalHevcPResidual.decodeIntra(bank,p,h,x,y,n,m,chroma(m));}
      blocks.addAll(result.blocks());grid.store(x,y,n,null);stat[6]++;return;
     }
-    if(bank.decision(8)!=1)throw new IOException("unsupported non-square B inter partition");
+    if(bank.decision(8)!=1){decodeRect(x,y,n);return;}
     OriginalHevcInterSyntax.Prediction v;boolean coded;
     if(bank.decision(9)!=0){v=grid.merge(x,y,n,h.maxMergeCandidates(),mergeIndex());coded=true;}
     else{
@@ -46,13 +46,40 @@ final class OriginalHevcBExplicit {
     int[][] residual=null;if(coded){residual=OriginalHevcPResidual.decode(bank,p,h,n).residual();stat[5]++;}
     append(x,y,n,v,residual);
    }
+   void decodeRect(int x,int y,int n)throws IOException{
+    if(n<8||n>32||p.parallelMergeLog2()>2)throw new IOException("unsupported rectangular B configuration");
+    boolean horizontal=bank.decision(OriginalHevcPResidual.BASE+129)==1;
+    if(n==p.minCbSize()&&n>8&&!horizontal&&bank.decision(OriginalHevcPResidual.BASE+130)!=1)throw new IOException("unsupported B NxN inter partition");
+    int first=n/2;boolean asymmetric=n>p.minCbSize()&&p.ampEnabled()&&bank.decision(OriginalHevcPResidual.BASE+131)==0;
+    if(asymmetric){first=bank.bypass()==0?n/4:3*n/4;stat[horizontal?10:11]++;}
+    int[] ws={horizontal?n:first,horizontal?n:n-first},hs={horizontal?first:n,horizontal?n-first:n};
+    int[] xs={0,horizontal?0:first},ys={0,horizontal?first:0};
+    OriginalHevcInterSyntax.Prediction[] pred=new OriginalHevcInterSyntax.Prediction[2];
+    int depth=Integer.numberOfTrailingZeros(p.ctuSize())-Integer.numberOfTrailingZeros(n);
+    for(int i=0;i<2;i++){int px=x+xs[i],py=y+ys[i],w=ws[i],height=hs[i];
+     if(bank.decision(9)!=0)pred[i]=grid.mergeRect(px,py,w,height,h.maxMergeCandidates(),mergeIndex(),!horizontal&&i==1,horizontal&&i==1);
+     else{var dir=OriginalHevcInterSyntax.direction(true,w,height,depth,new OriginalHevcInterSyntax.DirectionBins(){public int bi(int d)throws IOException{return bank.decision(OriginalHevcPResidual.BASE+134+d);}public int list()throws IOException{return bank.decision(OriginalHevcPResidual.BASE+138);}});
+      var a=dir==OriginalHevcInterSyntax.Direction.L1?null:motionRect(px,py,w,height,false,false);var b=dir==OriginalHevcInterSyntax.Direction.L0?null:motionRect(px,py,w,height,true,dir==OriginalHevcInterSyntax.Direction.BI&&h.mvdL1Zero());pred[i]=OriginalHevcInterSyntax.candidate(a,b);stat[1]++;stat[dir==OriginalHevcInterSyntax.Direction.L0?2:dir==OriginalHevcInterSyntax.Direction.L1?3:4]++;}
+     grid.storeRect(px,py,w,height,pred[i]);
+    }
+    int[][] residual=null;if(bank.decision(13)!=0){residual=OriginalHevcPResidual.decode(bank,p,h,n,true).residual();stat[5]++;}
+    for(int i=0;i<2;i++)for(int k=0;k<3;k++){int s=k==0?1:2,w=ws[i]/s,height=hs[i]/s,ox=xs[i]/s,oy=ys[i]/s,stride=n/s;int[] r=null;
+     if(residual!=null&&residual[k]!=null){r=new int[w*height];for(int j=0;j<height;j++)System.arraycopy(residual[k],(oy+j)*stride+ox,r,j*w,w);}
+     blocks.add(pred[i].block(k,x/s+ox,y/s+oy,w,height,r,weights[k]));
+    }
+    stat[horizontal?8:9]++;
+   }
+   OriginalHevcInterSyntax.Motion motionRect(int x,int y,int w,int height,boolean list1,boolean zero)throws IOException{
+    int[] diff=zero?new int[2]:OriginalHevcMotionSyntax.difference(OriginalHevcMotionSyntax.cabac(bank,10,11));if(diff[0]!=0||diff[1]!=0)stat[7]++;
+    int[] pred=grid.mvpRect(x,y,w,height,list1)[bank.decision(12)];int[] mv=OriginalHevcMotionSyntax.resolve(pred[0],pred[1],diff);return OriginalHevcInterSyntax.candidate(0,mv[0],mv[1]);
+   }
    OriginalHevcInterSyntax.Motion motion(int x,int y,int n,boolean list1,boolean zero)throws IOException{
     int[] diff=zero?new int[2]:OriginalHevcMotionSyntax.difference(OriginalHevcMotionSyntax.cabac(bank,10,11));if(diff[0]!=0||diff[1]!=0)stat[7]++;
     int[] pred=grid.mvp(x,y,n,list1)[bank.decision(12)];int[] mv=OriginalHevcMotionSyntax.resolve(pred[0],pred[1],diff);return OriginalHevcInterSyntax.candidate(0,mv[0],mv[1]);
    }
    public int terminate()throws IOException{return bank.terminate();}
   });
-  try{return new Result(seq.inter(poc,h.references(),h.nalType()==1,h.output(),1,null,1,null,blocks),stat[0],stat[1],stat[2],stat[3],stat[4],stat[5],stat[6],stat[7]);}
+  try{return new Result(seq.inter(poc,h.references(),h.nalType()==1,h.output(),1,null,1,null,blocks),stat[0],stat[1],stat[2],stat[3],stat[4],stat[5],stat[6],stat[7],stat[8],stat[9],stat[10],stat[11]);}
   catch(IllegalArgumentException|IllegalStateException e){throw new IOException("invalid B prediction state",e);}
  }
 }
