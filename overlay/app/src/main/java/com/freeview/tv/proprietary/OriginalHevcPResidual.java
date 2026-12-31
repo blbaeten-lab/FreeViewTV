@@ -15,10 +15,10 @@ final class OriginalHevcPResidual {
             154,196,196,167,154,152,167,182,182,134,149,136,153,121,136,137,169,194,166,167,154,167,137,182,
             107,167,91,122,107,167};
         if(base.length!=BASE||table.length!=119)throw new IllegalArgumentException("context layout");
-        int[] out=Arrays.copyOf(base,base.length+table.length+10);System.arraycopy(table,0,out,base.length,table.length);
+        int[] out=Arrays.copyOf(base,base.length+table.length+13);System.arraycopy(table,0,out,base.length,table.length);
         // P slice prev_intra_luma_pred_flag and intra_chroma_pred_mode (H.265 Tables 9-12/13).
         out[base.length+table.length]=154;out[base.length+table.length+1]=152;out[base.length+table.length+2]=153;out[base.length+table.length+3]=185;
-        out[BASE+123]=124;out[BASE+124]=138;out[BASE+125]=94;out[BASE+126]=107;out[BASE+127]=167;out[BASE+128]=153;return out;
+        out[BASE+123]=124;out[BASE+124]=138;out[BASE+125]=94;out[BASE+126]=107;out[BASE+127]=167;out[BASE+128]=153;out[BASE+129]=139;out[BASE+130]=154;out[BASE+131]=154;return out;
     }
     static final int INTRA_LUMA=BASE+119,INTRA_CHROMA=BASE+120,SAO_MERGE=BASE+121,SAO_TYPE=BASE+122;
     record IntraResult(java.util.List<OriginalHevcInterSequence.Block> blocks,int directional,int splits,int four,int fourChroma){}
@@ -71,16 +71,17 @@ final class OriginalHevcPResidual {
         blocks.add(OriginalHevcInterSequence.Block.intra(plane,x/scale,y/scale,size,levels,qp,mode,p.strongSmoothing()));
     }
     record ResidualResult(int[][] residual,int splits,int four,int fourChroma){}
-    static ResidualResult decode(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n)throws IOException{
+    static ResidualResult decode(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n)throws IOException{return decode(bank,p,h,n,false);}
+    static ResidualResult decode(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n,boolean partitioned)throws IOException{
         if(n<8||n>32||n<p.minTransformSize()||p.maxTransformSize()<4||p.interTransformDepth()>3
                 ||p.scalingEnabled()||p.transformSkip()||p.qpDelta()||p.chromaOffsets())throw new IOException("unsupported inter transform configuration");
         int[][] residual=new int[3][];int[] splits={0,0,0};
-        interTree(bank,p,h,n,0,0,n,0,true,true,residual,splits);
+        interTree(bank,p,h,n,0,0,n,0,true,true,residual,splits,partitioned);
         return new ResidualResult(residual,splits[0],splits[1],splits[2]);
     }
-    private static void interTree(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int root,int x,int y,int n,int d,boolean parentCb,boolean parentCr,int[][] residual,int[] splits)throws IOException{
+    private static void interTree(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int root,int x,int y,int n,int d,boolean parentCb,boolean parentCr,int[][] residual,int[] splits,boolean partitioned)throws IOException{
         if(n<8||d>2)throw new IOException("unsupported inter 4x4 transform");
-        boolean split=n>p.maxTransformSize();
+        boolean split=n>p.maxTransformSize()||partitioned&&d==0&&p.interTransformDepth()==0;
         if(!split&&n>p.minTransformSize()&&d<p.interTransformDepth())split=bank.decision(BASE+123+5-Integer.numberOfTrailingZeros(n))!=0;
         
         int ctx=d==0?14:BASE+125+d;
@@ -92,7 +93,7 @@ final class OriginalHevcPResidual {
                     if(luma){writeResidual(bank,p,h,root,x+(i&1)*4,y+(i>>1)*4,4,0,residual);splits[1]++;}
                     if(i==3){if(cb){writeResidual(bank,p,h,root,x,y,4,1,residual);splits[2]++;}if(cr){writeResidual(bank,p,h,root,x,y,4,2,residual);splits[2]++;}}
                 }
-            }else{int half=n/2;for(int j=0;j<2;j++)for(int i=0;i<2;i++)interTree(bank,p,h,root,x+i*half,y+j*half,half,d+1,cb,cr,residual,splits);}
+            }else{int half=n/2;for(int j=0;j<2;j++)for(int i=0;i<2;i++)interTree(bank,p,h,root,x+i*half,y+j*half,half,d+1,cb,cr,residual,splits,partitioned);}
             return;
         }
         boolean luma=d==0&&!cb&&!cr||bank.decision(d==0?15:BASE+128)==1;
