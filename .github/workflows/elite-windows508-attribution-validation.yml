@@ -1,0 +1,85 @@
+name: Windows508 private notices native validation (evidence only)
+on:
+  push:
+    branches: ['dot/elite-windows508-attribution-validation-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    if: github.ref == 'refs/heads/dot/elite-windows508-attribution-validation-20261231'
+    runs-on: windows-2022
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows508-main10-validation-candidate
+          run-id: '53027549012'
+          github-token: ${{ github.token }}
+          path: exact-native508
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-FFmpeg-7.1-Kvazaar-validation-candidate
+          run-id: '53016403050'
+          github-token: ${{ github.token }}
+          path: exact-8bit
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-FFmpeg-7.1-Kvazaar-Main10-validation-candidate
+          run-id: '53025139229'
+          github-token: ${{ github.token }}
+          path: exact-main10
+      - name: Reconstruct exact baseline and scoped private notice resources
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $Root = $PWD
+          $Source = Join-Path $env:RUNNER_TEMP 'elite-508-private-notices-source'
+          $Evidence = Join-Path $env:RUNNER_TEMP 'elite-508-private-notices-evidence'
+          New-Item -ItemType Directory -Path $Evidence | Out-Null
+          $Zip = Join-Path $env:RUNNER_TEMP 'exact-508-source.zip'
+          Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/blbaeten-lab/FreeViewTV/2fb946b5ba4a9929ecc3e3236af2d77d51f755a0/source/EliteVision-508-Main10-Validation-Project.zip' -OutFile $Zip
+          if ((Get-FileHash $Zip -Algorithm SHA256).Hash.ToLower() -ne '95536d9c6017168b68db926e5317adf111681b42ef4d7240f89d47d9bbf984fd') { throw 'Exact source baseline hash mismatch' }
+          Expand-Archive -LiteralPath $Zip -DestinationPath $Source
+          foreach ($Relative in @('main.py','build_windows.py','smoke.py','attribution_payload.py','attribution_ui.py','tests/test_attribution508.py')) {
+            Copy-Item -LiteralPath (Join-Path $Root ("overlay/"+$Relative)) -Destination (Join-Path $Source $Relative) -Force
+          }
+          $Native = Join-Path $Root 'exact-native508/EliteVision-508-Windows-x64.zip'
+          python tools/reconstruct_notices.py --cache (Join-Path $env:RUNNER_TEMP 'elite-official-notices-cache') --native $Native --out (Join-Path $Source 'attribution') 2>&1 | Tee-Object (Join-Path $Evidence '01-source-reconstruction.log')
+          if ($LASTEXITCODE -ne 0) { throw 'Scoped notice reconstruction failed' }
+          python (Join-Path $Source 'stage_media.py') (Join-Path $Root 'exact-8bit') (Join-Path $Root 'exact-main10') (Join-Path $Source 'commercial_media')
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned existing media payload staging failed' }
+          Set-Location $Source
+          python -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime dependency installation failed' }
+          python -m pip check
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime dependency consistency failed' }
+          python -m pip freeze | Set-Content (Join-Path $Evidence 'dependency-freeze.txt')
+      - name: All prior native 508 gates plus source/frozen attribution UI and final archive byte checks
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          Set-Location (Join-Path $env:RUNNER_TEMP 'elite-508-private-notices-source')
+          python build_windows.py
+          if ($LASTEXITCODE -ne 0) { throw 'Windows private attribution validation failed' }
+          $Details = Get-ChildItem build-checks -Recurse -Filter '05-packaged-smoke-detail.log'
+          if ($Details.Count -ne 1) { throw 'Missing unique native frozen attribution evidence' }
+          if (!(Select-String -LiteralPath $Details.FullName -SimpleMatch 'Private notice attribution: actual Settings UI and 77 complete verified texts displayed.' -Quiet)) { throw 'Frozen notice UI gate missing' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows508-private-attribution-evidence-only
+          path: |
+            ${{ runner.temp }}/elite-508-private-notices-evidence/*.log
+            ${{ runner.temp }}/elite-508-private-notices-evidence/dependency-freeze.txt
+            ${{ runner.temp }}/elite-508-private-notices-source/build-checks/**/logs/*.log
+          if-no-files-found: ignore
+          retention-days: 7

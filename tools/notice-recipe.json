@@ -1,0 +1,756 @@
+{
+  "manifest_sha256": "e3efc947fec38ee69ac3c616aecd70d5db394b08348dd1086baee0e7e8404f8c",
+  "native508_inner_sha256": "e4ee5225a4f14ae954ea4561bf0e331e0a77b623c51a6ee74ee1f78e72f5c76a",
+  "official_archives": {
+    "qtbase-everywhere-src-6.8.3": {
+      "filename": "qtbase-everywhere-src-6.8.3.tar.xz",
+      "url": "https://download.qt.io/archive/qt/6.8/6.8.3/submodules/qtbase-everywhere-src-6.8.3.tar.xz",
+      "sha256": "56001b905601bb9023d399f3ba780d7fa940f3e4861e496a7c490331f49e0b80"
+    },
+    "pyside-setup-everywhere-src-6.8.3": {
+      "filename": "pyside-setup-everywhere-src-6.8.3.tar.xz",
+      "url": "https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.8.3-src/pyside-setup-everywhere-src-6.8.3.tar.xz",
+      "sha256": "d2c896f7f1a6a7ea4c9f98cfe317272fd139703ddf612b86999f09e48aeef0e6"
+    },
+    "qtimageformats-everywhere-src-6.8.3": {
+      "filename": "qtimageformats-everywhere-src-6.8.3.tar.xz",
+      "url": "https://download.qt.io/archive/qt/6.8/6.8.3/submodules/qtimageformats-everywhere-src-6.8.3.tar.xz",
+      "sha256": "049bfb99845e4801672aca07c3c4fc4c140f932a3a33faa899419579e33ef1c8"
+    },
+    "qtdeclarative-everywhere-src-6.8.3": {
+      "filename": "qtdeclarative-everywhere-src-6.8.3.tar.xz",
+      "url": "https://download.qt.io/archive/qt/6.8/6.8.3/submodules/qtdeclarative-everywhere-src-6.8.3.tar.xz",
+      "sha256": "1f03a2b8f5588b4face7da87926e9b2c1372b3a32157c52df07a75067a9db1af"
+    },
+    "qtsvg-everywhere-src-6.8.3": {
+      "filename": "qtsvg-everywhere-src-6.8.3.tar.xz",
+      "url": "https://download.qt.io/archive/qt/6.8/6.8.3/submodules/qtsvg-everywhere-src-6.8.3.tar.xz",
+      "sha256": "35eb516460f00f264eb504baa253432384351cf23fb9980a5857190e8deef438"
+    },
+    "qtmultimedia-everywhere-src-6.8.3": {
+      "filename": "qtmultimedia-everywhere-src-6.8.3.tar.xz",
+      "url": "https://download.qt.io/archive/qt/6.8/6.8.3/submodules/qtmultimedia-everywhere-src-6.8.3.tar.xz",
+      "sha256": "32e82307d783172a3b984cc3c47c5e4e8b819cee3cbfc702c7012c47f15f6b01"
+    },
+    "qtwebengine-everywhere-src-6.8.3": {
+      "filename": "qtwebengine-everywhere-src-6.8.3.tar.xz",
+      "url": "https://download.qt.io/archive/qt/6.8/6.8.3/submodules/qtwebengine-everywhere-src-6.8.3.tar.xz",
+      "sha256": "df4e19ba2b3a540551b6f998d62597377ffa688c1cff564589b7da2e2bf87337"
+    },
+    "mesa-11.2.2": {
+      "filename": "mesa-11.2.2.tar.xz",
+      "url": "https://archive.mesa3d.org/older-versions/11.x/11.2.2/mesa-11.2.2.tar.xz",
+      "sha256": "40e148812388ec7c6d7b6657d5a16e2e8dabba8b97ddfceea5197947647bdfb4"
+    },
+    "llvm-3.6.2.src": {
+      "filename": "llvm-3.6.2.src.tar.xz",
+      "url": "https://releases.llvm.org/3.6.2/llvm-3.6.2.src.tar.xz",
+      "sha256": "f60dc158bfda6822de167e87275848969f0558b3134892ff54fced87e4667b94"
+    },
+    "FFmpeg-n7.1": {
+      "filename": "ffmpeg-qt-vendor-n7.1.tar.gz",
+      "url": "https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/refs/tags/n7.1",
+      "sha256": "7ddad2d992bd250a6c56053c26029f7e728bebf0f37f80cf3f8a0e6ec706431a"
+    }
+  },
+  "final_manifest": {
+    "format": 1,
+    "status": "PRIVATE VALIDATION — scoped, incomplete commercial notice review",
+    "limitations": "These notices were selected for actual shipped Windows508 modules or source-declared dependencies associated with those modules. This is not a complete commercial distribution assessment. Qt wheel build options, PDFium/fast_float and remaining static components, exact Mesa patches, CPython/OpenSSL/MSVC/PyInstaller notices, complete corresponding-source access and physical-device acceptance remain under review. No license or sale clearance is implied.",
+    "entries": [
+      {
+        "group": "Qt 6.8.3 — Qt toolkit",
+        "scope": "Exact shipped Qt6 DLL wheel binaries; LGPLv3 and GPLv3 texts from exact QtBase source.",
+        "title": "LGPL-3.0-only.txt",
+        "source": "qtbase-everywhere-src-6.8.3/LICENSES/LGPL-3.0-only.txt",
+        "path": "notices/01-01.txt",
+        "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768",
+        "size": 7651
+      },
+      {
+        "group": "Qt 6.8.3 — Qt toolkit",
+        "scope": "Exact shipped Qt6 DLL wheel binaries; LGPLv3 and GPLv3 texts from exact QtBase source.",
+        "title": "GPL-3.0-only.txt",
+        "source": "qtbase-everywhere-src-6.8.3/LICENSES/GPL-3.0-only.txt",
+        "path": "notices/01-02.txt",
+        "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+        "size": 35147
+      },
+      {
+        "group": "PySide6 / Shiboken6 6.8.3",
+        "scope": "Exact bundled Python binding and Shiboken DLL/PYD bytes matched to official wheels; source license texts.",
+        "title": "LGPL-3.0-only.txt",
+        "source": "pyside-setup-everywhere-src-6.8.3/LICENSES/LGPL-3.0-only.txt",
+        "path": "notices/02-01.txt",
+        "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768",
+        "size": 7651
+      },
+      {
+        "group": "PySide6 / Shiboken6 6.8.3",
+        "scope": "Exact bundled Python binding and Shiboken DLL/PYD bytes matched to official wheels; source license texts.",
+        "title": "GPL-3.0-only.txt",
+        "source": "pyside-setup-everywhere-src-6.8.3/LICENSES/GPL-3.0-only.txt",
+        "path": "notices/02-02.txt",
+        "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+        "size": 35147
+      },
+      {
+        "group": "PySide6 / Shiboken6 6.8.3",
+        "scope": "Exact bundled Python binding and Shiboken DLL/PYD bytes matched to official wheels; source license texts.",
+        "title": "COPYING",
+        "source": "pyside-setup-everywhere-src-6.8.3/sources/pyside6/COPYING",
+        "path": "notices/02-03.txt",
+        "sha256": "3700b1c56fae3813dfaaef1cba101b6ec108167f36b19f4b2cc8824cc829aa2b",
+        "size": 26428
+      },
+      {
+        "group": "PySide6 / Shiboken6 6.8.3",
+        "scope": "Exact bundled Python binding and Shiboken DLL/PYD bytes matched to official wheels; source license texts.",
+        "title": "COPYING.libshiboken",
+        "source": "pyside-setup-everywhere-src-6.8.3/sources/shiboken6/COPYING.libshiboken",
+        "path": "notices/02-04.txt",
+        "sha256": "902847d35abac99283b01c6bdd6f358d361de6bb1473c931756af8d68b890b2b",
+        "size": 26427
+      },
+      {
+        "group": "Shiboken — Python support notices",
+        "scope": "Exact Shiboken source metadata for bundled binding support code (not the separate CPython 3.12 runtime).",
+        "title": "qt_attribution.json",
+        "source": "pyside-setup-everywhere-src-6.8.3/sources/shiboken6/libshiboken/qt_attribution.json",
+        "path": "notices/03-01.txt",
+        "sha256": "056d368770a9ff66d85dd5209afabee964e3095659ea715396409328bc27ba6b",
+        "size": 609
+      },
+      {
+        "group": "Shiboken — Python support notices",
+        "scope": "Exact Shiboken source metadata for bundled binding support code (not the separate CPython 3.12 runtime).",
+        "title": "bufferprocs_py37.h",
+        "source": "pyside-setup-everywhere-src-6.8.3/sources/shiboken6/libshiboken/bufferprocs_py37.h",
+        "path": "notices/03-02.txt",
+        "sha256": "786fd4cf270ba15c18b49c7a976ecf994c0f18a856394fda0c22e99f87e4b2a8",
+        "size": 4443
+      },
+      {
+        "group": "Shiboken — Python support notices",
+        "scope": "Exact Shiboken source metadata for bundled binding support code (not the separate CPython 3.12 runtime).",
+        "title": "qt_attribution.json",
+        "source": "pyside-setup-everywhere-src-6.8.3/sources/shiboken6/shibokenmodule/files.dir/shibokensupport/signature/qt_attribution.json",
+        "path": "notices/03-03.txt",
+        "sha256": "093d38e8ec6d682433d286bdba94777f2f55797937e725bc40e1526c41e2dda1",
+        "size": 590
+      },
+      {
+        "group": "Shiboken — Python support notices",
+        "scope": "Exact Shiboken source metadata for bundled binding support code (not the separate CPython 3.12 runtime).",
+        "title": "PSF-3.7.0.txt",
+        "source": "pyside-setup-everywhere-src-6.8.3/sources/shiboken6/shibokenmodule/files.dir/shibokensupport/signature/PSF-3.7.0.txt",
+        "path": "notices/03-04.txt",
+        "sha256": "e5bdc4b568f0016df16652c4769bafde76641b61409149100ee53b708c8f1219",
+        "size": 2445
+      },
+      {
+        "group": "QtCore — PCRE2 10.45",
+        "scope": "PCRE2 strings found in actual Qt6Core.dll; exact source attribution and applicable license notices.",
+        "title": "qt_attribution.json",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/pcre2/qt_attribution.json",
+        "path": "notices/04-01.txt",
+        "sha256": "cb7ae8b37a3e8e1d2a20fbe44fc5306ed5cda404035a667fed56f7139636048e",
+        "size": 1915
+      },
+      {
+        "group": "QtCore — PCRE2 10.45",
+        "scope": "PCRE2 strings found in actual Qt6Core.dll; exact source attribution and applicable license notices.",
+        "title": "LICENCE.md",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/pcre2/LICENCE.md",
+        "path": "notices/04-02.txt",
+        "sha256": "9cf7ac6976099a1d856826d3ef1b093bd6b84489dc6100628ac79e740cf9885a",
+        "size": 3867
+      },
+      {
+        "group": "QtCore — PCRE2 10.45",
+        "scope": "PCRE2 strings found in actual Qt6Core.dll; exact source attribution and applicable license notices.",
+        "title": "LICENCE-SLJIT",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/pcre2/LICENCE-SLJIT",
+        "path": "notices/04-03.txt",
+        "sha256": "5f216505c0f6ea3273caec89e766eef93cdeb7bbb0c429f9360116d7c938feeb",
+        "size": 1444
+      },
+      {
+        "group": "QtCore — BLAKE2 / zlib",
+        "scope": "BLAKE2 and zlib strings in actual Qt6Core.dll; source attribution and licenses.",
+        "title": "qt_attribution.json",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/blake2/qt_attribution.json",
+        "path": "notices/05-01.txt",
+        "sha256": "bab552307bdd03ed9a4cf7f8f1397c3d18d4dbee19ee576033284104785245be",
+        "size": 926
+      },
+      {
+        "group": "QtCore — BLAKE2 / zlib",
+        "scope": "BLAKE2 and zlib strings in actual Qt6Core.dll; source attribution and licenses.",
+        "title": "COPYING",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/blake2/COPYING",
+        "path": "notices/05-02.txt",
+        "sha256": "4103f471877ed0bae500752c5fcd7ecca409d4a4a8dc2ad40437daba60f1a2bc",
+        "size": 17914
+      },
+      {
+        "group": "QtCore — BLAKE2 / zlib",
+        "scope": "BLAKE2 and zlib strings in actual Qt6Core.dll; source attribution and licenses.",
+        "title": "qt_attribution.json",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/zlib/qt_attribution.json",
+        "path": "notices/05-03.txt",
+        "sha256": "6a37eaf51d8ebb7bd19e01a9a2334da8557409acb520ef6d1813c6d742771030",
+        "size": 731
+      },
+      {
+        "group": "QtCore — BLAKE2 / zlib",
+        "scope": "BLAKE2 and zlib strings in actual Qt6Core.dll; source attribution and licenses.",
+        "title": "LICENSE",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/zlib/LICENSE",
+        "path": "notices/05-04.txt",
+        "sha256": "d7e3139972874dc8abdbbfce27ec1e6f942b28279dd7d27453630a8b4610e080",
+        "size": 1465
+      },
+      {
+        "group": "QtGui — FreeType 2.13.3",
+        "scope": "FreeType strings found in actual Qt6Gui and Windows platform libraries; include source FTL and supporting FreeType notices. This software is based in part on the work of the FreeType Team.",
+        "title": "qt_attribution.json",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/freetype/qt_attribution.json",
+        "path": "notices/06-01.txt",
+        "sha256": "3bb2eabc9379310a420ec2461e85a3224396cf8ba15fd53591d770ca16715553",
+        "size": 5328
+      },
+      {
+        "group": "QtGui — FreeType 2.13.3",
+        "scope": "FreeType strings found in actual Qt6Gui and Windows platform libraries; include source FTL and supporting FreeType notices. This software is based in part on the work of the FreeType Team.",
+        "title": "LICENSE.txt",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/freetype/LICENSE.txt",
+        "path": "notices/06-02.txt",
+        "sha256": "bf543cdda11864477b8d2ca2aa9afc2aaa8f9133461b4d962ed6ec73646256a1",
+        "size": 26234
+      },
+      {
+        "group": "QtGui — FreeType 2.13.3",
+        "scope": "FreeType strings found in actual Qt6Gui and Windows platform libraries; include source FTL and supporting FreeType notices. This software is based in part on the work of the FreeType Team.",
+        "title": "FTL.txt",
+        "source": "qtbase-everywhere-src-6.8.3/LICENSES/FTL.txt",
+        "path": "notices/06-03.txt",
+        "sha256": "08c135755dd589039470f1fdbb400daaabaaa50d0b366d19cebff4d22986baa1",
+        "size": 6743
+      },
+      {
+        "group": "QtGui — FreeType 2.13.3",
+        "scope": "FreeType strings found in actual Qt6Gui and Windows platform libraries; include source FTL and supporting FreeType notices. This software is based in part on the work of the FreeType Team.",
+        "title": "ZLIB-LICENSE.txt",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/freetype/ZLIB-LICENSE.txt",
+        "path": "notices/06-04.txt",
+        "sha256": "2b1f5d615382a151af3eb71462ad17d89e2efee8fa7664058d35d3d9237ebb19",
+        "size": 962
+      },
+      {
+        "group": "QtGui — FreeType 2.13.3",
+        "scope": "FreeType strings found in actual Qt6Gui and Windows platform libraries; include source FTL and supporting FreeType notices. This software is based in part on the work of the FreeType Team.",
+        "title": "BDF-LICENSE.txt",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/freetype/BDF-LICENSE.txt",
+        "path": "notices/06-05.txt",
+        "sha256": "e4e792f29e66750f2e410fd7b50a567652c180f6ee15e1a4dfa0bb5cde524537",
+        "size": 2305
+      },
+      {
+        "group": "QtGui — FreeType 2.13.3",
+        "scope": "FreeType strings found in actual Qt6Gui and Windows platform libraries; include source FTL and supporting FreeType notices. This software is based in part on the work of the FreeType Team.",
+        "title": "PCF-LICENSE.txt",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/freetype/PCF-LICENSE.txt",
+        "path": "notices/06-06.txt",
+        "sha256": "6938597bfdeca0db191a8f9ede52eaf2482c2c71a0094c084747a1235f9958fe",
+        "size": 2218
+      },
+      {
+        "group": "QtGui — HarfBuzz / libPNG",
+        "scope": "HarfBuzz and libpng strings in actual Qt6Gui.dll; source attribution and licenses.",
+        "title": "qt_attribution.json",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/harfbuzz-ng/qt_attribution.json",
+        "path": "notices/07-01.txt",
+        "sha256": "c998c9784a4a0021c2f68632a9e8cd5589dbc7f7336feeb156a4240b6b32d718",
+        "size": 1646
+      },
+      {
+        "group": "QtGui — HarfBuzz / libPNG",
+        "scope": "HarfBuzz and libpng strings in actual Qt6Gui.dll; source attribution and licenses.",
+        "title": "COPYING",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/harfbuzz-ng/COPYING",
+        "path": "notices/07-02.txt",
+        "sha256": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64",
+        "size": 1971
+      },
+      {
+        "group": "QtGui — HarfBuzz / libPNG",
+        "scope": "HarfBuzz and libpng strings in actual Qt6Gui.dll; source attribution and licenses.",
+        "title": "qt_attribution.json",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/libpng/qt_attribution.json",
+        "path": "notices/07-03.txt",
+        "sha256": "2970938574023e02b60b5b7c75d21e11b7e4476cdc2c1a5386b01ac5bc678943",
+        "size": 1763
+      },
+      {
+        "group": "QtGui — HarfBuzz / libPNG",
+        "scope": "HarfBuzz and libpng strings in actual Qt6Gui.dll; source attribution and licenses.",
+        "title": "LICENSE",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/libpng/LICENSE",
+        "path": "notices/07-04.txt",
+        "sha256": "16d9daaafbf63a31a5bdc91d4600972548fef5aaa1244202393288dbd079c49a",
+        "size": 5345
+      },
+      {
+        "group": "Qt Windows graphics / accessibility",
+        "scope": "D3D12MA and IAccessible2 / Wintab strings in actual Qt6Gui / Qt6Widgets / qwindows; exact source attributions.",
+        "title": "qt_attribution.json",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/D3D12MemoryAllocator/qt_attribution.json",
+        "path": "notices/08-01.txt",
+        "sha256": "182d7e5ed90dc592b01a50635c85f4039ca6f25f88ec4700b08faf6f07fda09e",
+        "size": 727
+      },
+      {
+        "group": "Qt Windows graphics / accessibility",
+        "scope": "D3D12MA and IAccessible2 / Wintab strings in actual Qt6Gui / Qt6Widgets / qwindows; exact source attributions.",
+        "title": "LICENSE.txt",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/D3D12MemoryAllocator/LICENSE.txt",
+        "path": "notices/08-02.txt",
+        "sha256": "1b3941c52b26d42c510afbdf205a8b96a6d64f5a7b8ebff0287979fd91dfd52f",
+        "size": 1099
+      },
+      {
+        "group": "Qt Windows graphics / accessibility",
+        "scope": "D3D12MA and IAccessible2 / Wintab strings in actual Qt6Gui / Qt6Widgets / qwindows; exact source attributions.",
+        "title": "qt_attribution.json",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/iaccessible2/qt_attribution.json",
+        "path": "notices/08-03.txt",
+        "sha256": "fc3b6c3aceeb15b92302e1375aa8f48a692b39ce5250458e88ae137cef2922c6",
+        "size": 932
+      },
+      {
+        "group": "Qt Windows graphics / accessibility",
+        "scope": "D3D12MA and IAccessible2 / Wintab strings in actual Qt6Gui / Qt6Widgets / qwindows; exact source attributions.",
+        "title": "LICENSE",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/iaccessible2/LICENSE",
+        "path": "notices/08-04.txt",
+        "sha256": "603fb8e9a443c95cb56c0e458a0ad17fdcadfc5bbb7e580d2199ee0145882746",
+        "size": 1668
+      },
+      {
+        "group": "Qt Windows graphics / accessibility",
+        "scope": "D3D12MA and IAccessible2 / Wintab strings in actual Qt6Gui / Qt6Widgets / qwindows; exact source attributions.",
+        "title": "qt_attribution.json",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/wintab/qt_attribution.json",
+        "path": "notices/08-05.txt",
+        "sha256": "b879ea91b719531d45e1cfe33d2241d060a9260200bd91a09ada074b16063f9c",
+        "size": 602
+      },
+      {
+        "group": "Qt Windows graphics / accessibility",
+        "scope": "D3D12MA and IAccessible2 / Wintab strings in actual Qt6Gui / Qt6Widgets / qwindows; exact source attributions.",
+        "title": "LicenseRef-Lcs-Telegraphics.txt",
+        "source": "qtbase-everywhere-src-6.8.3/LICENSES/LicenseRef-Lcs-Telegraphics.txt",
+        "path": "notices/08-06.txt",
+        "sha256": "c10225ebbd5191bfdd761b0d7752c785f2453ab665d6c454473fb12d254668aa",
+        "size": 139
+      },
+      {
+        "group": "Qt JPEG image plugin",
+        "scope": "libjpeg strings in actual qjpeg.dll; exact Qt source attribution.",
+        "title": "qt_attribution.json",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/libjpeg/qt_attribution.json",
+        "path": "notices/09-01.txt",
+        "sha256": "874587f89655d70e9926048b2c9f4f2c15f8795dc64e4a492f753cee06ed6432",
+        "size": 859
+      },
+      {
+        "group": "Qt JPEG image plugin",
+        "scope": "libjpeg strings in actual qjpeg.dll; exact Qt source attribution.",
+        "title": "LICENSE",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/libjpeg/LICENSE",
+        "path": "notices/09-02.txt",
+        "sha256": "96f5b328adbb78eeaaec6980d73fd558cb1e4d62560ed615646bc3cf5e532430",
+        "size": 5620
+      },
+      {
+        "group": "Qt JPEG image plugin",
+        "scope": "libjpeg strings in actual qjpeg.dll; exact Qt source attribution.",
+        "title": "COPYRIGHT.txt",
+        "source": "qtbase-everywhere-src-6.8.3/src/3rdparty/libjpeg/COPYRIGHT.txt",
+        "path": "notices/09-03.txt",
+        "sha256": "f26a2c0b6c1ab7e40444de31cc5b112a534cc589d6fd9b93620054e9692b81c6",
+        "size": 580
+      },
+      {
+        "group": "Qt image formats — TIFF / WebP",
+        "scope": "Actual qtiff and qwebp plugins shipped; libtiff binary witness and Qt module source attribution, exact per-feature linkage still under review.",
+        "title": "qt_attribution.json",
+        "source": "qtimageformats-everywhere-src-6.8.3/src/3rdparty/libtiff/qt_attribution.json",
+        "path": "notices/10-01.txt",
+        "sha256": "cfd9d4cf2b46176e99ec545542cd36bd4ca5bbed1eed4e8d79fc2554dfc42ec5",
+        "size": 607
+      },
+      {
+        "group": "Qt image formats — TIFF / WebP",
+        "scope": "Actual qtiff and qwebp plugins shipped; libtiff binary witness and Qt module source attribution, exact per-feature linkage still under review.",
+        "title": "COPYRIGHT",
+        "source": "qtimageformats-everywhere-src-6.8.3/src/3rdparty/libtiff/COPYRIGHT",
+        "path": "notices/10-02.txt",
+        "sha256": "fbd6fed7938541d2c809c0826225fc85e551fdbfa8732b10f0c87e0847acafd7",
+        "size": 1146
+      },
+      {
+        "group": "Qt image formats — TIFF / WebP",
+        "scope": "Actual qtiff and qwebp plugins shipped; libtiff binary witness and Qt module source attribution, exact per-feature linkage still under review.",
+        "title": "qt_attribution.json",
+        "source": "qtimageformats-everywhere-src-6.8.3/src/3rdparty/libwebp/qt_attribution.json",
+        "path": "notices/10-03.txt",
+        "sha256": "71e8d96e66bf513d831d5451be486e7b81b0efe591ae54d07abb9afeb9e0f809",
+        "size": 721
+      },
+      {
+        "group": "Qt image formats — TIFF / WebP",
+        "scope": "Actual qtiff and qwebp plugins shipped; libtiff binary witness and Qt module source attribution, exact per-feature linkage still under review.",
+        "title": "COPYING",
+        "source": "qtimageformats-everywhere-src-6.8.3/src/3rdparty/libwebp/COPYING",
+        "path": "notices/10-04.txt",
+        "sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf",
+        "size": 1496
+      },
+      {
+        "group": "Qt QML / Quick — JavaScriptCore Macro Assembler",
+        "scope": "Actual Qt QML / Quick DLLs shipped; source-declared component notice, exact static link config pending.",
+        "title": "qt_attribution.json",
+        "source": "qtdeclarative-everywhere-src-6.8.3/src/3rdparty/masm/qt_attribution.json",
+        "path": "notices/11-01.txt",
+        "sha256": "41f6415212dc5a4b54ccd7cc686aeec520e0e03fc2a8e20b1328d342aa24e4e0",
+        "size": 1223
+      },
+      {
+        "group": "Qt QML / Quick — JavaScriptCore Macro Assembler",
+        "scope": "Actual Qt QML / Quick DLLs shipped; source-declared component notice, exact static link config pending.",
+        "title": "LICENSE",
+        "source": "qtdeclarative-everywhere-src-6.8.3/src/3rdparty/masm/LICENSE",
+        "path": "notices/11-02.txt",
+        "sha256": "9ba0c20a2972274f27e975d79ed3582e322d6891338266a52e2d3a9417fc0a72",
+        "size": 1260
+      },
+      {
+        "group": "Qt SVG — XSVG",
+        "scope": "Actual Qt6Svg and qsvg plugin shipped; Qt SVG source-declared component notice.",
+        "title": "qt_attribution.json",
+        "source": "qtsvg-everywhere-src-6.8.3/src/svg/qt_attribution.json",
+        "path": "notices/12-01.txt",
+        "sha256": "89c0b12b30ce72d2cda2938875aec15bd47c6c7d8d05f41db9840f94832ccfdd",
+        "size": 464
+      },
+      {
+        "group": "Qt SVG — XSVG",
+        "scope": "Actual Qt6Svg and qsvg plugin shipped; Qt SVG source-declared component notice.",
+        "title": "XSVG_LICENSE.txt",
+        "source": "qtsvg-everywhere-src-6.8.3/src/svg/XSVG_LICENSE.txt",
+        "path": "notices/12-02.txt",
+        "sha256": "3a946598a9f674d44df764279ca0b85b5d6faba08f3bc75d8e0fcf6cd729a9bd",
+        "size": 1185
+      },
+      {
+        "group": "Qt Multimedia — FFmpeg 7.1",
+        "scope": "Exact five FFmpeg dynamic DLLs with LGPL2.1+ and matching Qt release recipe/config; Qt multimedia source attribution texts.",
+        "title": "qt_attribution.json",
+        "source": "qtmultimedia-everywhere-src-6.8.3/src/3rdparty/ffmpeg/qt_attribution.json",
+        "path": "notices/13-01.txt",
+        "sha256": "c3f51abb259f8218b2c1677f1ac2a0f1011b3a2add85e11a8a9bbfa893cbc53e",
+        "size": 3438
+      },
+      {
+        "group": "Qt Multimedia — FFmpeg 7.1",
+        "scope": "Exact five FFmpeg dynamic DLLs with LGPL2.1+ and matching Qt release recipe/config; Qt multimedia source attribution texts.",
+        "title": "LICENSE.LGPL-2.1-or-later.txt",
+        "source": "qtmultimedia-everywhere-src-6.8.3/src/3rdparty/ffmpeg/LICENSE.LGPL-2.1-or-later.txt",
+        "path": "notices/13-02.txt",
+        "sha256": "1ccf09bf2f598308df4bed9cd8e9657dc5cd0973d2800318f2e241486e2edf3f",
+        "size": 25906
+      },
+      {
+        "group": "Qt Multimedia — FFmpeg 7.1",
+        "scope": "Exact five FFmpeg dynamic DLLs with LGPL2.1+ and matching Qt release recipe/config; Qt multimedia source attribution texts.",
+        "title": "LICENSE.BSL-1.0.txt",
+        "source": "qtmultimedia-everywhere-src-6.8.3/src/3rdparty/ffmpeg/LICENSE.BSL-1.0.txt",
+        "path": "notices/13-03.txt",
+        "sha256": "84c6ef3ea9e3254a54d0acf5d3e0c61ae011b8fef7dd6940591cf060e6380a8f",
+        "size": 1338
+      },
+      {
+        "group": "Qt Multimedia — FFmpeg 7.1",
+        "scope": "Exact five FFmpeg dynamic DLLs with LGPL2.1+ and matching Qt release recipe/config; Qt multimedia source attribution texts.",
+        "title": "LICENSE.IJG.txt",
+        "source": "qtmultimedia-everywhere-src-6.8.3/src/3rdparty/ffmpeg/LICENSE.IJG.txt",
+        "path": "notices/13-04.txt",
+        "sha256": "7658542977bfdced9e1059a6c934ce4281de76d103b831007b825917dc62511a",
+        "size": 4244
+      },
+      {
+        "group": "Qt Multimedia — FFmpeg 7.1",
+        "scope": "Exact five FFmpeg dynamic DLLs with LGPL2.1+ and matching Qt release recipe/config; Qt multimedia source attribution texts.",
+        "title": "LICENSE.MIT.txt",
+        "source": "qtmultimedia-everywhere-src-6.8.3/src/3rdparty/ffmpeg/LICENSE.MIT.txt",
+        "path": "notices/13-05.txt",
+        "sha256": "b85dcd3e453d05982552c52b5fc9e0bdd6d23c6f8e844b984a88af32570b0cc0",
+        "size": 1078
+      },
+      {
+        "group": "Qt Multimedia — FFmpeg 7.1",
+        "scope": "Exact five FFmpeg dynamic DLLs with LGPL2.1+ and matching Qt release recipe/config; Qt multimedia source attribution texts.",
+        "title": "LICENSE.BSD-2-Clause.txt",
+        "source": "qtmultimedia-everywhere-src-6.8.3/src/3rdparty/ffmpeg/LICENSE.BSD-2-Clause.txt",
+        "path": "notices/13-06.txt",
+        "sha256": "f32fb3b417a194167cfad068223fc975ba96c5960513a10f66a3c28720aec1df",
+        "size": 1267
+      },
+      {
+        "group": "Qt Multimedia — FFmpeg 7.1",
+        "scope": "Exact five FFmpeg dynamic DLLs with LGPL2.1+ and matching Qt release recipe/config; Qt multimedia source attribution texts.",
+        "title": "LICENSE.Zlib.txt",
+        "source": "qtmultimedia-everywhere-src-6.8.3/src/3rdparty/ffmpeg/LICENSE.Zlib.txt",
+        "path": "notices/13-07.txt",
+        "sha256": "bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d",
+        "size": 838
+      },
+      {
+        "group": "Qt Multimedia — FFmpeg 7.1",
+        "scope": "Exact five FFmpeg dynamic DLLs with LGPL2.1+ and matching Qt release recipe/config; Qt multimedia source attribution texts.",
+        "title": "LICENSE.ISC.txt",
+        "source": "qtmultimedia-everywhere-src-6.8.3/src/3rdparty/ffmpeg/LICENSE.ISC.txt",
+        "path": "notices/13-08.txt",
+        "sha256": "f2ec607f67bb0dd3053b49835b02110d5cd0f8eb6da3aac4dc0b142a6b299be9",
+        "size": 823
+      },
+      {
+        "group": "Qt Multimedia — FFmpeg 7.1",
+        "scope": "Exact five FFmpeg dynamic DLLs with LGPL2.1+ and matching Qt release recipe/config; Qt multimedia source attribution texts.",
+        "title": "LICENSE.BSD-Source-Code.txt",
+        "source": "qtmultimedia-everywhere-src-6.8.3/src/3rdparty/ffmpeg/LICENSE.BSD-Source-Code.txt",
+        "path": "notices/13-09.txt",
+        "sha256": "1f1b677d26ab73e159a55c3a914cf12d888e18a9d0d469fedab4aa6e5a48b1c0",
+        "size": 1301
+      },
+      {
+        "group": "Qt Multimedia — FFmpeg 7.1",
+        "scope": "Exact five FFmpeg dynamic DLLs with LGPL2.1+ and matching Qt release recipe/config; Qt multimedia source attribution texts.",
+        "title": "BSD-3-Clause.txt",
+        "source": "qtmultimedia-everywhere-src-6.8.3/LICENSES/BSD-3-Clause.txt",
+        "path": "notices/13-10.txt",
+        "sha256": "9f0490f18656c6f2435bd14f603ef0c96434d1825615363dce43abb42ed1dcce",
+        "size": 1469
+      },
+      {
+        "group": "Qt Multimedia — FFmpeg 7.1",
+        "scope": "Exact five FFmpeg dynamic DLLs with LGPL2.1+ and matching Qt release recipe/config; Qt multimedia source attribution texts.",
+        "title": "MPL-2.0.txt",
+        "source": "qtmultimedia-everywhere-src-6.8.3/LICENSES/MPL-2.0.txt",
+        "path": "notices/13-11.txt",
+        "sha256": "66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172",
+        "size": 16727
+      },
+      {
+        "group": "Qt PDF — PDFium / Chromium source",
+        "scope": "Actual Qt6Pdf and qpdf plugin, PDFium/FreeType/libpng/zlib binary witness; source-declared Qt PDF dependencies (not full Chromium browser). Exact compiled third-party subset still under review.",
+        "title": "LICENSE",
+        "source": "qtwebengine-everywhere-src-6.8.3/src/3rdparty/chromium/LICENSE",
+        "path": "notices/14-01.txt",
+        "sha256": "368cca1106be99d39ecd32a38d8305585d802a475effb66380b91ffc9bcf709b",
+        "size": 1536
+      },
+      {
+        "group": "Qt PDF — PDFium / Chromium source",
+        "scope": "Actual Qt6Pdf and qpdf plugin, PDFium/FreeType/libpng/zlib binary witness; source-declared Qt PDF dependencies (not full Chromium browser). Exact compiled third-party subset still under review.",
+        "title": "LICENSE",
+        "source": "qtwebengine-everywhere-src-6.8.3/src/3rdparty/chromium/third_party/pdfium/LICENSE",
+        "path": "notices/14-02.txt",
+        "sha256": "1fe9dea718fbd75cf149adaf4d8a22a4335604d964ddb76d1b45383dec8668c9",
+        "size": 12896
+      },
+      {
+        "group": "Qt PDF — PDFium / Chromium source",
+        "scope": "Actual Qt6Pdf and qpdf plugin, PDFium/FreeType/libpng/zlib binary witness; source-declared Qt PDF dependencies (not full Chromium browser). Exact compiled third-party subset still under review.",
+        "title": "LICENSE",
+        "source": "qtwebengine-everywhere-src-6.8.3/src/3rdparty/chromium/third_party/abseil-cpp/LICENSE",
+        "path": "notices/14-03.txt",
+        "sha256": "c79a7fea0e3cac04cd43f20e7b648e5a0ff8fa5344e644b0ee09ca1162b62747",
+        "size": 11361
+      },
+      {
+        "group": "Qt PDF — PDFium / Chromium source",
+        "scope": "Actual Qt6Pdf and qpdf plugin, PDFium/FreeType/libpng/zlib binary witness; source-declared Qt PDF dependencies (not full Chromium browser). Exact compiled third-party subset still under review.",
+        "title": "LICENSE.TXT",
+        "source": "qtwebengine-everywhere-src-6.8.3/src/3rdparty/chromium/third_party/freetype/src/LICENSE.TXT",
+        "path": "notices/14-04.txt",
+        "sha256": "2e3bbb7d7c5c396368dd0853a790ec29ce5b8647163dde42a0493fb0d6556b2b",
+        "size": 2074
+      },
+      {
+        "group": "Qt PDF — PDFium / Chromium source",
+        "scope": "Actual Qt6Pdf and qpdf plugin, PDFium/FreeType/libpng/zlib binary witness; source-declared Qt PDF dependencies (not full Chromium browser). Exact compiled third-party subset still under review.",
+        "title": "FTL.TXT",
+        "source": "qtwebengine-everywhere-src-6.8.3/src/3rdparty/chromium/third_party/freetype/src/docs/FTL.TXT",
+        "path": "notices/14-05.txt",
+        "sha256": "08c135755dd589039470f1fdbb400daaabaaa50d0b366d19cebff4d22986baa1",
+        "size": 6743
+      },
+      {
+        "group": "Qt PDF — PDFium / Chromium source",
+        "scope": "Actual Qt6Pdf and qpdf plugin, PDFium/FreeType/libpng/zlib binary witness; source-declared Qt PDF dependencies (not full Chromium browser). Exact compiled third-party subset still under review.",
+        "title": "LICENSE",
+        "source": "qtwebengine-everywhere-src-6.8.3/src/3rdparty/chromium/third_party/icu/LICENSE",
+        "path": "notices/14-06.txt",
+        "sha256": "f3005e195ff74d8812cc1f182a1c446fab678d70a10e3dada497585befee5416",
+        "size": 25505
+      },
+      {
+        "group": "Qt PDF — PDFium / Chromium source",
+        "scope": "Actual Qt6Pdf and qpdf plugin, PDFium/FreeType/libpng/zlib binary witness; source-declared Qt PDF dependencies (not full Chromium browser). Exact compiled third-party subset still under review.",
+        "title": "LICENSE.md",
+        "source": "qtwebengine-everywhere-src-6.8.3/src/3rdparty/chromium/third_party/libjpeg_turbo/LICENSE.md",
+        "path": "notices/14-07.txt",
+        "sha256": "60c756742db3ad1913304e8b13f0e86e22e51adb50cc0b3333c163f7e45ceec1",
+        "size": 5213
+      },
+      {
+        "group": "Qt PDF — PDFium / Chromium source",
+        "scope": "Actual Qt6Pdf and qpdf plugin, PDFium/FreeType/libpng/zlib binary witness; source-declared Qt PDF dependencies (not full Chromium browser). Exact compiled third-party subset still under review.",
+        "title": "LICENSE",
+        "source": "qtwebengine-everywhere-src-6.8.3/src/3rdparty/chromium/third_party/libpng/LICENSE",
+        "path": "notices/14-08.txt",
+        "sha256": "bf5e22b9dce8464064ae17a48ea1133c3369ac9e1d80ef9e320e5219aa14ea9b",
+        "size": 5345
+      },
+      {
+        "group": "Qt PDF — PDFium / Chromium source",
+        "scope": "Actual Qt6Pdf and qpdf plugin, PDFium/FreeType/libpng/zlib binary witness; source-declared Qt PDF dependencies (not full Chromium browser). Exact compiled third-party subset still under review.",
+        "title": "LICENSE",
+        "source": "qtwebengine-everywhere-src-6.8.3/src/3rdparty/chromium/third_party/zlib/LICENSE",
+        "path": "notices/14-09.txt",
+        "sha256": "e1cfcc55c325b3f78cf55df9664abaa066e2271dffe8213347d9fccdfbac8f2c",
+        "size": 910
+      },
+      {
+        "group": "Mesa llvmpipe 11.2.2",
+        "scope": "Exact opengl32sw.dll unsigned payload matched to Qt vendor archive after signature/checksum normalization; Mesa 11.2.2 source notice. Historical patches still unverified.",
+        "title": "COPYING",
+        "source": "mesa-11.2.2/docs/COPYING",
+        "path": "notices/15-01.txt",
+        "sha256": "e8800bd573e8f844a5b87cf43cc4d55767314b4e95a6092cf26ce9c6ed00b877",
+        "size": 25493
+      },
+      {
+        "group": "Mesa llvmpipe 11.2.2",
+        "scope": "Exact opengl32sw.dll unsigned payload matched to Qt vendor archive after signature/checksum normalization; Mesa 11.2.2 source notice. Historical patches still unverified.",
+        "title": "license.html",
+        "source": "mesa-11.2.2/docs/license.html",
+        "path": "notices/15-02.txt",
+        "sha256": "288ddfae338be168ef2492c21de42ee2f5c8ebc5a734b4e58b37007141bc2d6d",
+        "size": 3763
+      },
+      {
+        "group": "LLVM 3.6.2",
+        "scope": "Actual Mesa DLL exposes LLVM3.6.2; exact official base-version source notices; historical static link config review pending.",
+        "title": "LICENSE.TXT",
+        "source": "llvm-3.6.2.src/LICENSE.TXT",
+        "path": "notices/16-01.txt",
+        "sha256": "e3bc36440fc927c62d5cc24efeefe225a14d4e34ffeb0c92e430625cce9ee444",
+        "size": 3281
+      },
+      {
+        "group": "LLVM 3.6.2",
+        "scope": "Actual Mesa DLL exposes LLVM3.6.2; exact official base-version source notices; historical static link config review pending.",
+        "title": "COPYRIGHT.regex",
+        "source": "llvm-3.6.2.src/lib/Support/COPYRIGHT.regex",
+        "path": "notices/16-02.txt",
+        "sha256": "0424e57d4303164dc59a8509c20dae0518b853692e5c2b0e98b11816fdbc97c7",
+        "size": 2718
+      },
+      {
+        "group": "LLVM 3.6.2",
+        "scope": "Actual Mesa DLL exposes LLVM3.6.2; exact official base-version source notices; historical static link config review pending.",
+        "title": "LICENSE.TXT",
+        "source": "llvm-3.6.2.src/include/llvm/Support/LICENSE.TXT",
+        "path": "notices/16-03.txt",
+        "sha256": "a012d664e4e01df52a65b2eeafdfb8aeb856fec0e6c372265d01b0109c3f5e2a",
+        "size": 284
+      },
+      {
+        "group": "FFmpeg 7.1 upstream",
+        "scope": "Exact Qt vendor n7.1 archive SHA1 matched build script; upstream GPL-free configuration proof is separate. Source notice text.",
+        "title": "COPYING.LGPLv2.1",
+        "source": "FFmpeg-n7.1/COPYING.LGPLv2.1",
+        "path": "notices/17-01.txt",
+        "sha256": "b634ab5640e258563c536e658cad87080553df6f34f62269a21d554844e58bfe",
+        "size": 26526
+      },
+      {
+        "group": "FFmpeg 7.1 upstream",
+        "scope": "Exact Qt vendor n7.1 archive SHA1 matched build script; upstream GPL-free configuration proof is separate. Source notice text.",
+        "title": "LICENSE.md",
+        "source": "FFmpeg-n7.1/LICENSE.md",
+        "path": "notices/17-02.txt",
+        "sha256": "cb48bf09a11f5fb576cddb0431c8f5ed0a60157a9ec942adffc13907cbe083f2",
+        "size": 4376
+      },
+      {
+        "group": "Standalone FFmpeg / Kvazaar 8-bit and Main10",
+        "scope": "Exact packaged Windows508 standalone FFmpeg/Kvazaar notices, from native archive; source/patch/build access remains a separate release gate.",
+        "title": "COPYING.LGPLv2.1",
+        "source": "Windows508 native commercial_media/COPYING.LGPLv2.1",
+        "path": "notices/18-01.txt",
+        "sha256": "b634ab5640e258563c536e658cad87080553df6f34f62269a21d554844e58bfe",
+        "size": 26526
+      },
+      {
+        "group": "Standalone FFmpeg / Kvazaar 8-bit and Main10",
+        "scope": "Exact packaged Windows508 standalone FFmpeg/Kvazaar notices, from native archive; source/patch/build access remains a separate release gate.",
+        "title": "LICENSE.md",
+        "source": "Windows508 native commercial_media/LICENSE.md",
+        "path": "notices/18-02.txt",
+        "sha256": "cb48bf09a11f5fb576cddb0431c8f5ed0a60157a9ec942adffc13907cbe083f2",
+        "size": 4376
+      },
+      {
+        "group": "Standalone FFmpeg / Kvazaar 8-bit and Main10",
+        "scope": "Exact packaged Windows508 standalone FFmpeg/Kvazaar notices, from native archive; source/patch/build access remains a separate release gate.",
+        "title": "KVAZAAR-LICENSE",
+        "source": "Windows508 native commercial_media/KVAZAAR-LICENSE",
+        "path": "notices/18-03.txt",
+        "sha256": "3c1dc3d7f8a3d08c14f4fbe9942f45764d8a21a3296e8d83446f33fd65f21c38",
+        "size": 1549
+      },
+      {
+        "group": "Standalone FFmpeg / Kvazaar 8-bit and Main10",
+        "scope": "Exact packaged Windows508 standalone FFmpeg/Kvazaar notices, from native archive; source/patch/build access remains a separate release gate.",
+        "title": "KVAZAAR-GREATEST-LICENSE",
+        "source": "Windows508 native commercial_media/KVAZAAR-GREATEST-LICENSE",
+        "path": "notices/18-04.txt",
+        "sha256": "16f569c87d5ec20b7474b55ee0a8877b8f8b4dc13f9567ebe0b8fe8afdeb34d2",
+        "size": 218
+      },
+      {
+        "group": "Standalone FFmpeg / Kvazaar 8-bit and Main10",
+        "scope": "Exact packaged Windows508 standalone FFmpeg/Kvazaar notices, from native archive; source/patch/build access remains a separate release gate.",
+        "title": "KVAZAAR-MD5-SOURCE-NOTICE",
+        "source": "Windows508 native commercial_media/KVAZAAR-MD5-SOURCE-NOTICE",
+        "path": "notices/18-05.txt",
+        "sha256": "4eb9c4a8790813bd167fbc5e590ec8a88af0319fd49295cda553502523e64c0e",
+        "size": 732
+      },
+      {
+        "group": "Standalone FFmpeg / Kvazaar 8-bit and Main10",
+        "scope": "Exact packaged Windows508 standalone FFmpeg/Kvazaar notices, from native archive; source/patch/build access remains a separate release gate.",
+        "title": "KVAZAAR-THREADWRAPPER-LICENSE",
+        "source": "Windows508 native commercial_media/KVAZAAR-THREADWRAPPER-LICENSE",
+        "path": "notices/18-06.txt",
+        "sha256": "e4c9f82e9970cded92135cdc88f8a2f8e35b6d2fdb5fd879ea713cadfd6fbac3",
+        "size": 731
+      }
+    ]
+  }
+}
