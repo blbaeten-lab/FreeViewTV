@@ -72,6 +72,8 @@ complete(){
   temporal-10|temporal-10-replay|temporal-hls-10|temporal-hls-10-replay) expected=c24b293b56434db37c5ec756be88188d14cbae5ce1172be237e2787f184699de ;;
   combined-8|combined-8-replay|combined-hls-8|combined-hls-8-replay) expected=0911e6bcc499196e20063b68ed9f38b9d037d50a229f1676f9ac74a075e21372 ;;
   combined-10|combined-10-replay|combined-hls-10|combined-hls-10-replay) expected=8c8a7363c00335754203955ff0bb404e649eb0989e4aaf695781d3475b6842f8 ;;
+  temporal-layers-mkv-8|temporal-layers-mkv-8-replay|temporal-layers-hls-8|temporal-layers-hls-8-replay) expected=b41133268495c81d3f324eed3814f1fe1d9dbd56d7b410b47090f93f8752d4c6 ;;
+  temporal-layers-mkv-10|temporal-layers-mkv-10-replay|temporal-layers-hls-10|temporal-layers-hls-10-replay) expected=3e745e2bd97ede87ab547804d4498ae34fdd82d106fbf5f6702a439ee33eed90 ;;
   wavefront-mkv-8|wavefront-mkv-8-replay|wavefront-hls-8|wavefront-hls-8-replay) expected=c3c2098a3eef839b456dc02c0f7f58e02671696396c22c671ec27a00a243041c ;;
   wavefront-mkv-10|wavefront-mkv-10-replay|wavefront-hls-10|wavefront-hls-10-replay) expected=aa939e62d1349e3403ba3e19d41a0cf4506cc382977702ba164581e3b529e14e ;;
   fullhd-b-mkv-8|fullhd-b-mkv-8-replay|fullhd-b-hls-8|fullhd-b-hls-8-replay) expected=006512784b228227b4f0453f27847a0ea20c43eece1e147df9dc6b96fc60a2a3 ;;
@@ -318,4 +320,19 @@ for depth in 8 10; do
  restart "wavefront-hls-$depth"
  complete "wavefront-hls-$depth-replay" 2 'Live demo' 5 49152 256x192
 done
-echo 'Exact R162 Android original existing private routes and actual adaptive WPP Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'
+# Actual two temporal sublayers (TSA_N non-reference B), private finite/HLS first/replay.
+for depth in 8 10; do
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hevc_trial true --ei original_complex_demo "$depth" --ez original_moving_demo true --ez original_multiref_demo true --ez original_b_reorder_demo true --ez original_temporal_layers_demo true | tee "$E/start-temporal-layers-mkv-$depth.txt"
+ grep -F 'Status: ok' "$E/start-temporal-layers-mkv-$depth.txt"
+ complete "temporal-layers-mkv-$depth" 1 Playback 9 86400 64x64
+ restart "temporal-layers-mkv-$depth"
+ complete "temporal-layers-mkv-$depth-replay" 2 Playback 9 86400 64x64
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true --ei original_complex_demo "$depth" --ez original_moving_demo true --ez original_multiref_demo true --ez original_b_reorder_demo true --ez original_temporal_layers_demo true | tee "$E/start-temporal-layers-hls-$depth.txt"
+ grep -F 'Status: ok' "$E/start-temporal-layers-hls-$depth.txt"
+ complete "temporal-layers-hls-$depth" 1 'Live demo' 9 88064 64x64
+ restart "temporal-layers-hls-$depth"
+ complete "temporal-layers-hls-$depth-replay" 2 'Live demo' 9 88064 64x64
+done
+echo 'Exact R163 Android original existing private routes, adaptive WPP and two temporal sublayers Main/Main10 finite/HLS bitmap and audio counts, first and replay passed; no provider or realtime acceptance.'
