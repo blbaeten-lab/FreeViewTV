@@ -13,6 +13,7 @@ public final class OriginalHevcSkipTree {
         int terminate() throws IOException;
         /** Consume skip merge syntax immediately after cu_skip_flag, before the next CU. */
         default void merge(int x,int y,int size) throws IOException {}
+        default void nonSkip(int x,int y,int size) throws IOException {throw new IOException("non-skip CU is not supported");}
     }
     public record Leaf(int x, int y, int size) {}
     public record Result(List<Leaf> leaves, int splitNodes, int boundarySplits) {
@@ -20,6 +21,7 @@ public final class OriginalHevcSkipTree {
     }
     private final int width,height,min,ctu,columns,rows;
     private final int[] depths;
+    private final boolean[] skipped;
     private final Bins bins;
     private final List<Leaf> leaves=new ArrayList<>();
     private int splits,boundaries;
@@ -28,13 +30,16 @@ public final class OriginalHevcSkipTree {
                 || width<min||height<min||width%min!=0||height%min!=0
                 || (long)width*height>1048576||bins==null)throw new IllegalArgumentException("coding-tree geometry");
         this.width=width;this.height=height;this.min=min;this.ctu=ctu;this.bins=bins;
-        columns=width/min;rows=height/min;depths=new int[columns*rows];Arrays.fill(depths,-1);
+        columns=width/min;rows=height/min;depths=new int[columns*rows];skipped=new boolean[columns*rows];Arrays.fill(depths,-1);
     }
     private static int bit(int value)throws IOException {
         if(value!=0&&value!=1)throw new IOException("invalid coding-tree bin");return value;
     }
     private int depthAt(int column,int row) {
         return column<0||row<0||column>=columns||row>=rows?-1:depths[row*columns+column];
+    }
+    private boolean skippedAt(int column,int row){
+        return column>=0&&row>=0&&column<columns&&row<rows&&skipped[row*columns+column];
     }
     private void node(int x,int y,int size,int depth)throws IOException {
         if(x>=width||y>=height)return;
@@ -47,12 +52,12 @@ public final class OriginalHevcSkipTree {
             return;
         }
         if(edge)throw new IOException("incomplete minimum CU");
-        if(bit(bins.skip((left>=0?1:0)+(above>=0?1:0)))!=1)throw new IOException("non-skip CU is not supported");
-        bins.merge(x,y,size);
+        boolean skip=bit(bins.skip((skippedAt(column-1,row)?1:0)+(skippedAt(column,row-1)?1:0)))==1;
+        if(skip)bins.merge(x,y,size);else bins.nonSkip(x,y,size);
         int units=size/min;
         for(int r=row;r<row+units;r++)for(int c=column;c<column+units;c++){
             int i=r*columns+c;if(depths[i]>=0)throw new IOException("overlapping coding tree");
-            depths[i]=depth;
+            depths[i]=depth;skipped[i]=skip;
         }
         leaves.add(new Leaf(x,y,size));
     }
