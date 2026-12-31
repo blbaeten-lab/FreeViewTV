@@ -1,0 +1,99 @@
+--- a/licensing-server/trial-catalog.mjs
++++ b/licensing-server/trial-catalog.mjs
+@@ -11,9 +11,9 @@
+   ids.add(row.priceId);
+   const recurring=plan!=='LIFETIME';
+   const terms={plan,amountMinor:row.amountMinor,currency:row.currency,billingPeriod:DURATION[plan],trialDays:recurring?14:0,autoRenew:recurring,trialEligibility:recurring?'provider_verified_new_customer_only':'not_applicable'};
+-  const offerId=createHash('sha256').update(JSON.stringify({...terms,priceId:row.priceId,version:1})).digest('hex');
++  const offerId=createHash('sha256').update(JSON.stringify({...terms,priceId:row.priceId,version:recurring?2:1})).digest('hex');
+   const price=new Intl.NumberFormat('en-US',{style:'currency',currency:row.currency}).format(row.amountMinor/100);
+-  const disclosure=recurring?`Eligible new customers: 14 days free, then ${price} every ${DURATION[plan]} until canceled. Cancel in the hosted billing account before the trial ends to avoid the first charge. Eligibility and exact dates are confirmed at checkout.`:`${price} one-time payment; no trial, subscription, or automatic renewal.`;
++  const disclosure=recurring?`Eligible new customers: 14 days free, then ${price} every ${DURATION[plan]} until canceled. A payment method is required at signup. No trial charge. Cancel in the hosted billing account before the trial ends to avoid the first charge. Eligibility and exact dates are confirmed at checkout.`:`${price} one-time payment; no trial, subscription, or automatic renewal.`;
+   const offer=Object.freeze({...terms,offerId,disclosure});
+   privateOffers.set(plan,Object.freeze({priceId:row.priceId,offer}));
+  }
+--- /dev/null
++++ b/licensing-server/trial-consent-management.test.mjs
+@@ -0,0 +1,44 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {createHash} from 'node:crypto';
++import {readFileSync} from 'node:fs';
++import {createTrialCatalog} from './trial-catalog.mjs';
++import {createAccountApi} from './api.mjs';
++const fixture={MONTHLY:{priceId:'fixture_monthly',amountMinor:731,currency:'USD'},YEARLY:{priceId:'fixture_yearly',amountMinor:8321,currency:'USD'},LIFETIME:{priceId:'fixture_lifetime',amountMinor:9541,currency:'USD'}};
++test('card requirement precedes affirmative sandbox offer consent; old recurring version rejected, unchanged lifetime version preserved',()=>{
++ const c=createTrialCatalog(fixture);
++ for(const {offerId,disclosure,...terms} of c.offers){
++  const old=createHash('sha256').update(JSON.stringify({...terms,priceId:fixture[terms.plan].priceId,version:1})).digest('hex');
++  if(terms.autoRenew){
++   assert.match(disclosure,/A payment method is required at signup/);
++   assert.match(disclosure,/No trial charge/);
++   assert.match(disclosure,/until canceled/);
++   assert.notEqual(offerId,old);
++   assert.throws(()=>c.verify(terms.plan,old,true));
++  }else{
++   assert.equal(offerId,old);
++   assert.doesNotMatch(disclosure,/payment method is required at signup|No trial charge/);
++   assert.match(disclosure,/one-time payment/);
++  }
++  assert.throws(()=>c.verify(terms.plan,offerId,false));
++  assert.equal(c.verify(terms.plan,offerId,true).offer.offerId,offerId);
++ }
++});
++test('authenticated portal remains accessible when catalog endpoint unavailable; Android manage branch does not request catalog',async()=>{
++ // Actual endpoint with no purchasable offer catalog, and synthetic independently available portal.
++ const token='a'.repeat(64);let calls=0;
++ const api=createAccountApi({accounts:{authenticate:async x=>x===token?'fixture':null},issue:()=>assert.fail('no issue'),billingPortal:async id=>{calls++;assert.equal(id,'fixture');return {url:'https://portal.example.test/manage'};}});
++ const {port}=await api.listen();
++ const request=(path,t=token)=>fetch('http://127.0.0.1:'+port+'/v1/'+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:'{}'});
++ try{
++  assert.equal((await request('checkout-offers')).status,503);
++  assert.equal((await request('manage-billing','b'.repeat(64))).status,401);assert.equal(calls,0);
++  assert.deepEqual(await (await request('manage-billing')).json(),{url:'https://portal.example.test/manage'});assert.equal(calls,1);
++  // Verify actual Android UI method's authenticated branch ordering, not a second imitation.
++  // The Java destination policy is separately exercised; this is source preflight, not device UI automation.
++  const source=readFileSync(new URL('../app/src/main/java/com/freeview/tv/SandboxMembershipUi.java',import.meta.url),'utf8');
++  const body=source.slice(source.indexOf('private void fetch('),source.indexOf('private void choose('));
++  assert.match(body,/if\(manage\)\{\s*String url=SandboxMembershipPolicy\.destination\(new JSONObject\(transport\.post\("manage-billing","\{\}",token\)\)\.get\("url"\),portal\);\s*activity\.runOnUiThread\(\(\)->open\(url,true\)\);\s*\}else\{\s*SandboxMembershipPolicy\.Offer\[\] offers=catalog\(transport,token\);/);
++  assert.equal((body.match(/catalog\(transport,token\)/g)||[]).length,1);
++ }finally{await api.close();}
++});
+--- a/app/src/main/java/com/freeview/tv/SandboxMembershipUi.java
++++ b/app/src/main/java/com/freeview/tv/SandboxMembershipUi.java
+@@ -66,11 +66,11 @@
+    Object value=new JSONObject(transport.post("login",new JSONObject().put("email",address).put("password",secret).toString(),null)).get("token");
+    if(!(value instanceof String)||!((String)value).matches("[a-f0-9]{64}"))throw new IllegalArgumentException("Invalid session");
+    token=(String)value;
+-   SandboxMembershipPolicy.Offer[] offers=catalog(transport,token);
+    if(manage){
+     String url=SandboxMembershipPolicy.destination(new JSONObject(transport.post("manage-billing","{}",token)).get("url"),portal);
+     activity.runOnUiThread(()->open(url,true));
+    }else{
++    SandboxMembershipPolicy.Offer[] offers=catalog(transport,token);
+     final String session=token;
+     activity.runOnUiThread(()->{
+      if(alive())try{choose(offers,transport,session);return;}catch(RuntimeException ignored){}
+--- a/app/src/main/java/com/freeview/tv/SandboxMembershipPolicy.java
++++ b/app/src/main/java/com/freeview/tv/SandboxMembershipPolicy.java
+@@ -29,7 +29,7 @@
+   private Offer(String plan,String id,String period,long minor,boolean recurring) {
+    this.plan=plan;this.id=id;this.period=period;this.recurring=recurring;
+    price=String.format(Locale.US,"$%,d.%02d USD",minor/100,minor%100);
+-   description=recurring?"Eligible new customers: 14 days free, then "+price+" every "+period+" until canceled. Cancel before the trial ends in hosted billing to avoid the first charge. Eligibility and exact dates are confirmed at checkout.":price+" one-time payment; no trial, subscription, or automatic renewal.";
++   description=recurring?"Eligible new customers: 14 days free, then "+price+" every "+period+" until canceled. A payment method is required at signup; use only test payment details. No trial charge. Cancel before the trial ends in hosted billing to avoid the first charge. Eligibility and exact dates are confirmed at checkout.":price+" one-time payment; no trial, subscription, or automatic renewal.";
+   }
+   public String request(boolean accepted) {
+    if(!accepted)throw new IllegalArgumentException("Explicit consent required");
+--- a/tests/SandboxMembershipPolicyTest.java
++++ b/tests/SandboxMembershipPolicyTest.java
+@@ -11,6 +11,9 @@
+   check(month.description.contains("14 days free")&&month.description.contains("$1.99 USD every month until canceled"));
+   check(year.description.contains("$14.99 USD every year")&&year.description.contains("Cancel before"));
+   check(lifetime.description.contains("$39.99 USD one-time")&&lifetime.description.contains("no trial"));
++  check(month.description.contains("A payment method is required at signup")&&month.description.contains("use only test payment details")&&month.description.contains("No trial charge"));
++  check(year.description.contains("A payment method is required at signup"));
++  check(!lifetime.description.contains("A payment method is required at signup"));
+   check(month.request(true).equals("{\"plan\":\"MONTHLY\",\"offerId\":\""+a+"\",\"acceptedTerms\":true}"));
+   rejects(()->month.request(false));
+   rejects(()->SandboxMembershipPolicy.offer("MONTHLY",a,199,"USD","month",0,true,"provider_verified_new_customer_only"));
