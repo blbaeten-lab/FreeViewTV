@@ -11,14 +11,14 @@ final class OriginalHevcBExplicit {
   var colocated=h.temporal()?seq.collocated((h.collocatedL0()?l0:l1)[h.collocatedIndex()]):null;
   var grid=new OriginalHevcBMotionGrid(p.width(),p.height(),p.parallelMergeLog2(),poc,l0,l1,p.ctuSize(),colocated,h.collocatedL0());
   var bank=new OriginalHevcContextBank(new OriginalAvcCabacCore(h.rows().get(0)),OriginalHevcPResidual.initB(),h.qp());
-  var wave=new OriginalHevcWavefrontControl(bank,h.rows(),p.width(),p.ctuSize());if(p.wavefront()&&p.qpDelta())throw new IOException("WPP adaptive QP not supported");
+  var wave=new OriginalHevcWavefrontControl(bank,h.rows(),p.width(),p.ctuSize());
         OriginalHevcSaoPicture sao=h.saoLuma()||h.saoChroma()?new OriginalHevcSaoPicture(p.width(),p.height(),p.ctuSize(),p.depth(),h.saoLuma(),h.saoChroma(),bank,OriginalHevcPResidual.SAO_MERGE,OriginalHevcPResidual.SAO_TYPE):null;
   OriginalHevcDeblock.MotionMap deblock=h.deblockDisabled()?null:new OriginalHevcDeblock.MotionMap(p.width(),p.height(),h.qp());
   if(h.weights()!=null&&(h.weights().l0().size()!=h.l0Count()||h.weights().l1().size()!=h.l1Count()))throw new IOException("invalid B weight list count");
   var qg=new OriginalHevcQuantGroup(p.qpDelta(),h.qp(),p.depth(),OriginalHevcPResidual.BASE+141,p.qpDeltaDepth(),p.ctuSize(),p.minCbSize(),p.width(),p.height());
   var blocks=new ArrayList<OriginalHevcInterSequence.Block>();int[] stat=new int[23];int modeCols=p.width()/4;int[] modes=new int[modeCols*(p.height()/4)];Arrays.fill(modes,1);
   OriginalHevcSkipTree.read(p.width(),p.height(),p.minCbSize(),p.ctuSize(),new OriginalHevcSkipTree.Bins(){
-   public void beginCtu(int x,int y)throws IOException{wave.begin(x,y);qg.begin();if(sao!=null)sao.ctu(x,y);}
+   public void beginCtu(int x,int y)throws IOException{wave.begin(x,y);if(p.wavefront()&&x==0&&y>0)qg.resetWavefrontRow();qg.begin();if(sao!=null)sao.ctu(x,y);}
    public int split(int c)throws IOException{return bank.decision(c);}
    public int skip(int c)throws IOException{return bank.decision(3+c);}
    int mergeIndex()throws IOException{return OriginalHevcInterSyntax.mergeIndex(h.maxMergeCandidates(),new OriginalHevcInterSyntax.MergeBins(){public int first()throws IOException{return bank.decision(6);}public int bypass()throws IOException{return bank.bypass();}});}

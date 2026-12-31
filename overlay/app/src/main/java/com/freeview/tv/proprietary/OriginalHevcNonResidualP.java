@@ -30,7 +30,7 @@ public final class OriginalHevcNonResidualP {
         var grid=new OriginalHevcMotionGrid(p.width(),p.height(),p.minCbSize(),p.parallelMergeLog2(),true,poc,refs,p.ctuSize(),collocated);
         // P CABAC: split (3), skip (3), merge_idx, pred_mode, part_mode first, merge_flag, MVD0/1, MVP, root CBF.
         var bank=new OriginalHevcContextBank(new OriginalAvcCabacCore(h.rows().get(0)),OriginalHevcPResidual.init(new int[]{107,139,126,197,185,201,122,149,154,110,140,198,168,79,149,111}),h.qp());
-        var wave=new OriginalHevcWavefrontControl(bank,h.rows(),p.width(),p.ctuSize());if(p.wavefront()&&p.qpDelta())throw new IOException("WPP adaptive QP not supported");
+        var wave=new OriginalHevcWavefrontControl(bank,h.rows(),p.width(),p.ctuSize());
         OriginalHevcSaoPicture sao=h.saoLuma()||h.saoChroma()?new OriginalHevcSaoPicture(p.width(),p.height(),p.ctuSize(),p.depth(),h.saoLuma(),h.saoChroma(),bank,OriginalHevcPResidual.SAO_MERGE,OriginalHevcPResidual.SAO_TYPE):null;
         var qg=new OriginalHevcQuantGroup(p.qpDelta(),h.qp(),p.depth(),OriginalHevcPResidual.BASE+141,p.qpDeltaDepth(),p.ctuSize(),p.minCbSize(),p.width(),p.height());
         var blocks=new ArrayList<OriginalHevcInterSequence.Block>();int[] stats=new int[34];
@@ -38,7 +38,7 @@ public final class OriginalHevcNonResidualP {
         OriginalHevcDeblock.MotionMap deblock=h.deblockDisabled()?null:new OriginalHevcDeblock.MotionMap(p.width(),p.height(),h.qp());
         java.util.Arrays.fill(intraModes,1);
         OriginalHevcSkipTree.read(p.width(),p.height(),p.minCbSize(),p.ctuSize(),new OriginalHevcSkipTree.Bins(){
-            public void beginCtu(int x,int y)throws IOException{wave.begin(x,y);qg.begin();if(sao!=null)sao.ctu(x,y);}
+            public void beginCtu(int x,int y)throws IOException{wave.begin(x,y);if(p.wavefront()&&x==0&&y>0)qg.resetWavefrontRow();qg.begin();if(sao!=null)sao.ctu(x,y);}
             public int split(int context)throws IOException{return bank.decision(context);}
             public int skip(int context)throws IOException{return bank.decision(3+context);}
             void append(int x,int y,int n,OriginalHevcMotionGrid.Vector mv,int[][] residual)throws IOException{
