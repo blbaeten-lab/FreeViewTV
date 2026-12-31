@@ -62,6 +62,8 @@ complete(){
  case "$label" in
   moving-8|moving-8-replay|moving-hls-8|moving-hls-8-replay) expected=943992115f2d1a2167096c4153ae74d2f1b5acf7032acb4e58c7a41a1b57a4b5 ;;
   moving-10|moving-10-replay|moving-hls-10|moving-hls-10-replay) expected=83333bce53cc5aed9292f6225b59ea227c9d961086cb8465f2b394151a7d6a99 ;;
+  multiref-8|multiref-8-replay|multiref-hls-8|multiref-hls-8-replay) expected=64405c65626eb5547ab74017c4b2088c39332d06af71e8ddcb2d7ac55e9164ba ;;
+  multiref-10|multiref-10-replay|multiref-hls-10|multiref-hls-10-replay) expected=2410ba54292bbc0e709980ebb69147e7abd48687e845e70e776bec611ebd0c5a ;;
   *) expected="" ;;
  esac
  if [[ -n "$expected" ]];then grep -Fq "Bitmap SHA256 $expected" "$E/$label.xml";echo "Ordered actual bitmap readback matches independent reference: $label $expected";fi
@@ -175,4 +177,19 @@ for depth in 8 10; do
  restart "moving-hls-$depth"
  complete "moving-hls-$depth-replay" 2 'Live demo' 3 30720 64x64
 done
-echo 'Exact R117 Android original low-res/full-HD/multi-GOP and complex/actual moving P Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'
+# Six-frame moving P with actual secondary-reference selection.
+for depth in 8 10; do
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hevc_trial true --ei original_complex_demo "$depth" --ez original_moving_demo true --ez original_multiref_demo true | tee "$E/start-multiref-$depth.txt"
+ grep -F 'Status: ok' "$E/start-multiref-$depth.txt"
+ complete "multiref-$depth" 1 Playback 6 57600 64x64
+ restart "multiref-$depth"
+ complete "multiref-$depth-replay" 2 Playback 6 57600 64x64
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true --ei original_complex_demo "$depth" --ez original_moving_demo true --ez original_multiref_demo true | tee "$E/start-multiref-hls-$depth.txt"
+ grep -F 'Status: ok' "$E/start-multiref-hls-$depth.txt"
+ complete "multiref-hls-$depth" 1 'Live demo' 6 59392 64x64
+ restart "multiref-hls-$depth"
+ complete "multiref-hls-$depth-replay" 2 'Live demo' 6 59392 64x64
+done
+echo 'Exact R118 Android original low-res/full-HD/multi-GOP and complex/actual moving and multi-reference P Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'

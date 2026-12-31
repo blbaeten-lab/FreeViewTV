@@ -3,11 +3,13 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 /** Bounded evidence for the explicit bundled 64x64 moving demo only, not ordinary playback. */
 final class OriginalBitmapEvidence {
- private final byte[][] hashes=new byte[3][];
+ private final byte[][] hashes;
+ OriginalBitmapEvidence(){this(3);}
+ OriginalBitmapEvidence(int frames){if(frames!=3&&frames!=6)throw new IllegalArgumentException("invalid evidence count");hashes=new byte[frames][];}
  private int count;
  private static MessageDigest sha(){try{return MessageDigest.getInstance("SHA-256");}catch(NoSuchAlgorithmException e){throw new IllegalStateException("Missing SHA-256",e);}}
  synchronized void append(int[] argb){
-  if(argb==null||argb.length!=4096||count>=3)throw new IllegalArgumentException("unexpected evidence frame");
+  if(argb==null||argb.length!=4096||count>=hashes.length)throw new IllegalArgumentException("unexpected evidence frame");
   MessageDigest frame=sha();
   byte[] row=new byte[256];
   for(int y=0;y<64;y++){
@@ -17,7 +19,7 @@ final class OriginalBitmapEvidence {
   hashes[count++]=frame.digest();
  }
  synchronized String digest(){
-  if(count!=3)return "incomplete";
+  if(count!=hashes.length)return "incomplete";
   MessageDigest sequence=sha();for(byte[] h:hashes)sequence.update(h);
   byte[] value=sequence.digest();StringBuilder out=new StringBuilder(64);for(byte b:value)out.append(Character.forDigit((b>>4)&15,16)).append(Character.forDigit(b&15,16));return out.toString();
  }
