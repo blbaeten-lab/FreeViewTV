@@ -1,0 +1,4 @@
+Original synthetic silent clips; no provider or copyrighted program content.
+FFmpeg lavfi color=c=0x284A7C:s=32x32:r=5 (8-bit) and color=c=0xC26236:s=32x32:r=5 converted to yuv420p10le, 4 frames; moving negative fixture testsrc2=size=32x32:rate=5, 4 frames.
+Encoder: libx265 ultrafast, ctu=16:min-cu-size=16:tu-intra-depth=1:tu-inter-depth=1:bframes=0:ref=1:keyint=20:min-keyint=20:scenecut=0:weightp=0:weightb=0:temporal-mvp=0:max-merge=1:sao=0:no-deblock=1:repeat-headers=1:wpp=0:pools=1:frame-threads=1:info=0
+Independent reference: FFmpeg decode to raw yuv420p and yuv420p10le respectively. R70 verifies byte/sample equality; moving fixture verifies fail-closed unsupported non-skip mode.

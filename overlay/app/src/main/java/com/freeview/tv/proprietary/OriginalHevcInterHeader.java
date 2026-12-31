@@ -65,11 +65,11 @@ public final class OriginalHevcInterHeader {
         }
     }
 
-    public record Parameters(int spsId, int ppsId, int width, int height, int depth, int pocBits,
+    public record Parameters(int spsId, int ppsId, int width, int height, int depth, int pocBits, int minCbSize, int ctuSize,
             List<OriginalHevcShortTermRps> rps, boolean temporal, boolean sao, boolean outputFlag,
             int extraBits, boolean cabacInit, int defaultL0, int defaultL1, int baseQp,
             boolean chromaOffsets, boolean weightedP, boolean weightedB, boolean listModification,
-            boolean acrossSlices, boolean overrideDeblock, boolean deblockDisabled, boolean headerExtension) {
+            boolean acrossSlices, boolean overrideDeblock, boolean deblockDisabled, boolean transquantBypass, boolean headerExtension) {
         public Parameters { rps = List.copyOf(rps); }
     }
 
@@ -88,7 +88,9 @@ public final class OriginalHevcInterHeader {
         if (depth == 9 || 8 + s.ue(2) != depth) throw bad("unsupported bit depth");
         int pocBits = 4 + s.ue(12);
         s.bit(); s.ue(16); s.ue(16); s.ue(1048575);
-        for (int i = 0; i < 6; i++) s.ue(6);
+        int minCbLog = 3 + s.ue(3), ctuLog = minCbLog + s.ue(3);
+        if (ctuLog > 6) throw bad("coding tree size");
+        for (int i = 0; i < 4; i++) s.ue(6);
         if (s.flag()) s.requireZero("scaling list data");
         s.bit();
         boolean sao = s.flag();
@@ -115,7 +117,7 @@ public final class OriginalHevcInterHeader {
         p.se(-12, 12); p.se(-12, 12);
         boolean chroma = p.flag();
         boolean weightedP = p.flag(), weightedB = p.flag();
-        p.bit();
+        boolean transquant = p.flag();
         p.requireZero("tiles");
         p.requireZero("wavefront entry points");
         boolean across = p.flag();
@@ -130,9 +132,9 @@ public final class OriginalHevcInterHeader {
         p.ue(6);
         boolean extension = p.flag();
         p.requireZero("PPS extension");
-        return new Parameters(sid, pid, width, height, depth, pocBits, sets, temporal, sao,
+        return new Parameters(sid, pid, width, height, depth, pocBits, 1 << minCbLog, 1 << ctuLog, sets, temporal, sao,
                 output, extra, cabac, default0, default1, base, chroma, weightedP, weightedB,
-                modification, across, override, disabled, extension);
+                modification, across, override, disabled, transquant, extension);
     }
 
     public record Weight(boolean lumaPresent, int lumaDelta, int lumaOffset, boolean chromaPresent,
