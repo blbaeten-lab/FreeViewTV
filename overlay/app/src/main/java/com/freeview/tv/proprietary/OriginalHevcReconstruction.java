@@ -17,6 +17,14 @@ public final class OriginalHevcReconstruction {
  private static void check(int n,int depth){if((n!=4&&n!=8&&n!=16&&n!=32)||(depth!=8&&depth!=10))throw new IllegalArgumentException("HEVC block format");}
  private static int clip(long x,int lo,int hi){return (int)Math.max(lo,Math.min(hi,x));}
  private static int rounded(long x,int shift){return clip((x+(1L<<(shift-1)))>>shift,-32768,32767);}
+ /** Main/Main10 4x4 transform-skip residual: q-scaled coefficient samples
+  * converted to spatial residuals with the normative transform shift. */
+ public static int[] inverseSkip4(int[] coeff,int depth){
+  check(4,depth);if(coeff==null||coeff.length!=16)throw new IllegalArgumentException("transform skip block");
+  int shift=13-depth;int[] out=new int[16];
+  for(int i=0;i<16;i++){int v=coeff[i];if(v< -32768||v>32767)throw new IllegalArgumentException("coefficient range");out[i]=(v+(1<<(shift-1)))>>shift;}
+  return out;
+ }
  public static int[] inverse(int[] coeff,int n,int depth,boolean dst){check(n,depth);if(dst&&n!=4||coeff==null||coeff.length!=n*n)throw new IllegalArgumentException("HEVC transform");int[][] t=dst?DST:n==4?T4:n==8?T8:n==16?T16:T32;boolean nonzero=false;for(int v:coeff){if(v< -32768||v>32767)throw new IllegalArgumentException("coefficient range");nonzero|=v!=0;}int[] out=new int[n*n];if(!nonzero)return out;int[] tmp=new int[n*n];for(int y=0;y<n;y++)for(int x=0;x<n;x++){long sum=0;for(int k=0;k<n;k++)sum+=(long)t[k][y]*coeff[k*n+x];tmp[y*n+x]=rounded(sum,7);}for(int y=0;y<n;y++)for(int x=0;x<n;x++){long sum=0;for(int k=0;k<n;k++)sum+=(long)t[k][x]*tmp[y*n+k];out[y*n+x]=rounded(sum,20-depth);}return out;}
  /** References index 0 is top-left, indices 1..2N are neighboring samples. */
  public static int[] predict(int[] top,int[] left,int n,int depth,int mode){check(n,depth);if(top==null||left==null||top.length!=2*n+1||left.length!=2*n+1||top[0]!=left[0]||mode<0||mode>34)throw new IllegalArgumentException("HEVC references/mode");int max=(1<<depth)-1;for(int[] a:new int[][]{top,left})for(int v:a)if(v<0||v>max)throw new IllegalArgumentException("reference range");int[] out=new int[n*n];if(mode==0){for(int y=0;y<n;y++)for(int x=0;x<n;x++)out[y*n+x]=((n-1-x)*left[y+1]+(x+1)*top[n+1]+(n-1-y)*top[x+1]+(y+1)*left[n+1]+n)/(2*n);return out;}if(mode==1){int sum=n;for(int i=1;i<=n;i++)sum+=top[i]+left[i];java.util.Arrays.fill(out,sum/(2*n));return out;}

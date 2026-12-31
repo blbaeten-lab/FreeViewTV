@@ -3,13 +3,13 @@ import java.io.IOException;
 /** Restricted original Main/Main10 IDR, CTU16/32/64 with bounded split intra coding and transform trees down to 4x4 luma. */
 public final class OriginalHevcFlatIdr {
  private OriginalHevcFlatIdr(){}
- public record Result(int[][] planes,int saoChanged,int deblockChanged,int splitNodes,int smallCu,int largeCu,int tinyCu,int directionalTransforms,int horizontalTransforms,int verticalTransforms,int strongFiltered,int strongChanged,int transformSplits,int forcedTransforms,int optionalTransforms,int fourTransforms,int fourCoded,int fourChromaCoded,int nxnPartitions,int deblockLumaChanged,int deblockChromaChanged){}
+ public record Result(int[][] planes,int saoChanged,int deblockChanged,int splitNodes,int smallCu,int largeCu,int tinyCu,int directionalTransforms,int horizontalTransforms,int verticalTransforms,int strongFiltered,int strongChanged,int transformSplits,int forcedTransforms,int optionalTransforms,int fourTransforms,int fourCoded,int fourChromaCoded,int nxnPartitions,int deblockLumaChanged,int deblockChromaChanged,int transformSkips){}
  public static int[][] decode(byte[] sps,byte[] pps,byte[] nal)throws IOException{return decodeWithStats(sps,pps,nal).planes();}
  public static Result decodeWithStats(byte[] sps,byte[] pps,byte[] nal)throws IOException {
   var s=OriginalHevcIdrSlice.parse(sps,pps,nal);
   if(!s.singleFlatCu&&!s.variableCuAllowed)throw new IOException("unsupported flat IDR format");
   boolean strong=OriginalHevcInterHeader.parameters(sps,pps).strongSmoothing();
-  int[] init=OriginalHevcIdrResidual.init();int merge=init.length,type=merge+1,split=merge+2,transformCtx=split+3,cbDepth1=transformCtx+3,lumaDepth1=cbDepth1+3;init=java.util.Arrays.copyOf(init,init.length+12);init[merge]=153;init[type]=200;init[split]=139;init[split+1]=141;init[split+2]=157;init[transformCtx]=153;init[transformCtx+1]=138;init[transformCtx+2]=138;init[cbDepth1]=138;init[cbDepth1+1]=182;init[cbDepth1+2]=154;init[lumaDepth1]=111;
+  int[] init=OriginalHevcIdrResidual.init();int merge=init.length,type=merge+1,split=merge+2,transformCtx=split+3,cbDepth1=transformCtx+3,lumaDepth1=cbDepth1+3;int skipCtx=init.length+12;init=java.util.Arrays.copyOf(init,init.length+14);init[skipCtx]=init[skipCtx+1]=139;init[merge]=153;init[type]=200;init[split]=139;init[split+1]=141;init[split+2]=157;init[transformCtx]=153;init[transformCtx+1]=138;init[transformCtx+2]=138;init[cbDepth1]=138;init[cbDepth1+1]=182;init[cbDepth1+2]=154;init[lumaDepth1]=111;
   var b=new OriginalHevcContextBank(s.arithmetic(),init,s.qp);
   OriginalHevcSaoPicture sao=s.saoLuma||s.saoChroma?new OriginalHevcSaoPicture(s.width,s.height,s.ctuSize,s.depth,s.saoLuma,s.saoChroma,b,merge,type):null;
   int min=s.minCuSize,cols=s.width/min,rows=s.height/min;int modeCols=s.width/4;boolean[] verticalEdges=new boolean[modeCols*(s.height/4)],horizontalEdges=new boolean[verticalEdges.length];int[] modes=new int[modeCols*(s.height/4)],qps=new int[cols*rows],depths=new int[cols*rows];java.util.Arrays.fill(depths,-1);java.util.Arrays.fill(modes,1);
@@ -90,8 +90,9 @@ public final class OriginalHevcFlatIdr {
     if(i==0&&!s.deblockDisabled){for(int off=0;off<size;off+=4){if(x>0)verticalEdges[((y+off)/4)*modeCols+x/4]=true;if(y>0)horizontalEdges[(y/4)*modeCols+(x+off)/4]=true;}}
     int scan=OriginalHevcCoefficientSyntax.intraScan(size,i==0,mode);
     if(coded&&scan!=0){directional++;if(scan==1)horizontal++;else vertical++;}
+    boolean skipped=coded&&s.transformSkip&&size==4&&b.transformSkip(skipCtx+(i==0?0:1));
     int[] coeff=coded?OriginalHevcIdrResidual.decode(b,size,i==0,s.signHiding,0,scan):new int[size*size];
-    planes[i].reconstruct(x,y,size,coeff,i==0?Math.max(0,qp+6*(s.depth-8)):OriginalHevcIdrResidual.chromaQp(qp,i==1?s.cbOffset:s.crOffset,s.depth),mode,i==0,i==0&&size==4,strong);
+    planes[i].reconstruct(x,y,size,coeff,i==0?Math.max(0,qp+6*(s.depth-8)):OriginalHevcIdrResidual.chromaQp(qp,i==1?s.cbOffset:s.crOffset,s.depth),mode,i==0,i==0&&size==4,strong,skipped);
 
    }
   }
@@ -111,6 +112,6 @@ public final class OriginalHevcFlatIdr {
    for(int p=0;p<3;p++)for(int i=0;i<picture[p].length;i++)if(picture[p][i]!=filtered[p][i]){deblockChanged++;if(p==0)deblockLumaChanged++;else deblockChromaChanged++;}
    picture=filtered;
   }
-  return new Result(sao==null?picture:sao.filter(picture),sao==null?0:sao.changed(),deblockChanged,reader.splits,reader.small,reader.large,reader.tiny,reader.directional,reader.horizontal,reader.vertical,planes[0].strongFiltered(),planes[0].strongChanged(),reader.transformSplits,reader.forcedTransforms,reader.optionalTransforms,reader.fourTransforms,reader.fourCoded,reader.fourChromaCoded,reader.nxnPartitions,deblockLumaChanged,deblockChromaChanged);
+  return new Result(sao==null?picture:sao.filter(picture),sao==null?0:sao.changed(),deblockChanged,reader.splits,reader.small,reader.large,reader.tiny,reader.directional,reader.horizontal,reader.vertical,planes[0].strongFiltered(),planes[0].strongChanged(),reader.transformSplits,reader.forcedTransforms,reader.optionalTransforms,reader.fourTransforms,reader.fourCoded,reader.fourChromaCoded,reader.nxnPartitions,deblockLumaChanged,deblockChromaChanged,b.transformSkips());
  }
 }

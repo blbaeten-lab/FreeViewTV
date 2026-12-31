@@ -18,7 +18,7 @@ final class OriginalHevcPResidual {
         int[] out=Arrays.copyOf(base,base.length+table.length+15);System.arraycopy(table,0,out,base.length,table.length);
         // P slice prev_intra_luma_pred_flag and intra_chroma_pred_mode (H.265 Tables 9-12/13).
         out[base.length+table.length]=154;out[base.length+table.length+1]=152;out[base.length+table.length+2]=153;out[base.length+table.length+3]=185;
-        out[BASE+123]=124;out[BASE+124]=138;out[BASE+125]=94;out[BASE+126]=107;out[BASE+127]=167;out[BASE+128]=153;out[BASE+129]=139;out[BASE+130]=154;out[BASE+131]=154;out[BASE+132]=153;out[BASE+133]=153;return out;
+        out[BASE+123]=124;out[BASE+124]=138;out[BASE+125]=94;out[BASE+126]=107;out[BASE+127]=167;out[BASE+128]=153;out[BASE+129]=139;out[BASE+130]=154;out[BASE+131]=154;out[BASE+132]=153;out[BASE+133]=153;out=Arrays.copyOf(out,BASE+141);out[BASE+139]=out[BASE+140]=139;return out;
     }
     // B initialization: H.265 Table 9-12 through 9-29 values, arranged in the
     // same restricted syntax context layout as P. No transform skip or range extensions.
@@ -35,18 +35,18 @@ final class OriginalHevcPResidual {
         System.arraycopy(residual,0,out,BASE,residual.length);
         out[BASE+119]=183;out[BASE+120]=152;out[BASE+121]=153;out[BASE+122]=160;
         out[BASE+123]=224;out[BASE+124]=167;out[BASE+125]=122;out[BASE+126]=92;out[BASE+127]=167;out[BASE+128]=153;
-        out=Arrays.copyOf(out,BASE+139);int[] dir={95,79,63,31,31};System.arraycopy(dir,0,out,BASE+134,dir.length);return out;
+        out=Arrays.copyOf(out,BASE+141);out[BASE+139]=out[BASE+140]=139;int[] dir={95,79,63,31,31};System.arraycopy(dir,0,out,BASE+134,dir.length);return out;
     }
     static final int INTRA_LUMA=BASE+119,INTRA_CHROMA=BASE+120,SAO_MERGE=BASE+121,SAO_TYPE=BASE+122;
     record IntraResult(java.util.List<OriginalHevcInterSequence.Block> blocks,int directional,int splits,int four,int fourChroma){}
     static IntraResult decodeIntra(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int x,int y,int n,int mode,int chroma)throws IOException{
-        if(n<8||n>32||p.intraTransformDepth()>3||n<p.minTransformSize()||p.maxTransformSize()<4||p.scalingEnabled()||p.transformSkip()||p.qpDelta()||p.chromaOffsets())throw new IOException("unsupported P intra transform configuration");
+        if(n<8||n>32||p.intraTransformDepth()>3||n<p.minTransformSize()||p.maxTransformSize()<4||p.scalingEnabled()||p.qpDelta()||p.chromaOffsets())throw new IOException("unsupported P intra transform configuration");
         var blocks=new java.util.ArrayList<OriginalHevcInterSequence.Block>();int[] counts={0,0,0,0};
         intraTree(bank,p,h,x,y,n,mode,chroma,0,true,true,blocks,counts);
         return new IntraResult(java.util.List.copyOf(blocks),counts[0],counts[1],counts[2],counts[3]);
     }
     static IntraResult decodeIntraNxn(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int x,int y,int[] modes,int chroma)throws IOException{
-        if(p.minCbSize()!=8||modes.length!=4||p.scalingEnabled()||p.transformSkip()||p.qpDelta()||p.chromaOffsets())throw new IOException("unsupported P NxN configuration");
+        if(p.minCbSize()!=8||modes.length!=4||p.scalingEnabled()||p.qpDelta()||p.chromaOffsets())throw new IOException("unsupported P NxN configuration");
         var blocks=new java.util.ArrayList<OriginalHevcInterSequence.Block>();int[] counts={0,1,0,0};
         boolean cb=bank.decision(14)==1,cr=bank.decision(14)==1;
         for(int i=0;i<4;i++){
@@ -83,16 +83,17 @@ final class OriginalHevcPResidual {
         int scale=plane==0?1:2;
         int qp=plane==0?h.qp()+6*(p.depth()-8):OriginalHevcIdrResidual.chromaQp(h.qp(),plane==1?p.cbOffset():p.crOffset(),p.depth());
         int scan=OriginalHevcCoefficientSyntax.intraScan(size,plane==0,mode);
+        boolean skipped=coded&&p.transformSkip()&&size==4&&bank.transformSkip(BASE+139+(plane==0?0:1));
         int[] levels=coded?OriginalHevcIdrResidual.decode(bank,size,plane==0,p.signHiding(),BASE,scan):new int[size*size];
         if(coded&&scan!=0)counts[0]++;
-        blocks.add(OriginalHevcInterSequence.Block.intra(plane,x/scale,y/scale,size,levels,qp,mode,p.strongSmoothing()));
+        blocks.add(OriginalHevcInterSequence.Block.intra(plane,x/scale,y/scale,size,levels,qp,mode,p.strongSmoothing(),skipped));
     }
     record Tu(int x,int y,int size,boolean luma){}
     record ResidualResult(int[][] residual,int splits,int four,int fourChroma,java.util.List<Tu> tus){}
     static ResidualResult decode(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n)throws IOException{return decode(bank,p,h,n,false);}
     static ResidualResult decode(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n,boolean partitioned)throws IOException{
         if(n<8||n>32||n<p.minTransformSize()||p.maxTransformSize()<4||p.interTransformDepth()>3
-                ||p.scalingEnabled()||p.transformSkip()||p.qpDelta()||p.chromaOffsets())throw new IOException("unsupported inter transform configuration");
+                ||p.scalingEnabled()||p.qpDelta()||p.chromaOffsets())throw new IOException("unsupported inter transform configuration");
         int[][] residual=new int[3][];int[] splits={0,0,0};var tus=new java.util.ArrayList<Tu>();
         interTree(bank,p,h,n,0,0,n,0,true,true,residual,splits,partitioned,tus);
         return new ResidualResult(residual,splits[0],splits[1],splits[2],java.util.List.copyOf(tus));
@@ -123,8 +124,10 @@ final class OriginalHevcPResidual {
     private static void writeResidual(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int root,int x,int y,int size,int plane,int[][] residual)throws IOException{
         int scale=plane==0?1:2,stride=root/scale;
         int qp=plane==0?h.qp()+6*(p.depth()-8):OriginalHevcIdrResidual.chromaQp(h.qp(),plane==1?p.cbOffset():p.crOffset(),p.depth());
+        boolean skipped=p.transformSkip()&&size==4&&bank.transformSkip(BASE+139+(plane==0?0:1));
         int[] levels=OriginalHevcIdrResidual.decode(bank,size,plane==0,p.signHiding(),BASE);
-        int[] block=OriginalHevcReconstruction.inverse(OriginalHevcReconstruction.dequantize(levels,size,p.depth(),qp),size,p.depth(),false);
+        int[] scaled=OriginalHevcReconstruction.dequantize(levels,size,p.depth(),qp);
+        int[] block=skipped?OriginalHevcReconstruction.inverseSkip4(scaled,p.depth()):OriginalHevcReconstruction.inverse(scaled,size,p.depth(),false);
         if(residual[plane]==null)residual[plane]=new int[stride*stride];
         for(int j=0;j<size;j++)System.arraycopy(block,j*size,residual[plane],(y/scale+j)*stride+x/scale,size);
     }
