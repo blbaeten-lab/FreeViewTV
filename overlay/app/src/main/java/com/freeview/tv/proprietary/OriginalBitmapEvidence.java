@@ -1,0 +1,24 @@
+package com.freeview.tv.proprietary;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+/** Bounded evidence for the explicit bundled 64x64 moving demo only, not ordinary playback. */
+final class OriginalBitmapEvidence {
+ private final byte[][] hashes=new byte[3][];
+ private int count;
+ private static MessageDigest sha(){try{return MessageDigest.getInstance("SHA-256");}catch(NoSuchAlgorithmException e){throw new IllegalStateException("Missing SHA-256",e);}}
+ synchronized void append(int[] argb){
+  if(argb==null||argb.length!=4096||count>=3)throw new IllegalArgumentException("unexpected evidence frame");
+  MessageDigest frame=sha();
+  byte[] row=new byte[256];
+  for(int y=0;y<64;y++){
+   for(int x=0;x<64;x++){int v=argb[y*64+x],i=x*4;if((v>>>24)!=255)throw new IllegalArgumentException("non-opaque evidence frame");row[i]=(byte)(v>>>24);row[i+1]=(byte)(v>>>16);row[i+2]=(byte)(v>>>8);row[i+3]=(byte)v;}
+   frame.update(row);
+  }
+  hashes[count++]=frame.digest();
+ }
+ synchronized String digest(){
+  if(count!=3)return "incomplete";
+  MessageDigest sequence=sha();for(byte[] h:hashes)sequence.update(h);
+  byte[] value=sequence.digest();StringBuilder out=new StringBuilder(64);for(byte b:value)out.append(Character.forDigit((b>>4)&15,16)).append(Character.forDigit(b&15,16));return out.toString();
+ }
+}

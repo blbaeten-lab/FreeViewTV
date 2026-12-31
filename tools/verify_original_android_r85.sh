@@ -58,6 +58,13 @@ complete(){
  done
  grep -Fq "$kind complete • $pics pictures • $frames audio frames • Run $run" "$E/$label.xml"
  if [[ -n "$geometry" ]];then grep -Fq "• $geometry •" "$E/$label.xml";fi
+ # Verify every actual readback bitmap in the moving demo, not just the count.
+ case "$label" in
+  moving-8|moving-8-replay|moving-hls-8|moving-hls-8-replay) expected=943992115f2d1a2167096c4153ae74d2f1b5acf7032acb4e58c7a41a1b57a4b5 ;;
+  moving-10|moving-10-replay|moving-hls-10|moving-hls-10-replay) expected=83333bce53cc5aed9292f6225b59ea227c9d961086cb8465f2b394151a7d6a99 ;;
+  *) expected="" ;;
+ esac
+ if [[ -n "$expected" ]];then grep -Fq "Bitmap SHA256 $expected" "$E/$label.xml";echo "Ordered actual bitmap readback matches independent reference: $label $expected";fi
  adb exec-out screencap -p > "$E/$label.png"
  adb exec-out screencap > "$E/$label.raw"
  python3 - "$E/$label.raw" "$E/$label.xml" "$geometry" <<'PY'
@@ -168,4 +175,4 @@ for depth in 8 10; do
  restart "moving-hls-$depth"
  complete "moving-hls-$depth-replay" 2 'Live demo' 3 30720 64x64
 done
-echo 'Exact R115 Android original low-res/full-HD/multi-GOP and complex/actual moving P Main/Main10 finite and HLS counts, geometry, color and replay passed; no provider or realtime acceptance.'
+echo 'Exact R116 Android original low-res/full-HD/multi-GOP and complex/actual moving P Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'
