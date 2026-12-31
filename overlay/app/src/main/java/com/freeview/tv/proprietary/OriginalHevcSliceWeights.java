@@ -32,4 +32,12 @@ public final class OriginalHevcSliceWeights {
         int[] a=component(t.l0().get(reference),plane,denom),other=b?component(t.l1().get(0),plane,denom):new int[]{1<<denom,0};
         return new int[]{denom,a[0],a[1],other[0],other[1]};
     }
+    /** Resolve a weighted B prediction's actual list entries; -1 means that list is inactive. */
+    public static int[] resolvePair(OriginalHevcInterHeader.WeightTable t,int plane,int ref0,int ref1)throws IOException{
+        if(t==null||plane<0||plane>2||t.lumaDenom()<0||t.lumaDenom()>7||t.chromaDenom()<0||t.chromaDenom()>7||t.l0().isEmpty()||t.l1().isEmpty()||t.l0().size()>16||t.l1().size()>16||ref0< -1||ref0>=t.l0().size()||ref1< -1||ref1>=t.l1().size()||(ref0==-1&&ref1==-1))throw new IOException("invalid B weight references");
+        int denom=plane==0?t.lumaDenom():t.chromaDenom();
+        int[] a=ref0<0?new int[]{1<<denom,0}:component(t.l0().get(ref0),plane,denom);
+        int[] b=ref1<0?new int[]{1<<denom,0}:component(t.l1().get(ref1),plane,denom);
+        return new int[]{denom,a[0],a[1],b[0],b[1]};
+    }
 }
