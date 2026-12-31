@@ -74,8 +74,8 @@ complete(){
   combined-10|combined-10-replay|combined-hls-10|combined-hls-10-replay) expected=8c8a7363c00335754203955ff0bb404e649eb0989e4aaf695781d3475b6842f8 ;;
   temporal-layers-mkv-8|temporal-layers-mkv-8-replay|temporal-layers-hls-8|temporal-layers-hls-8-replay) expected=b41133268495c81d3f324eed3814f1fe1d9dbd56d7b410b47090f93f8752d4c6 ;;
   temporal-layers-mkv-10|temporal-layers-mkv-10-replay|temporal-layers-hls-10|temporal-layers-hls-10-replay) expected=3e745e2bd97ede87ab547804d4498ae34fdd82d106fbf5f6702a439ee33eed90 ;;
-  wavefront-mkv-8|wavefront-mkv-8-replay|wavefront-hls-8|wavefront-hls-8-replay) expected=c3c2098a3eef839b456dc02c0f7f58e02671696396c22c671ec27a00a243041c ;;
-  wavefront-mkv-10|wavefront-mkv-10-replay|wavefront-hls-10|wavefront-hls-10-replay) expected=aa939e62d1349e3403ba3e19d41a0cf4506cc382977702ba164581e3b529e14e ;;
+  wavefront-mkv-8|wavefront-mkv-8-replay|wavefront-hls-8|wavefront-hls-8-replay|native-wavefront-mkv-8|native-wavefront-mkv-8-replay|native-wavefront-hls-8|native-wavefront-hls-8-replay) expected=c3c2098a3eef839b456dc02c0f7f58e02671696396c22c671ec27a00a243041c ;;
+  wavefront-mkv-10|wavefront-mkv-10-replay|wavefront-hls-10|wavefront-hls-10-replay|native-wavefront-mkv-10|native-wavefront-mkv-10-replay|native-wavefront-hls-10|native-wavefront-hls-10-replay) expected=aa939e62d1349e3403ba3e19d41a0cf4506cc382977702ba164581e3b529e14e ;;
   fullhd-b-mkv-8|fullhd-b-mkv-8-replay|fullhd-b-hls-8|fullhd-b-hls-8-replay) expected=006512784b228227b4f0453f27847a0ea20c43eece1e147df9dc6b96fc60a2a3 ;;
   fullhd-b-mkv-10|fullhd-b-mkv-10-replay|fullhd-b-hls-10|fullhd-b-hls-10-replay) expected=96e0aadeb86de687ad2330694162b13132af135708a5da610f7b396a57b9ae13 ;;
   poc-wrap-mkv-8|poc-wrap-mkv-8-replay|poc-wrap-hls-8|poc-wrap-hls-8-replay) expected=5b588f29ea43f9646db6cd07f65f4e122f65896c5a2b3ab155d972da70296926 ;;
@@ -354,3 +354,23 @@ restart "surround-prefer-native"
 complete "surround-prefer-native-replay" 2 Playback 4 38400 64x64
 grep -Eq '5\.1 sink|Stereo downmix' "$E/surround-prefer-native-replay.xml"
 echo 'Exact R172 Android existing private video routes, explicit FLAC stereo fallback and preferred 5.1 sink first/replay passed; actual selected sink labeled in evidence; no provider or realtime acceptance.'
+# Explicit native transform route. No native selection for any other activity.
+for depth in 8 10;do
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hevc_trial true --ei original_wavefront_depth "$depth" --ez original_native_math true | tee "$E/start-native-wavefront-mkv-$depth.txt"
+ grep -F 'Status: ok' "$E/start-native-wavefront-mkv-$depth.txt"
+ complete "native-wavefront-mkv-$depth" 1 Playback 5 48000 256x192
+ grep -Eq 'Native math [1-9][0-9]* transforms' "$E/native-wavefront-mkv-$depth.xml"
+ restart "native-wavefront-mkv-$depth"
+ complete "native-wavefront-mkv-$depth-replay" 2 Playback 5 48000 256x192
+ grep -Eq 'Native math [1-9][0-9]* transforms' "$E/native-wavefront-mkv-$depth-replay.xml"
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true --ei original_wavefront_depth "$depth" --ez original_native_math true | tee "$E/start-native-wavefront-hls-$depth.txt"
+ grep -F 'Status: ok' "$E/start-native-wavefront-hls-$depth.txt"
+ complete "native-wavefront-hls-$depth" 1 'Live demo' 5 49152 256x192
+ grep -Eq 'Native math [1-9][0-9]* transforms' "$E/native-wavefront-hls-$depth.xml"
+ restart "native-wavefront-hls-$depth"
+ complete "native-wavefront-hls-$depth-replay" 2 'Live demo' 5 49152 256x192
+ grep -Eq 'Native math [1-9][0-9]* transforms' "$E/native-wavefront-hls-$depth-replay.xml"
+done
+echo 'R174 native kernel actually invoked, exact displayed independent bitmap digests and audio-frame counts verified on private Main/Main10 MKV/HLS first/replays.'

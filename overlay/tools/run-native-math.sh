@@ -6,7 +6,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/classes"
 cc -std=c11 -O3 -Wall -Wextra -Werror -fPIC -shared -I"$J/include" -I"$J/include/linux" tools/native-original/elite_original_math.c -o "$work/libeliteoriginalmath.so"
-javac -d "$work/classes" -sourcepath app/src/main/java:tests tests/OriginalHevc4364R173Test.java tests/OriginalHevc4364R{146,154,161,163,164}Test.java tools/native-original/tests/OriginalHevcNativeMediaProof.java
+javac -d "$work/classes" -sourcepath app/src/main/java:tests tests/OriginalHevc4364R173Test.java tests/OriginalHevc4364R174Test.java tests/OriginalHevc4364R{146,154,161,163,164}Test.java tools/native-original/tests/OriginalHevcNativeMediaProof.java
 java -ea -cp "$work/classes" com.freeview.tv.proprietary.OriginalHevc4364R173Test
 java -ea -Djava.library.path="$work" -cp "$work/classes" com.freeview.tv.proprietary.OriginalHevc4364R173Test native
 java -ea -Djava.library.path="$work" -cp "$work/classes" com.freeview.tv.proprietary.OriginalHevcNativeMediaProof
+java -ea -Djava.library.path="$work" -cp "$work/classes" com.freeview.tv.proprietary.OriginalHevc4364R174Test native
