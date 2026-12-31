@@ -1,1 +1,0 @@
-Private validation only: sign the exact already compiled and UI-tested 4366 candidate with the existing repository signer, prove same certificate and synthetic 4365-to-4366 upgrade preserving app data, no release/publication or stable manifest changes. Physical Firestick/provider testing remains necessary.

@@ -33,6 +33,7 @@ adb shell input keyevent 82
 cd "$RUNNER_TEMP/verified"
 sha256sum -c EliteVision-4366.apk.sha256
 echo "074437c898cf5d730a2511d5b58d636089954bdca5e33f79911a59dd95bc9585  EliteVision-4365.apk" | sha256sum -c -
+echo "Install exact stable APK 4365"
 adb install EliteVision-4365.apk
 PKG=com.freeview.tv
 DIR=/data/user/0/$PKG
@@ -43,6 +44,7 @@ start_app(){
  adb shell pidof "$PKG" | grep -Eq '[0-9]'
  adb exec-out screencap -p > "$E/screen-$1.png"
 }
+echo "Launch previous stable app"
 start_app 4365-empty
 adb shell am force-stop "$PKG"
 mkdir -p "$RUNNER_TEMP/seed"
@@ -54,6 +56,7 @@ for f in xtream74-4365.sqlite synthetic-offline-marker.txt;do adb push "$RUNNER_
 adb push "$RUNNER_TEMP/seed/MainActivity.xml" "$DIR/shared_prefs/MainActivity.xml"
 adb shell chown "$OWNER" "$DIR/shared_prefs/MainActivity.xml"
 adb shell restorecon -R "$DIR/files" "$DIR/shared_prefs"
+echo "Launch stable app with synthetic library"
 start_app 4365-seeded
 # Require successful migration to the application's real encrypted source envelope.
 for n in $(seq 1 15);do
@@ -63,22 +66,25 @@ done
 adb shell grep -q evvault1: "$DIR/shared_prefs/MainActivity.xml"
 adb shell am force-stop "$PKG"
 adb shell sha256sum "$DIR/files/xtream74-4365.sqlite" "$DIR/files/synthetic-offline-marker.txt" "$DIR/shared_prefs/MainActivity.xml" | tr -d '\r' > "$E/before.txt"
+echo "Upgrade exact signed APK without uninstall"
 adb install -r EliteVision-4366.apk
 adb shell sha256sum "$DIR/files/xtream74-4365.sqlite" "$DIR/files/synthetic-offline-marker.txt" "$DIR/shared_prefs/MainActivity.xml" | tr -d '\r' > "$E/after-install.txt"
 cmp "$E/before.txt" "$E/after-install.txt"
+echo "Exact encrypted playlist, database and offline marker hashes unchanged immediately after install"
 adb shell dumpsys package "$PKG" > "$E/package-after.txt"
 grep -q 'versionCode=4366' "$E/package-after.txt"
+echo "Launch 4366 upgrade"
 start_app 4366-upgraded
 # Require successful UI navigation to the pre-existing synthetic movie title.
-for n in $(seq 1 15);do
- adb shell uiautomator dump /sdcard/elite-window.xml >/dev/null 2>&1 || true
- adb pull /sdcard/elite-window.xml "$E/ui.xml" >/dev/null 2>&1 || true
- if python3 "$GITHUB_WORKSPACE/tools/tap-movies.py" "$E/ui.xml";then break;fi
+for n in $(seq 1 6);do
+ adb_short shell uiautomator dump /sdcard/elite-window.xml >/dev/null 2>&1 || true
+ adb_short pull /sdcard/elite-window.xml "$E/ui.xml" >/dev/null 2>&1 || true
+ if timeout 10 python3 "$GITHUB_WORKSPACE/tools/tap-movies.py" "$E/ui.xml";then break;fi
  sleep 1
 done
-for n in $(seq 1 25);do
- adb shell uiautomator dump /sdcard/elite-window.xml >/dev/null 2>&1 || true
- adb pull /sdcard/elite-window.xml "$E/ui-after.xml" >/dev/null 2>&1 || true
+for n in $(seq 1 10);do
+ adb_short shell uiautomator dump /sdcard/elite-window.xml >/dev/null 2>&1 || true
+ adb_short pull /sdcard/elite-window.xml "$E/ui-after.xml" >/dev/null 2>&1 || true
  if grep -q 'Synthetic Poster Movie' "$E/ui-after.xml";then break;fi
  sleep 1
 done
