@@ -88,7 +88,7 @@ public final class OriginalHevcMovingStream {
             if(poc<=previousPoc||poc>1000000000)throw new IOException("unsupported P display order");
         }
         List<OriginalHevcDisplayQueue.Frame> output=b
-                ?OriginalHevcSkipP.decode(parameters,h,poc,sequence)
+                ?OriginalHevcBExplicit.decode(parameters,h,poc,sequence).frames()
                 :OriginalHevcNonResidualP.decodeWithResidual(parameters,h,poc,sequence).frames();
         if(!b)previousPoc=poc;
         for(var frame:output)sink.frame(visible(frame));

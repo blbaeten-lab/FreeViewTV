@@ -20,6 +20,23 @@ final class OriginalHevcPResidual {
         out[base.length+table.length]=154;out[base.length+table.length+1]=152;out[base.length+table.length+2]=153;out[base.length+table.length+3]=185;
         out[BASE+123]=124;out[BASE+124]=138;out[BASE+125]=94;out[BASE+126]=107;out[BASE+127]=167;out[BASE+128]=153;out[BASE+129]=139;out[BASE+130]=154;out[BASE+131]=154;out[BASE+132]=153;out[BASE+133]=153;return out;
     }
+    // B initialization: H.265 Table 9-12 through 9-29 values, arranged in the
+    // same restricted syntax context layout as P. No transform skip or range extensions.
+    static int[] initB(){
+        int[] out=init(new int[]{107,139,126,197,185,201,137,134,154,154,169,198,168,79,149,111});
+        int[] residual={154,154,154,154,154,
+            125,110,124,110,95,94,125,111,111,79,125,126,111,111,79,108,123,93,
+            125,110,124,110,95,94,125,111,111,79,125,126,111,111,79,108,123,93,
+            121,140,61,154,
+            170,154,139,153,139,123,123,63,124,166,183,140,136,153,154,166,183,140,136,153,154,166,183,140,136,153,154,170,153,138,138,122,121,122,121,167,151,183,140,151,183,140,154,154,
+            154,196,167,167,154,152,167,182,182,134,149,136,153,121,136,122,169,208,166,167,154,152,167,182,
+            107,167,91,107,107,167};
+        if(residual.length!=119)throw new IllegalArgumentException("B context layout");
+        System.arraycopy(residual,0,out,BASE,residual.length);
+        out[BASE+119]=183;out[BASE+120]=152;out[BASE+121]=153;out[BASE+122]=160;
+        out[BASE+123]=224;out[BASE+124]=167;out[BASE+125]=122;out[BASE+126]=92;out[BASE+127]=167;out[BASE+128]=153;
+        out=Arrays.copyOf(out,BASE+139);int[] dir={95,79,63,31,31};System.arraycopy(dir,0,out,BASE+134,dir.length);return out;
+    }
     static final int INTRA_LUMA=BASE+119,INTRA_CHROMA=BASE+120,SAO_MERGE=BASE+121,SAO_TYPE=BASE+122;
     record IntraResult(java.util.List<OriginalHevcInterSequence.Block> blocks,int directional,int splits,int four,int fourChroma){}
     static IntraResult decodeIntra(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int x,int y,int n,int mode,int chroma)throws IOException{
