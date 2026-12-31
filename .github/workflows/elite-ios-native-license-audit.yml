@@ -1,0 +1,47 @@
+name: Elite Vision iOS 377 native dependency audit (no app changes)
+on:
+  push:
+    branches: ['dot/elite-ios-native-license-audit-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/dot/elite-ios-native-license-audit-20261231'
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble exact existing 377 unsigned candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ios-license-evidence"
+          curl -fsSL --retry 2 'https://raw.githubusercontent.com/blbaeten-lab/FreeViewTV/674a7f3e662bec29f42b6326799adcbf81458787/FreeViewElite-371-iPhone-Source.zip' -o "$RUNNER_TEMP/ios371.zip"
+          echo 'dae1561854b79570b441fe8213852e08649bff670179c9ba67ac6bf534356838  '"$RUNNER_TEMP/ios371.zip" | shasum -a 256 -c -
+          python3 tools/assemble_ios372.py "$RUNNER_TEMP/ios371.zip" "$RUNNER_TEMP/elite-ios" "$RUNNER_TEMP/FreeViewElite-377-iPhone-Source.zip"
+          cd "$RUNNER_TEMP/elite-ios"
+          grep -F "CURRENT_PROJECT_VERSION: '377'" project.yml
+          grep -F "pod 'MobileVLCKit', '3.6.0'" Podfile
+          cp Podfile "$RUNNER_TEMP/ios-license-evidence/Podfile"
+          xcodebuild -version | tee "$RUNNER_TEMP/ios-license-evidence/xcode-version.txt"
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          command -v pod >/dev/null || brew install cocoapods
+          xcodegen generate
+          pod install --repo-update 2>&1 | tee "$RUNNER_TEMP/ios-license-evidence/pod-install.txt"
+      - name: Compile existing native app without signing and inventory actual embedded dependency
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/elite-ios"
+          xcodebuild -workspace FreeViewElite.xcworkspace -scheme FreeViewElite -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/elite-derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee "$RUNNER_TEMP/ios-license-evidence/unsigned-build.txt"
+          python3 "$GITHUB_WORKSPACE/tools/audit-ios-vlc.py" "$RUNNER_TEMP/elite-derived/Build/Products/Debug-iphoneos/FreeViewElite.app" Pods "$RUNNER_TEMP/ios-license-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Elite-iOS-377-native-dependency-technical-evidence
+          path: ${{ runner.temp }}/ios-license-evidence/
+          if-no-files-found: warn
+          retention-days: 14
