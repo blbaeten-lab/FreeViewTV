@@ -17,6 +17,7 @@ final class OriginalSyntheticHlsDemo implements Closeable {
     private static final String MOVING8="7dc2c06d53ca9a0a53e6e91edc1df5666d0dd1120129f13ee8125682c499481b",MOVING10="5d61f73a60f3c36824c4ef96bae58d2e32d49de04c150a18cc63905db509586a";
     private static final String MULTIREF8="b5be923761838f8cad20ff86504f49fd8712400a41614c04a7f12cbd196bf29f",MULTIREF10="a9d250a8ab38f49abad047f34a224a6a44a7365301a7237977f392045905353a";
     private static final String WEIGHTED8="eb6a8e17e8281c61cf858875076ab5412dd4d03556194fdbc420474bb63eba1f",WEIGHTED10="fc1bc22da8fe8c67cadecdccdd8837e5a1c40264e291d2e2a6604bc9fbfbcaca";
+    private static final String TEMPORAL8="ae35f36c149a589361afcda36aada5e69e1500eadc119191122abd0ca22d029d",TEMPORAL10="e24e5addf6f5e6e29d3c1780d38d36fde91cb1da5206c6b64b4f4d8003d0496c";
     private static final String BOOK="5517035d29cc2b88ecd94e3483049cf21896a3dfe32c56dfb3b153295e276c64";
     private static final byte[] PLAYLIST=("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:20\n#EXTINF:0.8,\na.ts\n#EXTINF:0.8,\nb.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII);
     private final byte[] a,b,playlist;
@@ -40,6 +41,10 @@ final class OriginalSyntheticHlsDemo implements Closeable {
         this(first,second,fullHD,multiGop,complexDepth,moving,multiRef,false);
     }
     OriginalSyntheticHlsDemo(InputStream first,InputStream second,boolean fullHD,boolean multiGop,int complexDepth,boolean moving,boolean multiRef,boolean weighted)throws IOException{
+        this(first,second,fullHD,multiGop,complexDepth,moving,multiRef,weighted,false);
+    }
+    OriginalSyntheticHlsDemo(InputStream first,InputStream second,boolean fullHD,boolean multiGop,int complexDepth,boolean moving,boolean multiRef,boolean weighted,boolean temporal)throws IOException{
+        if(temporal&&(!multiRef||weighted))throw new IOException("invalid temporal demo profile");
         if(weighted&&!multiRef)throw new IOException("invalid weighted demo profile");
         if(multiRef&&!moving)throw new IOException("invalid multi-reference demo profile");
         complexFrames=multiRef?6:3;
@@ -47,7 +52,7 @@ final class OriginalSyntheticHlsDemo implements Closeable {
         if(complexDepth!=0&&(complexDepth!=8&&complexDepth!=10||fullHD||multiGop||second!=null))throw new IOException("invalid complex demo profile");
         this.complexDepth=complexDepth;
         if(multiGop&&(!fullHD||second!=null))throw new IOException("invalid multi-GOP demo profile");
-        this.fullHD=fullHD;this.multiGop=multiGop;a=verified(first,complexDepth==8?(weighted?WEIGHTED8:multiRef?MULTIREF8:moving?MOVING8:COMPLEX8):complexDepth==10?(weighted?WEIGHTED10:multiRef?MULTIREF10:moving?MOVING10:COMPLEX10):multiGop?HD_MULTI:fullHD?HD_A:A);b=multiGop||complexDepth!=0?null:verified(second,fullHD?HD_B:B);
+        this.fullHD=fullHD;this.multiGop=multiGop;a=verified(first,complexDepth==8?(temporal?TEMPORAL8:weighted?WEIGHTED8:multiRef?MULTIREF8:moving?MOVING8:COMPLEX8):complexDepth==10?(temporal?TEMPORAL10:weighted?WEIGHTED10:multiRef?MULTIREF10:moving?MOVING10:COMPLEX10):multiGop?HD_MULTI:fullHD?HD_A:A);b=multiGop||complexDepth!=0?null:verified(second,fullHD?HD_B:B);
         playlist=multiRef?("#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:1.2,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):complexDepth!=0?("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:0.6,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):multiGop?("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:0.8,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):fullHD?new String(PLAYLIST,StandardCharsets.US_ASCII).replace("0.8","0.4").getBytes(StandardCharsets.US_ASCII):PLAYLIST;
         server=new ServerSocket();server.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"),0),4);
         thread=new Thread(this::serve,"EliteOriginalDemoLoopback");thread.setDaemon(true);thread.start();
