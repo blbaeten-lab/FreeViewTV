@@ -60,5 +60,5 @@
   "swift/SwiftEngineLink.swift": "ef6969c1f89d71e9b7dca983174985ff8c6080cb33360e7d519d594225ded42f",
   "tests/engine_link.c": "e646c02d26bb0a0194b214532e1c783a97c769c869b5518b59aacae335d515fb",
   "tools/pin_sources.py": "514588c494d2a35f13e381e40c1b8f541a93283f2d03e9a8b441edfdea4a8e48",
-  "tools/validate.py": "f40d299d52f4a18ae7cb2257136b7afbe8dd9486b318a2b3fe9e2b8e510d7be5"
+  "tools/validate.py": "9e396e2156106b62df744cf3abd7dc03248689e9c661c664bd30d427b8517a2b"
 }

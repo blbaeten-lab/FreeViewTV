@@ -75,7 +75,7 @@ def validate_build(tag,ubsan=False):
     def link_test(source,label,vector=None,swift=False):
         exe=b/(label+('.exe' if win else ''))
         if win:
-            run(['cl','/nologo','/TC','/std:c11','/O2','/W4','/WX','/I'+str(include),source,str(b/'elite_original_engine.lib'),'/Fe:'+str(exe)],tag+'-'+label+'-build',b)
+            run(['cl','/nologo','/TC','/std:c11','/O2','/W4','/WX','/I'+str(include),source,'/Fe:'+str(exe),'/link',str(b/'elite_original_engine.lib')],tag+'-'+label+'-build',b)
             dep=run(['dumpbin','/dependents',exe],tag+'-'+label+'-dependency',b)
         elif swift:
             run(['swiftc','-O','-I',include,source,'-L',b,'-lelite_original_engine','-Xlinker','-rpath','-Xlinker','@loader_path','-o',exe],tag+'-'+label+'-build',b)
