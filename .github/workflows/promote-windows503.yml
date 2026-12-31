@@ -1,0 +1,31 @@
+name: Elite Vision Windows 503 commercial promotion
+on:
+  push:
+    branches: ['dot/elite-win503-publish-20261231']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: elite-windows-commercial-503
+  cancel-in-progress: false
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: EliteVision-503-Windows-validation-only
+          run-id: 52970006176
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+          path: ${{ runner.temp }}/candidate
+      - name: Promote only the validated Windows 503 runtime, manifest last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 tools/promote_windows503.py "$RUNNER_TEMP/candidate"
