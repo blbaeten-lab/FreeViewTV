@@ -1,0 +1,82 @@
+name: Elite Vision iOS 377 attribution resources (private validation only)
+on:
+  push:
+    branches: ['dot/elite-ios377-attribution-validation-20261231']
+    paths:
+      - '.github/workflows/elite-ios377-attribution-validation.yml'
+      - 'tools/attribution-ui/**'
+      - 'tools/assemble-attribution-private.py'
+      - 'tools/attribution-source-recipe.json'
+      - 'tools/expected-final-source-members.json'
+      - 'tools/ios377-overlay-pins.json'
+      - 'tools/verify-app-attribution.py'
+      - 'tools/AttributionWebKitProbe.swift'
+      - 'tools/compare-existing-web-tests.py'
+      - 'tools/test-attribution.cjs'
+      - 'tools/baseline-member-sha.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: elite-ios377-attribution-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/dot/elite-ios377-attribution-validation-20261231'
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify isolated source and local attribution UI
+        shell: bash
+        run: |
+          set -euo pipefail
+          E="$RUNNER_TEMP/ios377-attribution-evidence"; mkdir -p "$E"
+          python3 "$GITHUB_WORKSPACE/tools/assemble-attribution-private.py" "$RUNNER_TEMP/attribution-work" "$RUNNER_TEMP/attribution-source" 2>&1 | tee "$E/private-source-assembly.log"
+          node "$GITHUB_WORKSPACE/tools/test-attribution.cjs" "$RUNNER_TEMP/attribution-source" | tee "$E/local-js-attribution.log"
+          cd "$RUNNER_TEMP/attribution-source"
+          node --check FreeViewElite/Web/ThirdParty/attribution.js
+          node --check FreeViewElite/Web/ThirdParty/notices-data.js
+          # Existing regression suite on private synthetic fixtures; dependencies outside app source.
+          mkdir "$RUNNER_TEMP/attribution-jsdeps"; cd "$RUNNER_TEMP/attribution-jsdeps"
+          printf '{"private":true,"dependencies":{"jsdom":"26.1.0","fake-indexeddb":"6.2.4"}}\n' > package.json
+          npm install --ignore-scripts --no-audit --no-fund
+          export NODE_PATH="$RUNNER_TEMP/attribution-jsdeps/node_modules"
+          python3 "$GITHUB_WORKSPACE/tools/compare-existing-web-tests.py" "$RUNNER_TEMP/attribution-source" "$RUNNER_TEMP/attribution-work/baseline-index.html" "$GITHUB_WORKSPACE/tools/baseline-member-sha.json" "$E/existing-web-test-comparison.json" 2>&1 | tee "$E/existing-web-tests.log"
+      - name: Compile actual existing iOS377 source unsigned and verify final resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          E="$RUNNER_TEMP/ios377-attribution-evidence"
+          cp -R "$RUNNER_TEMP/attribution-source" "$RUNNER_TEMP/attribution-build"
+          cd "$RUNNER_TEMP/attribution-build"
+          grep -F "CURRENT_PROJECT_VERSION: '377'" project.yml
+          grep -F "pod 'MobileVLCKit', '3.6.0'" Podfile
+          xcodebuild -version | tee "$E/xcode-version.txt"
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          command -v pod >/dev/null || brew install cocoapods
+          xcodegen generate
+          pod install --repo-update 2>&1 | tee "$E/pod-install.txt"
+          grep -F 'MobileVLCKit: 8fe98ae53b7464f32e4bdf527cc7d53053e4d3a5' Podfile.lock
+          cp Podfile.lock "$E/"
+          cmp Pods/MobileVLCKit/COPYING.txt "$RUNNER_TEMP/attribution-source/FreeViewElite/Web/ThirdParty/notices/primary/VLCKit-COPYING.txt"
+          echo 'Exact staged vendor COPYING.txt matches generated private attribution notice.' | tee "$E/pod-notice-match.txt"
+          xcodebuild -workspace FreeViewElite.xcworkspace -scheme FreeViewElite -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/attribution-derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee "$E/unsigned-build.txt"
+          APP="$RUNNER_TEMP/attribution-derived/Build/Products/Debug-iphoneos/FreeViewElite.app"
+          python3 "$GITHUB_WORKSPACE/tools/verify-app-attribution.py" "$RUNNER_TEMP/attribution-source" "$APP" "$GITHUB_WORKSPACE/tools/baseline-member-sha.json" "$E/final-app-attribution-inventory.json"
+      - name: Native WebKit proof using actual final app bundled Web resources (no remote content)
+        shell: bash
+        run: |
+          set -euo pipefail
+          E="$RUNNER_TEMP/ios377-attribution-evidence"
+          swiftc -swift-version 5 -framework AppKit -framework WebKit "$GITHUB_WORKSPACE/tools/AttributionWebKitProbe.swift" -o "$RUNNER_TEMP/attribution-webkit-probe"
+          "$RUNNER_TEMP/attribution-webkit-probe" "$RUNNER_TEMP/attribution-derived/Build/Products/Debug-iphoneos/FreeViewElite.app" 2>&1 | tee "$E/native-webkit-attribution.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Elite-iOS377-attribution-technical-evidence
+          path: ${{ runner.temp }}/ios377-attribution-evidence/
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,2107 @@
+{
+  "source_index_metadata": {
+    "classification": "PRIVATE VALIDATION \u2014 Attribution and source reference inventory, not commercial clearance or a complete corresponding-source offer.",
+    "attribution": "Elite Vision uses MobileVLCKit and VLC media software from VideoLAN and contributors, plus the third-party components below. Portions of this software are copyright \u00a9 1996\u20132002, 2006 The FreeType Project (www.freetype.org). All rights reserved.",
+    "sourceNote": "These official, verified source references identify the exact upstream versions and checksums used by the vendor build recipe. The vendor LGPL source libraries include static contributions and vendor patches. Full corresponding-source distribution, file-level obligations, patent rights, application replacement/relinking and Apple distribution review remain unresolved. Some source archives include optional tool or test notices; their inclusion below does not assert those optional files are bundled in this app. No source archives or test media are embedded here.",
+    "binary": "Verified MobileVLCKit 3.6.0 device arm64 framework in prior unsigned iOS377 build SHA256 30cccf640458a4133c3c66a5c610b4173d2b5d09d3668a98c088af976bfc510d. Upstream source and binary identification only.",
+    "vendor": "https://download.videolan.org/pub/cocoapods/prod/MobileVLCKit-3.6.0-c73b779f-dd8bfdba.tar.xz",
+    "vendorSha256": "1a5077beeb7bf943a3fbbb91523752e50a10d490a3046cb9808d906784ddbc36",
+    "patchReferences": "https://code.videolan.org/videolan/VLCKit/-/tree/c73b779f2d1e3d3c1598a27811679ce2c1a005db/libvlc/patches and https://code.videolan.org/videolan/vlc/-/tree/dd8bfdbabe8ae3974ca3864ad3125879f523e3a2/contrib/src/ffmpeg (49 wrapper and 13 FFmpeg recipe patches verified).",
+    "entries": [
+      {
+        "name": "MobileVLCKit 3.6.0",
+        "archive": "VLCKit c73b779f source archive",
+        "source": "https://code.videolan.org/api/v4/projects/videolan%2FVLCKit/repository/archive.tar.gz?sha=c73b779f2d1e3d3c1598a27811679ce2c1a005db",
+        "sha256": "e081c48f05c535859bb0d84e73dda0de56ca8b83f4e939d7d1527ec85002f561",
+        "notices": [
+          {
+            "name": "Verified vendor COPYING.txt",
+            "resource": "notices/primary/VLCKit-COPYING.txt",
+            "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551"
+          }
+        ]
+      },
+      {
+        "name": "VLC 3.0.21",
+        "archive": "VLC dd8bfdba source archive",
+        "source": "https://code.videolan.org/api/v4/projects/videolan%2Fvlc/repository/archive.tar.gz?sha=dd8bfdbabe8ae3974ca3864ad3125879f523e3a2",
+        "sha256": "9ed644ac9705f6fc7821e47e15c4f7eaac495886438c2339ca7a888e1be0b447",
+        "notices": [
+          {
+            "name": "VLC LGPL license",
+            "resource": "notices/primary/VLC-COPYING.LIB",
+            "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551"
+          }
+        ]
+      },
+      {
+        "name": "aom",
+        "archive": "libaom-3.5.0.tar.gz",
+        "source": "https://storage.googleapis.com/aom-releases/libaom-3.5.0.tar.gz",
+        "sha256": "d37dbee372e2430a7efde813984ae6d78bdf1fc4080ebe32457c9115408b0738",
+        "sha512": "370c529a84d54c95f05c5a3b3edadd1cca95eeccd5a6b5454e574211c6dd9bf5bd33ab67b43587c6de37688fe546ea9e16de0ab2d721e965143b7e8c85db6fd4",
+        "notices": [
+          {
+            "name": "libaom-3.5.0/LICENSE",
+            "resource": "notices/aom/0-0-LICENSE",
+            "sha256": "4764a286d8b2faeaf42f4418e7d7a28d58fc8fd4d00a3d0a7f44b0a4099de7f2"
+          },
+          {
+            "name": "libaom-3.5.0/PATENTS",
+            "resource": "notices/aom/1-1-PATENTS",
+            "sha256": "f094e0f3b851a25fd80f177c07065214007adf128538c1178c257233b582844f"
+          },
+          {
+            "name": "libaom-3.5.0/third_party/fastfeat/LICENSE",
+            "resource": "notices/aom/2-2-LICENSE",
+            "sha256": "043dcfd059386f9facd376351b2bd79325778744aa442177390cdfcca54babed"
+          },
+          {
+            "name": "libaom-3.5.0/third_party/libwebm/LICENSE.TXT",
+            "resource": "notices/aom/3-3-LICENSE.TXT",
+            "sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf"
+          },
+          {
+            "name": "libaom-3.5.0/third_party/libwebm/PATENTS.TXT",
+            "resource": "notices/aom/4-4-PATENTS.TXT",
+            "sha256": "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c"
+          },
+          {
+            "name": "libaom-3.5.0/third_party/libyuv/LICENSE",
+            "resource": "notices/aom/5-5-LICENSE",
+            "sha256": "2b2cc1180c7e6988328ad2033b04b80117419db9c4c584918bbb3cfec7e9364f"
+          },
+          {
+            "name": "libaom-3.5.0/third_party/vector/LICENSE",
+            "resource": "notices/aom/6-6-LICENSE",
+            "sha256": "ff6c857ce2708e87701323078aef115c1872a1f80a9649f86dc899b48083bc60"
+          },
+          {
+            "name": "libaom-3.5.0/third_party/x86inc/LICENSE",
+            "resource": "notices/aom/7-7-LICENSE",
+            "sha256": "719d8fa235f2068e0ae6d6a7dceb0a7720d7840f0f0ebed29957989e6ded3cd8"
+          }
+        ]
+      },
+      {
+        "name": "dav1d",
+        "archive": "dav1d-1.4.2.tar.xz",
+        "source": "https://downloads.videolan.org/pub/contrib/dav1d/dav1d-1.4.2.tar.xz",
+        "sha256": "7392cf4c432734eebb383319b5e05e994bffdcdfe66f82287c38873601a4ef0b",
+        "sha512": "36f8e632f64212db63e126b9ed2ca95c2db930d2388c551cde0b13b783ae872edeab1b5dd2274684bb03e98536d0334552ddcba209cff08c3568d97321034920",
+        "notices": [
+          {
+            "name": "dav1d-1.4.2/COPYING",
+            "resource": "notices/dav1d/0-0-COPYING",
+            "sha256": "b327887de263238deaa80c34cdd2ff3e0ba1d35db585ce14a37ce3e74ee389e9"
+          },
+          {
+            "name": "dav1d-1.4.2/doc/PATENTS",
+            "resource": "notices/dav1d/1-1-PATENTS",
+            "sha256": "335eca574598bf4ca181b12f708d6669e5a5e78c8e1513e5b35fa1f03901484b"
+          }
+        ]
+      },
+      {
+        "name": "ebml",
+        "archive": "libebml-1.4.3.tar.xz",
+        "source": "https://downloads.videolan.org/pub/contrib/ebml/libebml-1.4.3.tar.xz",
+        "sha256": "746abbc216b634ec17e70213b9a2ae2aeef0ac1ffc393f2f96f7e4cd5435a921",
+        "sha512": "6a7a544f3f5a273eaab8c71aa692492cbfb671b3d73f03ab76438843a9a7a9379f9cffdae0e1452cf064e43c10ad82424645504a23d7f3336eabcd38f2621d0a",
+        "notices": [
+          {
+            "name": "libebml-1.4.3/LICENSE.LGPL",
+            "resource": "notices/ebml/0-0-LICENSE.LGPL",
+            "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551"
+          }
+        ]
+      },
+      {
+        "name": "ffmpeg",
+        "archive": "ffmpeg-4.4.4.tar.xz",
+        "source": "https://ffmpeg.org/releases/ffmpeg-4.4.4.tar.xz",
+        "sha256": "e80b380d595c809060f66f96a5d849511ef4a76a26b76eacf5778b94c3570309",
+        "sha512": "253799eccd129dad331db85def5352178ae22303e42af47fc013a6adfd4b60d1e59ff5f9ac6118fe3b403affa56ea1f3ba658042f526a914fba27050c3065daf",
+        "notices": [
+          {
+            "name": "ffmpeg-4.4.4/COPYING.LGPLv2.1",
+            "resource": "notices/ffmpeg/0-0-COPYING.LGPLv2.1",
+            "sha256": "b634ab5640e258563c536e658cad87080553df6f34f62269a21d554844e58bfe"
+          },
+          {
+            "name": "ffmpeg-4.4.4/COPYING.GPLv2",
+            "resource": "notices/ffmpeg/1-1-COPYING.GPLv2",
+            "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+          },
+          {
+            "name": "ffmpeg-4.4.4/COPYING.LGPLv3",
+            "resource": "notices/ffmpeg/2-2-COPYING.LGPLv3",
+            "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768"
+          },
+          {
+            "name": "ffmpeg-4.4.4/COPYING.GPLv3",
+            "resource": "notices/ffmpeg/3-3-COPYING.GPLv3",
+            "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+          },
+          {
+            "name": "ffmpeg-4.4.4/LICENSE.md",
+            "resource": "notices/ffmpeg/4-4-LICENSE.md",
+            "sha256": "cb48bf09a11f5fb576cddb0431c8f5ed0a60157a9ec942adffc13907cbe083f2"
+          }
+        ]
+      },
+      {
+        "name": "flac",
+        "archive": "flac-1.3.4.tar.xz",
+        "source": "https://downloads.videolan.org/pub/contrib/flac/flac-1.3.4.tar.xz",
+        "sha256": "8ff0607e75a322dd7cd6ec48f4f225471404ae2730d0ea945127b1355155e737",
+        "sha512": "4a626e8a1bd126e234c0e5061e3b46f3a27c2065fdfa228fd8cf00d3c7fa2c05fafb5cec36acce7bfce4914bfd7db0b2a27ee15decf2d8c4caad630f62d44ec9",
+        "notices": [
+          {
+            "name": "flac-1.3.4/COPYING.FDL",
+            "resource": "notices/flac/0-0-COPYING.FDL",
+            "sha256": "f45cc81b400a048b56c9edbd4c3317f7a8958463dfd55aa96f268ecfd6baa12c"
+          },
+          {
+            "name": "flac-1.3.4/COPYING.GPL",
+            "resource": "notices/flac/1-1-COPYING.GPL",
+            "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+          },
+          {
+            "name": "flac-1.3.4/COPYING.LGPL",
+            "resource": "notices/flac/2-2-COPYING.LGPL",
+            "sha256": "5df07007198989c622f5d41de8d703e7bef3d0e79d62e24332ee739a452af62a"
+          },
+          {
+            "name": "flac-1.3.4/COPYING.Xiph",
+            "resource": "notices/flac/3-3-COPYING.Xiph",
+            "sha256": "fa27cb11f13f97b0c5f3ff363b1e2610c6efe87ed175779cb2a78e44eb19d34c"
+          },
+          {
+            "name": "flac-1.3.4/doc/html/license.html",
+            "resource": "notices/flac/4-4-license.html",
+            "sha256": "c90cb3427f6600a58a85acff7bbe651a55e64593101269bf2ea45c82084ae050"
+          }
+        ]
+      },
+      {
+        "name": "freetype",
+        "archive": "freetype-2.12.1.tar.xz",
+        "source": "https://download.savannah.gnu.org/releases/freetype/freetype-2.12.1.tar.xz",
+        "sha256": "4766f20157cc4cf0cd292f80bf917f92d1c439b243ac3018debf6b9140c41a7f",
+        "sha512": "6482de1748dc2cc01e033d21a3b492dadb1f039d13d9179685fdcf985e24d7f587cbca4c27ed8a7fdb7d9ad59612642ac5f4db062443154753295363f45c052f",
+        "notices": [
+          {
+            "name": "freetype-2.12.1/docs/FTL.TXT",
+            "resource": "notices/freetype/0-0-FTL.TXT",
+            "sha256": "08c135755dd589039470f1fdbb400daaabaaa50d0b366d19cebff4d22986baa1"
+          },
+          {
+            "name": "freetype-2.12.1/LICENSE.TXT",
+            "resource": "notices/freetype/1-1-LICENSE.TXT",
+            "sha256": "c85e842b7ff04d95dab7d68e812773de0f8b67940e5449d35b42c66eb0f619fe"
+          }
+        ]
+      },
+      {
+        "name": "fribidi",
+        "archive": "fribidi-1.0.12.tar.xz",
+        "source": "https://downloads.videolan.org/pub/contrib/fribidi/fribidi-1.0.12.tar.xz",
+        "sha256": "0cd233f97fc8c67bb3ac27ce8440def5d3ffacf516765b91c2cc654498293495",
+        "sha512": "cd624f519b270303e89139ced4020115abe3b6a0d774ba57f17fa69c6036edebd76c635a42c468786e76c6ffb0c7d63b435cd2663bc2fba08dec405840dd8e49",
+        "notices": [
+          {
+            "name": "fribidi-1.0.12/COPYING",
+            "resource": "notices/fribidi/0-0-COPYING",
+            "sha256": "32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b"
+          }
+        ]
+      },
+      {
+        "name": "gcrypt",
+        "archive": "libgcrypt-1.7.10.tar.bz2",
+        "source": "https://downloads.videolan.org/pub/contrib/gcrypt/libgcrypt-1.7.10.tar.bz2",
+        "sha256": "89f05a423dd66a25e5b38308097e2386e640d1cf835160d19a5c75350071d94c",
+        "sha512": "c76d9c9dfb2b831177848b0df7e41d05d1587d28af5322ab0518c9200cdcb1470413940a414036559e7bbed3e24d2e89340f7f06026697f65492c00761cc6385",
+        "notices": [
+          {
+            "name": "libgcrypt-1.7.10/COPYING",
+            "resource": "notices/gcrypt/0-0-COPYING",
+            "sha256": "32b1062f7da84967e7019d01ab805935caa7ab7321a7ced0e30ebe75e5df1670"
+          },
+          {
+            "name": "libgcrypt-1.7.10/COPYING.LIB",
+            "resource": "notices/gcrypt/1-1-COPYING.LIB",
+            "sha256": "ca0061fc1381a3ab242310e4b3f56389f28e3d460eb2fd822ed7a21c6f030532"
+          }
+        ]
+      },
+      {
+        "name": "gsm",
+        "archive": "libgsm_1.0.13.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/gsm/libgsm_1.0.13.tar.gz",
+        "sha256": "52c518244d428c2e56c543b98c9135f4a76ff780c32455580b793f60a0a092ad",
+        "sha512": "0d0cf9e1e81e64cd84f588c1e4f0cb74b849d45e41fdebf860f63588084c73c7c5198bfe73a6c976bda5735ee516661d3db00afbb5cc5886a7ee3a7b31d673aa",
+        "notices": [
+          {
+            "name": "gsm-1.0-pl13/COPYRIGHT",
+            "resource": "notices/gsm/0-0-COPYRIGHT",
+            "sha256": "81c68a3374937ed9b5e4929c709e81a2c4b35b5d1f450ecf8c473e2daea46ff6"
+          }
+        ]
+      },
+      {
+        "name": "harfbuzz",
+        "archive": "harfbuzz-3.4.0.tar.xz",
+        "source": "https://downloads.videolan.org/pub/contrib/harfbuzz/harfbuzz-3.4.0.tar.xz",
+        "sha256": "7158a87c4db82521fc506711f0c8864115f0292d95f7136c8812c11811cdf952",
+        "sha512": "f300d041aa4af8f7957d5b352af399b9e411804a33ac710b3728247e23a02b867514537cc2b6fcf00746e71ac7a5a2a4b1392253bb5a888baa39b8a0193144c0",
+        "notices": [
+          {
+            "name": "harfbuzz-3.4.0/COPYING",
+            "resource": "notices/harfbuzz/0-0-COPYING",
+            "sha256": "4345e1735f8bc6d812fed5180cabb5a5e88a4109d332652f2a45c13cfa5ee692"
+          }
+        ]
+      },
+      {
+        "name": "lame",
+        "archive": "lame-3.100.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/lame/lame-3.100.tar.gz",
+        "sha256": "ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e",
+        "sha512": "0844b9eadb4aacf8000444621451277de365041cc1d97b7f7a589da0b7a23899310afd4e4d81114b9912aa97832621d20588034715573d417b2923948c08634b",
+        "notices": [
+          {
+            "name": "lame-3.100/COPYING",
+            "resource": "notices/lame/0-0-COPYING",
+            "sha256": "bfe4a52dc4645385f356a8e83cc54216a293e3b6f1cb4f79f5fc0277abf937fd"
+          },
+          {
+            "name": "lame-3.100/LICENSE",
+            "resource": "notices/lame/1-1-LICENSE",
+            "sha256": "7a40cbd8818c57e5285e83c772a459a996d1662c824a879836b97b473c07cae4"
+          },
+          {
+            "name": "lame-3.100/debian/copyright",
+            "resource": "notices/lame/2-2-copyright",
+            "sha256": "1f27f9f698183275bd615c1140b7bf6e498750e9280597c6eb39790e54ae809b"
+          }
+        ]
+      },
+      {
+        "name": "libarchive",
+        "archive": "libarchive-3.6.1.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/libarchive/libarchive-3.6.1.tar.gz",
+        "sha256": "c676146577d989189940f1959d9e3980d28513d74eedfbc6b7f15ea45fe54ee2",
+        "sha512": "58f7ac0c52116f73326a07dec10ff232be33b318862078785dc39f1fb2f8773b5194eabfa14764bb51ce6a5a1aa8820526e7f4c76087a6f4fcbe7789a22275b4",
+        "notices": [
+          {
+            "name": "libarchive-3.6.1/COPYING",
+            "resource": "notices/libarchive/0-0-COPYING",
+            "sha256": "b2cdf763345de2de34cebf54394df3c61a105c3b71288603c251f2fa638200ba"
+          }
+        ]
+      },
+      {
+        "name": "libass",
+        "archive": "libass-0.17.1.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/ass/libass-0.17.1.tar.gz",
+        "sha256": "d653be97198a0543c69111122173c41a99e0b91426f9e17f06a858982c2fb03d",
+        "sha512": "29c3f82e8d68ffc403941805202c4756b65cf48aeadbe9ae5e307ee4f52a5e4d916330ad26ec322aa92ddc72a4f01633033f9f628dbb8d8653a74b3e6eb7f735",
+        "notices": [
+          {
+            "name": "libass-0.17.1/COPYING",
+            "resource": "notices/libass/0-0-COPYING",
+            "sha256": "f7e30699d02798351e7f839e3d3bfeb29ce65e44efa7735c225464c4fd7dfe9c"
+          }
+        ]
+      },
+      {
+        "name": "libdsm",
+        "archive": "libdsm-0.4.3.tar.xz",
+        "source": "https://downloads.videolan.org/pub/contrib/libdsm/libdsm-0.4.3.tar.xz",
+        "sha256": "d31921bd6f6a23878266b945731f7d57505472ef85d66f944c43b9f8eacc2a8a",
+        "sha512": "4abe2318aa5d63397404ce87fc42be30d364dffef3bdf6e081a2bb3ac4f011f39fa8acb5ba06361e94795a308df321b077e7a3cf2ec10d5e1e6c9b912cbbd8ba",
+        "notices": [
+          {
+            "name": "libdsm-0.4.3/COPYING",
+            "resource": "notices/libdsm/0-0-COPYING",
+            "sha256": "806b80ec9ff3b429533869fd5b0e47cad4e572e2c338f1994fa5f912b44d8008"
+          }
+        ]
+      },
+      {
+        "name": "libdvbpsi",
+        "archive": "libdvbpsi-1.3.3.tar.bz2",
+        "source": "https://downloads.videolan.org/pub/contrib/dvbpsi/libdvbpsi-1.3.3.tar.bz2",
+        "sha256": "02b5998bcf289cdfbd8757bedd5987e681309b0a25b3ffe6cebae599f7a00112",
+        "sha512": "70f9e783a947e026ea50afe98ad2b3bfce075bd8d76932f73a6253b077a3a180aa632e9a1fff20308e2f0f3f881d727b4e4aad9b8da2b384edf9a3a0f9eacc69",
+        "notices": [
+          {
+            "name": "libdvbpsi-1.3.3/COPYING",
+            "resource": "notices/libdvbpsi/0-0-COPYING",
+            "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551"
+          }
+        ]
+      },
+      {
+        "name": "libebur128",
+        "archive": "libebur128-1.2.4.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/libebur128/libebur128-1.2.4.tar.gz",
+        "sha256": "2ee41a3a5ae3891601ae975d5ec2642b997d276ef647cf5c5b363b6127f7add8",
+        "sha512": "d9aec133aca9240f7e859aae30cfcab07ba7aa20378187d53dfeec4cd3840d49bb117fa0698591bac04d95f9d8b5cd0b1fbe41c364694f2fa8267dd690b2dc02",
+        "notices": [
+          {
+            "name": "libebur128-1.2.4/COPYING",
+            "resource": "notices/libebur128/0-0-COPYING",
+            "sha256": "d6b4754bb67bdd08b97d5d11b2d7434997a371585a78fe77007149df3af8d09c"
+          }
+        ]
+      },
+      {
+        "name": "libgpg-error",
+        "archive": "libgpg-error-1.27.tar.bz2",
+        "source": "https://downloads.videolan.org/pub/contrib/gpg-error/libgpg-error-1.27.tar.bz2",
+        "sha256": "4f93aac6fecb7da2b92871bb9ee33032be6a87b174f54abf8ddf0911a22d29d2",
+        "sha512": "51b313c1159074fdbbce84f63bd8afd84b3b58cd608714865b25bed84c1862d050708aa06ac3dab92f1906593df5121161e594c2809653b0fb2c236cae5dcc2f",
+        "notices": [
+          {
+            "name": "libgpg-error-1.27/COPYING",
+            "resource": "notices/libgpg-error/0-0-COPYING",
+            "sha256": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c"
+          },
+          {
+            "name": "libgpg-error-1.27/COPYING.LIB",
+            "resource": "notices/libgpg-error/1-1-COPYING.LIB",
+            "sha256": "a9bdde5616ecdd1e980b44f360600ee8783b1f99b8cc83a2beb163a0a390e861"
+          }
+        ]
+      },
+      {
+        "name": "libmodplug",
+        "archive": "libmodplug-0.8.9.0.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/modplug/libmodplug-0.8.9.0.tar.gz",
+        "sha256": "457ca5a6c179656d66c01505c0d95fafaead4329b9dbaa0f997d00a3508ad9de",
+        "sha512": "880e10154fd367ee24ace53ca7e32a5c1fee7dfff1f934e6499944c12779427da63e2f55f8d6ce25db0a42a5b4424053bf64305b31dbfc4ef6a8909924d655fd",
+        "notices": [
+          {
+            "name": "libmodplug-0.8.9.0/COPYING",
+            "resource": "notices/libmodplug/0-0-COPYING",
+            "sha256": "49942e7b3b175f549e751feb08b5270ca6f6c5fb7a1be9f9517db275ec32c92e"
+          }
+        ]
+      },
+      {
+        "name": "libogg",
+        "archive": "libogg-1.3.3.tar.xz",
+        "source": "https://downloads.videolan.org/pub/contrib/ogg/libogg-1.3.3.tar.xz",
+        "sha256": "4f3fc6178a533d392064f14776b23c397ed4b9f48f5de297aba73b643f955c08",
+        "sha512": "37d8e4329bf7a997a95d84a55c325a5a893ec84bb4d5b7ea638e5cb13201a0619e71ecd9710a8371def69f092c62dcc59ec0a607db246028ee8a62678386260b",
+        "notices": [
+          {
+            "name": "libogg-1.3.3/COPYING",
+            "resource": "notices/libogg/0-0-COPYING",
+            "sha256": "d2ab5758336489da61c12cc5bb757da5339c4ae9001f9bb0562b4370249af814"
+          }
+        ]
+      },
+      {
+        "name": "libplacebo",
+        "archive": "libplacebo-0.2.1.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/libplacebo/libplacebo-0.2.1.tar.gz",
+        "sha256": "d5d920a1745e4209287d32e8b96a85127b61b843304813980e11104cd9f15e82",
+        "sha512": "d662c1972ee36f45d1e75b1c38edb7d2a47a1df8dedd811c37662ae88514403c978088bc4a42c3bf850b22e9cc882cb5de730bf2463f36caf284f6172e177dbb",
+        "notices": [
+          {
+            "name": "libplacebo-0.2.1/LICENSE",
+            "resource": "notices/libplacebo/0-0-LICENSE",
+            "sha256": "f55acf28f3afab9acf0b0184681725281c5786642fd4613012a24c033f7689a2"
+          }
+        ]
+      },
+      {
+        "name": "libshout",
+        "archive": "libshout-2.4.1.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/shout/libshout-2.4.1.tar.gz",
+        "sha256": "f3acb8dec26f2dbf6df778888e0e429a4ce9378a9d461b02a7ccbf2991bbf24d",
+        "sha512": "4d4b958947e020de3330d49d39d59220fc89315f25f653a7456b9aa24ca9566fca30bb3d65e6348e79958656096b6b864ea8885157d24e55c8d84d6604670219",
+        "notices": [
+          {
+            "name": "libshout-2.4.1/COPYING",
+            "resource": "notices/libshout/0-0-COPYING",
+            "sha256": "7a4436f9ec37603356791c87de3bc444989befd2682d29efb3d97604e04c1852"
+          }
+        ]
+      },
+      {
+        "name": "libtasn1",
+        "archive": "libtasn1-4.8.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/libtasn1/libtasn1-4.8.tar.gz",
+        "sha256": "fa802fc94d79baa00e7397cedf29eb6827d4bd8b4dd77b577373577c93a8c513",
+        "sha512": "22a0d1b2fc57efd18aa23ea720f915ec0c31bd2f60653181b0537d3d7c3c3262cef3a76e3be03fdb7d7cd5a6b4156a1033b156e56717bfa37a32f176692319f3",
+        "notices": [
+          {
+            "name": "libtasn1-4.8/COPYING.LIB",
+            "resource": "notices/libtasn1/0-0-COPYING.LIB",
+            "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551"
+          },
+          {
+            "name": "libtasn1-4.8/COPYING",
+            "resource": "notices/libtasn1/1-1-COPYING",
+            "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+          }
+        ]
+      },
+      {
+        "name": "libtheora",
+        "archive": "libtheora-1.1.1.tar.xz",
+        "source": "https://downloads.videolan.org/pub/contrib/theora/libtheora-1.1.1.tar.xz",
+        "sha256": "f36da409947aa2b3dcc6af0a8c2e3144bc19db2ed547d64e9171c59c66561c61",
+        "sha512": "032fb60f10ac0074ec87d5f8c586702309edc50dc0d2842d2f9b9c46ebd1500acc399e9309f858f318fff5b8fbe953234db3afb54ed74a03d0f2c6ee8c3ed481",
+        "notices": [
+          {
+            "name": "libtheora-1.1.1/LICENSE",
+            "resource": "notices/libtheora/0-0-LICENSE",
+            "sha256": "654a0238f789f4435c4818f50005b141d013c5a09a31d861efc1d0d67ba975a4"
+          },
+          {
+            "name": "libtheora-1.1.1/COPYING",
+            "resource": "notices/libtheora/1-1-COPYING",
+            "sha256": "8417fad7da775735564e209484a2e011e0fa201e94f01fdbee6e4977e478e6fc"
+          }
+        ]
+      },
+      {
+        "name": "libvorbis",
+        "archive": "libvorbis-1.3.6.tar.xz",
+        "source": "https://downloads.videolan.org/pub/contrib/vorbis/libvorbis-1.3.6.tar.xz",
+        "sha256": "af00bb5a784e7c9e69f56823de4637c350643deedaf333d0fa86ecdba6fcb415",
+        "sha512": "a5d990bb88db2501b16f8eaee9f2ecb599cefd7dab2134d16538d8905263a972157c7671867848c2a8a358bf5e5dbc7721205ece001032482f168be7bda4f132",
+        "notices": [
+          {
+            "name": "libvorbis-1.3.6/COPYING",
+            "resource": "notices/libvorbis/0-0-COPYING",
+            "sha256": "29e9914e6173b7061b7d48c25e6159fc1438326738bc047cc7248abc01b271f6"
+          }
+        ]
+      },
+      {
+        "name": "libvpx",
+        "archive": "libvpx-1.14.1.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/vpx/libvpx-1.14.1.tar.gz",
+        "sha256": "901747254d80a7937c933d03bd7c5d41e8e6c883e0665fadcb172542167c7977",
+        "sha512": "3e3bfad3d035c0bc3db7cb5a194d56d3c90f5963fb1ad527ae5252054e7c48ce2973de1346c97d94b59f7a95d4801bec44214cce10faf123f92b36fca79a8d1e",
+        "notices": [
+          {
+            "name": "libvpx-1.14.1/LICENSE",
+            "resource": "notices/libvpx/0-0-LICENSE",
+            "sha256": "8267348d5af1262c11d1a08de2f5afc77457755f1ac658627dd9acf71011d615"
+          },
+          {
+            "name": "libvpx-1.14.1/PATENTS",
+            "resource": "notices/libvpx/1-1-PATENTS",
+            "sha256": "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c"
+          },
+          {
+            "name": "libvpx-1.14.1/third_party/libwebm/LICENSE.TXT",
+            "resource": "notices/libvpx/2-2-LICENSE.TXT",
+            "sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf"
+          },
+          {
+            "name": "libvpx-1.14.1/third_party/libwebm/PATENTS.TXT",
+            "resource": "notices/libvpx/3-3-PATENTS.TXT",
+            "sha256": "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c"
+          },
+          {
+            "name": "libvpx-1.14.1/third_party/libyuv/LICENSE",
+            "resource": "notices/libvpx/4-4-LICENSE",
+            "sha256": "2b2cc1180c7e6988328ad2033b04b80117419db9c4c584918bbb3cfec7e9364f"
+          },
+          {
+            "name": "libvpx-1.14.1/third_party/x86inc/LICENSE",
+            "resource": "notices/libvpx/5-5-LICENSE",
+            "sha256": "719d8fa235f2068e0ae6d6a7dceb0a7720d7840f0f0ebed29957989e6ded3cd8"
+          }
+        ]
+      },
+      {
+        "name": "libxml2",
+        "archive": "libxml2-2.9.14.tar.xz",
+        "source": "https://downloads.videolan.org/pub/contrib/libxml2/libxml2-2.9.14.tar.xz",
+        "sha256": "60d74a257d1ccec0475e749cba2f21559e48139efba6ff28224357c7c798dfee",
+        "sha512": "d08e6cafb289c499fdc5b3a12181e032a34f7a249bc66758859f964d3e71e19fd69be79921e1a9d8ab1e692d15b13f5fae95eeb10c3236974d89e218f5107606",
+        "notices": [
+          {
+            "name": "libxml2-2.9.14/Copyright",
+            "resource": "notices/libxml2/0-0-Copyright",
+            "sha256": "c5c63674f8a83c4d2e385d96d1c670a03cb871ba2927755467017317878574bd"
+          },
+          {
+            "name": "libxml2-2.9.14/COPYING",
+            "resource": "notices/libxml2/1-1-COPYING",
+            "sha256": "c5c63674f8a83c4d2e385d96d1c670a03cb871ba2927755467017317878574bd"
+          }
+        ]
+      },
+      {
+        "name": "live555",
+        "archive": "live.2016.10.21.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/live555/live.2016.10.21.tar.gz",
+        "sha256": "65b1aa7ec7c487466020e980d1fd68007390f7575b384c1d0fed49b94ba2c240",
+        "sha512": "10846fd6d5482bbea131ae805137077997e9dec242665e3c01d699d5584154c65049e8c520ea855599e554154a148e61fea77b592d97c814a4a98c773658d8f5",
+        "notices": [
+          {
+            "name": "live/COPYING",
+            "resource": "notices/live555/0-0-COPYING",
+            "sha256": "d75cbbcd32b1a2a081472184116e9fd330205c9e55c3e9119203022072294106"
+          }
+        ]
+      },
+      {
+        "name": "matroska",
+        "archive": "libmatroska-1.6.3.tar.xz",
+        "source": "https://downloads.videolan.org/pub/contrib/matroska/libmatroska-1.6.3.tar.xz",
+        "sha256": "daf91a63f58dd157ca340c457871e66260cb9c3333fefb008b318befbb0e081a",
+        "sha512": "271557c4f8836411782991c069a16cd49d7f9b6f209d1f96f6694f0e8bdfdcda3bbf76512c328555252a8c3e45c5adfcfab1e738304bb2ea85786a6f45af3f41",
+        "notices": [
+          {
+            "name": "libmatroska-1.6.3/LICENSE.LGPL",
+            "resource": "notices/matroska/0-0-LICENSE.LGPL",
+            "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551"
+          }
+        ]
+      },
+      {
+        "name": "mpg123",
+        "archive": "mpg123-1.30.1.tar.bz2",
+        "source": "https://downloads.videolan.org/pub/contrib/mpg123/mpg123-1.30.1.tar.bz2",
+        "sha256": "1b20c9c751bea9be556749bd7f97cf580f52ed11f2540756e9af26ae036e4c59",
+        "sha512": "098fcecc6a570e32ccd164b62428417186265905d148d009ea592c948a02027d67fc43e015ece21cf900008f31bbe35b3ec770faba5ae0b914db0022cb6b37fd",
+        "notices": [
+          {
+            "name": "mpg123-1.30.1/COPYING",
+            "resource": "notices/mpg123/0-0-COPYING",
+            "sha256": "c22482728a634a8dfdb4ff72a96d4c1ed64cd8f3e79335c401751ac591609366"
+          },
+          {
+            "name": "mpg123-1.30.1/doc/PATENTS",
+            "resource": "notices/mpg123/1-1-PATENTS",
+            "sha256": "a16db5483cc2ab07a81b152fe9147f0ef196d38d26477c7b8c803aff6522e8bc"
+          },
+          {
+            "name": "mpg123-1.30.1/doc/LICENSE",
+            "resource": "notices/mpg123/2-2-LICENSE",
+            "sha256": "cca79ea6fc0a7715e52450df2d86311f990e85067dd13f4d7f5a88d4fd23a07c"
+          }
+        ]
+      },
+      {
+        "name": "mysofa",
+        "archive": "libmysofa-0.5.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/mysofa/libmysofa-0.5.tar.gz",
+        "sha256": "c4ffef39c24b14ea91f5631058adfd192e491e2d5c48bf7f5678e6fb02daa814",
+        "sha512": "9ec0f24d9653674c59420c76f7244521d21099a48a2e09f974fd6a6ea2a2f2e5b312161da23eb6e275ff801af979eba8b0bafc4be75fb1c2cf5c302584ea2366",
+        "notices": [
+          {
+            "name": "libmysofa-0.5/LICENSE",
+            "resource": "notices/mysofa/0-0-LICENSE",
+            "sha256": "9c8713ccc5d6d93d20c7a1cfcb876e64baf551bfbe67faa4e60d39cda9ffd023"
+          },
+          {
+            "name": "libmysofa-0.5/tests/LICENSE.CIPIC_subject_003_hrir_final",
+            "resource": "notices/mysofa/1-1-LICENSE.CIPIC_subject_003_hrir_final",
+            "sha256": "78149b9a8138d9fdcbd77b66e554711a1a2a5451d16b432b5eaec6d642697d85"
+          },
+          {
+            "name": "libmysofa-0.5/tests/LICENSE.FHK_HRIR_L2354",
+            "resource": "notices/mysofa/2-2-LICENSE.FHK_HRIR_L2354",
+            "sha256": "47c326d67143bb68c008a900c954c8a6779bdafa25d350d12c57d532c3a32200"
+          },
+          {
+            "name": "libmysofa-0.5/tests/LICENSE.LISTEN_1002_IRC_1002_C_HRIR",
+            "resource": "notices/mysofa/3-3-LICENSE.LISTEN_1002_IRC_1002_C_HRIR",
+            "sha256": "29661b4a131466c1d5cdb786db0e531244c14850af0d3fb80fb8c801bdbe7145"
+          },
+          {
+            "name": "libmysofa-0.5/tests/LICENSE.MIT_KEMAR_pinnae",
+            "resource": "notices/mysofa/4-4-LICENSE.MIT_KEMAR_pinnae",
+            "sha256": "548b43283652608c38ed82accb918fae135885016de78c969cbd8cd7215d15ec"
+          },
+          {
+            "name": "libmysofa-0.5/tests/LICENSE.TU-Berlin_QU_KEMAR_anechoic",
+            "resource": "notices/mysofa/5-5-LICENSE.TU-Berlin_QU_KEMAR_anechoic",
+            "sha256": "84be1cf7d2cf8ea106fcf1f24e360cd922a05f80c6172e3f70608b0eaed50460"
+          },
+          {
+            "name": "libmysofa-0.5/tests/LICENSE.pulse",
+            "resource": "notices/mysofa/6-6-LICENSE.pulse",
+            "sha256": "fabb8e1099a0812e0be1951a94cdda0def9b3e60f1aa5b649a0dbe01fc637fc0"
+          },
+          {
+            "name": "libmysofa-0.5/src/resampler/speex_resampler.c (compiled source notice header)",
+            "resource": "notices/mysofa/speex-resampler-source-notice.txt",
+            "sha256": "1fdfe9f3a3095a4d30d9afc5d10839cdf7d07ff8ecd4061f44a117bc63fbd5ae"
+          }
+        ]
+      },
+      {
+        "name": "nfs",
+        "archive": "libnfs-5.0.1.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/nfs/libnfs-5.0.1.tar.gz",
+        "sha256": "7ef445410b42f36b9bad426608b53ccb9ccca4101e545c383f564c11db672ca8",
+        "sha512": "71f2dcfa8945c1cb6402f5fca10b1f7a4720f7589807d6130eb55361f05ef4684f9cc9a177ece4e13d3847ac6606924115fac7b27749cecc2f5aca6fa9c63ebf",
+        "notices": [
+          {
+            "name": "libnfs-libnfs-5.0.1/COPYING",
+            "resource": "notices/nfs/0-0-COPYING",
+            "sha256": "edd960c0142b8ada98b43b6396b78f4e557b0bc70ac601a51e397ad04070e2c5"
+          },
+          {
+            "name": "libnfs-libnfs-5.0.1/LICENCE-BSD.txt",
+            "resource": "notices/nfs/1-1-LICENCE-BSD.txt",
+            "sha256": "d9406ced95457941032aa11d04623b8ab71f2827a3395ebef137aec475be35b1"
+          },
+          {
+            "name": "libnfs-libnfs-5.0.1/LICENCE-GPL-3.txt",
+            "resource": "notices/nfs/2-2-LICENCE-GPL-3.txt",
+            "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+          },
+          {
+            "name": "libnfs-libnfs-5.0.1/LICENCE-LGPL-2.1.txt",
+            "resource": "notices/nfs/3-3-LICENCE-LGPL-2.1.txt",
+            "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551"
+          }
+        ]
+      },
+      {
+        "name": "openjpeg",
+        "archive": "openjpeg-v2.3.0.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/openjpeg/openjpeg-v2.3.0.tar.gz",
+        "sha256": "3dc787c1bb6023ba846c2a0d9b1f6e179f1cd255172bde9eb75b01f1e6c7d71a",
+        "sha512": "0a9d427be4a820b1d759fca4b50e293721b45fe4885aa61ca1ae09e099f75ed93520448090c780d62f51076d575cc03618cd6d5181bdb6b34e4fc07b4cfdd568",
+        "notices": [
+          {
+            "name": "openjpeg-2.3.0/LICENSE",
+            "resource": "notices/openjpeg/0-0-LICENSE",
+            "sha256": "a6af136f3e15038a666b61f376612a07d9a4e48cb7c01adbf3e33b3f14ab49b6"
+          },
+          {
+            "name": "openjpeg-2.3.0/thirdparty/astyle/LICENSE.md",
+            "resource": "notices/openjpeg/1-1-LICENSE.md",
+            "sha256": "2e8480e753b7a1d100c80920f4250b1bc9f93a18c6a5953c42b11445218cd0fb"
+          },
+          {
+            "name": "openjpeg-2.3.0/thirdparty/liblcms2/COPYING",
+            "resource": "notices/openjpeg/2-2-COPYING",
+            "sha256": "c725daac91a9259ce5e195683c0eeb797d345035c36ac5ba114c9fa80e11639a"
+          },
+          {
+            "name": "openjpeg-2.3.0/thirdparty/libpng/LICENSE",
+            "resource": "notices/openjpeg/3-3-LICENSE",
+            "sha256": "f01bdeecb7ce7a5ab73b1bcc4d381b73448ce672286a10fb6c946f880fc936e9"
+          }
+        ]
+      },
+      {
+        "name": "opus",
+        "archive": "opus-1.3.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/opus/opus-1.3.tar.gz",
+        "sha256": "4f3d69aefdf2dbaf9825408e452a8a414ffc60494c70633560700398820dc550",
+        "sha512": "438635667e72c326d6d06a30e0b3a5564ba6cf5d484066456e1118e1c2fe3a61b959d0afa77a1084b177b72f9230618b6b55c78bc4e24e9127a09fd345b42518",
+        "notices": [
+          {
+            "name": "opus-1.3/COPYING",
+            "resource": "notices/opus/0-0-COPYING",
+            "sha256": "8338ce8d922bb4416ce3dd1e5680173332435e3f0755007ac7801ccd674fe682"
+          }
+        ]
+      },
+      {
+        "name": "png",
+        "archive": "libpng-1.6.37.tar.xz",
+        "source": "https://downloads.videolan.org/pub/contrib/png/libpng-1.6.37.tar.xz",
+        "sha256": "505e70834d35383537b6491e7ae8641f1a4bed1876dbfe361201fc80868d88ca",
+        "sha512": "59e8c1059013497ae616a14c3abbe239322d3873c6ded0912403fc62fb260561768230b6ab997e2cccc3b868c09f539fd13635616b9fa0dd6279a3f63ec7e074",
+        "notices": [
+          {
+            "name": "libpng-1.6.37/LICENSE",
+            "resource": "notices/png/0-0-LICENSE",
+            "sha256": "bf5e22b9dce8464064ae17a48ea1133c3369ac9e1d80ef9e320e5219aa14ea9b"
+          },
+          {
+            "name": "libpng-1.6.37/contrib/gregbook/COPYING",
+            "resource": "notices/png/1-1-COPYING",
+            "sha256": "d6cb0e9e560f51085556949a84af12b79a00f10ab8b66c752537faf7cd665572"
+          },
+          {
+            "name": "libpng-1.6.37/contrib/gregbook/LICENSE",
+            "resource": "notices/png/2-2-LICENSE",
+            "sha256": "b6a03c1803eb58ffb1f1278d5c7d4096c4c116e66dce8a7553e8c77d163c3438"
+          },
+          {
+            "name": "libpng-1.6.37/contrib/pngminus/LICENSE.txt",
+            "resource": "notices/png/3-3-LICENSE.txt",
+            "sha256": "71778de2e263e60e18d6e0112e65fc7229e90e4dc0d2b8e06640e442125a6dbe"
+          }
+        ]
+      },
+      {
+        "name": "protobuf",
+        "archive": "protobuf-3.1.0-cpp.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/protobuf/protobuf-3.1.0-cpp.tar.gz",
+        "sha256": "51ceea9957c875bdedeb1f64396b5b0f3864fe830eed6a2d9c066448373ea2d6",
+        "sha512": "9f85a98e55cbc9f245a3079d5a597f778454bc945f0942cb10fbdfbde5fe12b17d6dda93d6a8d5281459ad30a3840be7e0712feb33a824226884e7e4da54a061",
+        "notices": [
+          {
+            "name": "protobuf-3.1.0/LICENSE",
+            "resource": "notices/protobuf/0-0-LICENSE",
+            "sha256": "af67c58de2e18677a0b8cb5fffbe2232aabb8eb2930e8cd684769cef3d74a262"
+          },
+          {
+            "name": "protobuf-3.1.0/gmock/LICENSE",
+            "resource": "notices/protobuf/1-1-LICENSE",
+            "sha256": "9702de7e4117a8e2b20dafab11ffda58c198aede066406496bef670d40a22138"
+          },
+          {
+            "name": "protobuf-3.1.0/gmock/gtest/LICENSE",
+            "resource": "notices/protobuf/2-2-LICENSE",
+            "sha256": "9702de7e4117a8e2b20dafab11ffda58c198aede066406496bef670d40a22138"
+          }
+        ]
+      },
+      {
+        "name": "smb2",
+        "archive": "libsmb2-4.0.0.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/smb2/libsmb2-4.0.0.tar.gz",
+        "sha256": "b4d1b13bc07adc68379a72f723b9032a950afd62fed7f2aa3e57f3421406da11",
+        "sha512": "d62d05f946d104995faefa8e4fdb3a9121f697a29aac031ddd6f2c3ec9ce97edbd18d84ace56103c19e0f56356b531f7d2db826428aff52abb4930603a5fb50f",
+        "notices": [
+          {
+            "name": "libsmb2-4.0.0/COPYING",
+            "resource": "notices/smb2/0-0-COPYING",
+            "sha256": "749c710c2b3d5c95906c785f28af9abbe4ce909311e72eb72eee5c6873e2fa6f"
+          },
+          {
+            "name": "libsmb2-4.0.0/LICENCE-LGPL-2.1.txt",
+            "resource": "notices/smb2/1-1-LICENCE-LGPL-2.1.txt",
+            "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551"
+          }
+        ]
+      },
+      {
+        "name": "soxr",
+        "archive": "soxr-0.1.3-Source.tar.xz",
+        "source": "https://downloads.videolan.org/pub/contrib/soxr/soxr-0.1.3-Source.tar.xz",
+        "sha256": "b111c15fdc8c029989330ff559184198c161100a59312f5dc19ddeb9b5a15889",
+        "sha512": "f4883ed298d5650399283238aac3dbe78d605b988246bea51fa343d4a8ce5ce97c6e143f6c3f50a3ff81795d9c19e7a07217c586d4020f6ced102aceac46aaa8",
+        "notices": [
+          {
+            "name": "soxr-0.1.3-Source/LICENCE",
+            "resource": "notices/soxr/0-0-LICENCE",
+            "sha256": "dc98676341fdcd29d9f279c9679d6a75288785b174ded8d1b2e316c366166135"
+          },
+          {
+            "name": "soxr-0.1.3-Source/COPYING.LGPL",
+            "resource": "notices/soxr/1-1-COPYING.LGPL",
+            "sha256": "f2f118b9029ec1871b953639ecc46651b2fc7b62e295e6cf3ef2ac4c9a058b33"
+          }
+        ]
+      },
+      {
+        "name": "spatialaudio",
+        "archive": "spatialaudio-0.3.0.tar.bz2",
+        "source": "https://downloads.videolan.org/pub/contrib/spatialaudio/spatialaudio-0.3.0.tar.bz2",
+        "sha256": "284c1dbd8efd46c03be84ac7070bc87cae81b7125352b143a70be3e2b96988e3",
+        "sha512": "ef1835a94cd87c55ac9327762ae8f1143272de2463ca850299be15d6cf7f5a554e536cc18f70475c25e2c78f434b9c51de158a7246956c8c1f9de3256a67b87a",
+        "notices": [
+          {
+            "name": "spatialaudio-0.3.0/LICENSE",
+            "resource": "notices/spatialaudio/0-0-LICENSE",
+            "sha256": "63176449375086d82d675541c56bce8dd1ed7b2e9cff41c9fb8b8b388f2869b6"
+          },
+          {
+            "name": "spatialaudio-0.3.0/source/kiss_fft/kiss_fft.c (compiled source notice header)",
+            "resource": "notices/spatialaudio/kiss_fft-source-notice.txt",
+            "sha256": "daf3541b9239d2065c278f1669c8524d7a93d34e5b6f6f02131baabd79193b12"
+          },
+          {
+            "name": "spatialaudio-0.3.0/source/kiss_fft/kiss_fftr.c (compiled source notice header)",
+            "resource": "notices/spatialaudio/kiss_fftr-source-notice.txt",
+            "sha256": "d020a23832dde404fc64ccd05cf5242681d4c4e6adfd9d07695da3094f8f66c5"
+          }
+        ]
+      },
+      {
+        "name": "speex",
+        "archive": "speex-1.2.1.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/speex/speex-1.2.1.tar.gz",
+        "sha256": "4b44d4f2b38a370a2d98a78329fefc56a0cf93d1c1be70029217baae6628feea",
+        "sha512": "52e00300df82e1c7fb527b245af02b99a1f37faef74d004b7cd981052f1aa22a412cb18f5c7a5618df4c958f727c97eb7385beec99d68548d5b02e76192d4e0a",
+        "notices": [
+          {
+            "name": "speex-1.2.1/COPYING",
+            "resource": "notices/speex/0-0-COPYING",
+            "sha256": "2654a4264b2bfe298dedc508748d140111840c315cc8eb646a3a68c13fa75b01"
+          }
+        ]
+      },
+      {
+        "name": "ssh2",
+        "archive": "libssh2-1.10.0.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/ssh2/libssh2-1.10.0.tar.gz",
+        "sha256": "2d64e90f3ded394b91d3a2e774ca203a4179f69aebee03003e5a6fa621e41d51",
+        "sha512": "e064ee1089eb8e6cd5fa2617f4fd8ff56c2721c5476775a98bdb68c6c4ee4d05c706c3bb0eb479a27a8ec0b17a8a5ef43e1d028ad3f134519aa582d3981a3a30",
+        "notices": [
+          {
+            "name": "libssh2-1.10.0/COPYING",
+            "resource": "notices/ssh2/0-0-COPYING",
+            "sha256": "859e60d760a3446ecaf777339f1eef98c527aea40714384d24b882a83ffdd23a"
+          }
+        ]
+      },
+      {
+        "name": "taglib",
+        "archive": "taglib-1.12.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/taglib/taglib-1.12.tar.gz",
+        "sha256": "7fccd07669a523b07a15bd24c8da1bbb92206cb19e9366c3692af3d79253b703",
+        "sha512": "7e369faa5e3c6c6401052b7a19e35b0cf8c1e5ed9597053ac731a7718791d5d4803d1b18a93e903ec8c3fc6cb92e34d9616daa2ae4d326965d4c4d5624dcdaba",
+        "notices": [
+          {
+            "name": "taglib-1.12/COPYING.LGPL",
+            "resource": "notices/taglib/0-0-COPYING.LGPL",
+            "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551"
+          },
+          {
+            "name": "taglib-1.12/COPYING.MPL",
+            "resource": "notices/taglib/1-1-COPYING.MPL",
+            "sha256": "53692a2ed6c6a2c6ec9b32dd0b820dfae91e0a1fcdf625ca9ed0bdf8705fcc4f"
+          }
+        ]
+      },
+      {
+        "name": "twolame",
+        "archive": "twolame-0.4.0.tar.gz",
+        "source": "https://downloads.videolan.org/pub/contrib/twolame/twolame-0.4.0.tar.gz",
+        "sha256": "cc35424f6019a88c6f52570b63e1baf50f62963a3eac52a03a800bb070d7c87d",
+        "sha512": "cc594bc8d2322922280f915a3c0aa52540cca0350d6498bc96f3f60fd6e53f951e775ea015a44bdb29ec883b46b31a0e5483f6a5c188b02e30008289273c7d03",
+        "notices": [
+          {
+            "name": "twolame-0.4.0/COPYING",
+            "resource": "notices/twolame/0-0-COPYING",
+            "sha256": "257a842724705950b07da76ce0e22ffa80ec77b3e9dfc6702522ac342409da0f"
+          }
+        ]
+      },
+      {
+        "name": "upnp",
+        "archive": "pupnp-release-1.14.13.tar.gz",
+        "source": "https://github.com//pupnp/pupnp/archive/refs/tags/release-1.14.13.tar.gz",
+        "sha256": "8c099da99b3506bef683d46415bc3158260ca5528b4cec211d880eb5dea61176",
+        "sha512": "ae6ae72a5e784a0f9508af94c4070627e791660fa37966e9825643fd0f88b171826bda9a2ec872d4961bf3454e5a9cd716127f0bdf6e63c789c4e22aab0b7e71",
+        "notices": [
+          {
+            "name": "pupnp-release-1.14.13/COPYING",
+            "resource": "notices/upnp/0-0-COPYING",
+            "sha256": "c8b99423cad48bb44e2cf52a496361404290865eac259a82da6d1e4331ececb3"
+          },
+          {
+            "name": "pupnp-release-1.14.13/site/LICENSE",
+            "resource": "notices/upnp/1-1-LICENSE",
+            "sha256": "0375955c8a79d6e8fa0792d45d00fc4e7710d7ac95bcbd27f9225a83f5c946fd"
+          }
+        ]
+      },
+      {
+        "name": "zlib",
+        "archive": "zlib-1.2.13.tar.xz",
+        "source": "https://downloads.videolan.org/pub/contrib/zlib/zlib-1.2.13.tar.xz",
+        "sha256": "d14c38e313afc35a9a8760dadf26042f51ea0f5d154b0630a31da0540107fb98",
+        "sha512": "9e7ac71a1824855ae526506883e439456b74ac0b811d54e94f6908249ba8719bec4c8d7672903c5280658b26cb6b5e93ecaaafe5cdc2980c760fa196773f0725",
+        "notices": [
+          {
+            "name": "zlib-1.2.13/LICENSE",
+            "resource": "notices/zlib/0-0-LICENSE",
+            "sha256": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"
+          },
+          {
+            "name": "zlib-1.2.13/contrib/dotzlib/LICENSE_1_0.txt",
+            "resource": "notices/zlib/1-1-LICENSE_1_0.txt",
+            "sha256": "36266a8fd073568394cb81cdb2b124f7fdae2c64c1a7ed09db34b4d22efa2951"
+          }
+        ]
+      },
+      {
+        "name": "zvbi",
+        "archive": "zvbi-0.2.35.tar.bz2",
+        "source": "https://downloads.videolan.org/pub/contrib/zvbi/zvbi-0.2.35.tar.bz2",
+        "sha256": "fc883c34111a487c4a783f91b1b2bb5610d8d8e58dcba80c7ab31e67e4765318",
+        "sha512": "3d73eb0a7d05fdf1e3f8a74cc9d4fcb2a0287285904d59230c832f42b91afb072e96bda7e396ef07f268348061a51242925746db124bbb713cf56bdfabdada5d",
+        "notices": [
+          {
+            "name": "zvbi-0.2.35/COPYING.LIB",
+            "resource": "notices/zvbi/0-0-COPYING.LIB",
+            "sha256": "ab70717003986c4b2d4126371ee6406e554a924f107dba536f63946957526a72"
+          },
+          {
+            "name": "zvbi-0.2.35/COPYING",
+            "resource": "notices/zvbi/1-1-COPYING",
+            "sha256": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c"
+          }
+        ]
+      }
+    ]
+  },
+  "archive_recipes": [
+    {
+      "entry_index": 0,
+      "archive_filename": "vlckit-c73b779f-source.tar.gz",
+      "url": "https://code.videolan.org/api/v4/projects/videolan%2FVLCKit/repository/archive.tar.gz?sha=c73b779f2d1e3d3c1598a27811679ce2c1a005db",
+      "sha256": "e081c48f05c535859bb0d84e73dda0de56ca8b83f4e939d7d1527ec85002f561",
+      "sha512": null,
+      "notices": [
+        {
+          "resource": "notices/primary/VLCKit-COPYING.txt",
+          "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+          "member": "COPYING",
+          "root_member": true,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 1,
+      "archive_filename": "vlc-dd8bfdba-source.tar.gz",
+      "url": "https://code.videolan.org/api/v4/projects/videolan%2Fvlc/repository/archive.tar.gz?sha=dd8bfdbabe8ae3974ca3864ad3125879f523e3a2",
+      "sha256": "9ed644ac9705f6fc7821e47e15c4f7eaac495886438c2339ca7a888e1be0b447",
+      "sha512": null,
+      "notices": [
+        {
+          "resource": "notices/primary/VLC-COPYING.LIB",
+          "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+          "member": "COPYING.LIB",
+          "root_member": true,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 2,
+      "archive_filename": "libaom-3.5.0.tar.gz",
+      "url": "https://storage.googleapis.com/aom-releases/libaom-3.5.0.tar.gz",
+      "sha256": "d37dbee372e2430a7efde813984ae6d78bdf1fc4080ebe32457c9115408b0738",
+      "sha512": "370c529a84d54c95f05c5a3b3edadd1cca95eeccd5a6b5454e574211c6dd9bf5bd33ab67b43587c6de37688fe546ea9e16de0ab2d721e965143b7e8c85db6fd4",
+      "notices": [
+        {
+          "resource": "notices/aom/0-0-LICENSE",
+          "sha256": "4764a286d8b2faeaf42f4418e7d7a28d58fc8fd4d00a3d0a7f44b0a4099de7f2",
+          "member": "libaom-3.5.0/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/aom/1-1-PATENTS",
+          "sha256": "f094e0f3b851a25fd80f177c07065214007adf128538c1178c257233b582844f",
+          "member": "libaom-3.5.0/PATENTS",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/aom/2-2-LICENSE",
+          "sha256": "043dcfd059386f9facd376351b2bd79325778744aa442177390cdfcca54babed",
+          "member": "libaom-3.5.0/third_party/fastfeat/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/aom/3-3-LICENSE.TXT",
+          "sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf",
+          "member": "libaom-3.5.0/third_party/libwebm/LICENSE.TXT",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/aom/4-4-PATENTS.TXT",
+          "sha256": "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c",
+          "member": "libaom-3.5.0/third_party/libwebm/PATENTS.TXT",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/aom/5-5-LICENSE",
+          "sha256": "2b2cc1180c7e6988328ad2033b04b80117419db9c4c584918bbb3cfec7e9364f",
+          "member": "libaom-3.5.0/third_party/libyuv/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/aom/6-6-LICENSE",
+          "sha256": "ff6c857ce2708e87701323078aef115c1872a1f80a9649f86dc899b48083bc60",
+          "member": "libaom-3.5.0/third_party/vector/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/aom/7-7-LICENSE",
+          "sha256": "719d8fa235f2068e0ae6d6a7dceb0a7720d7840f0f0ebed29957989e6ded3cd8",
+          "member": "libaom-3.5.0/third_party/x86inc/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 3,
+      "archive_filename": "dav1d-1.4.2.tar.xz",
+      "url": "https://downloads.videolan.org/pub/contrib/dav1d/dav1d-1.4.2.tar.xz",
+      "sha256": "7392cf4c432734eebb383319b5e05e994bffdcdfe66f82287c38873601a4ef0b",
+      "sha512": "36f8e632f64212db63e126b9ed2ca95c2db930d2388c551cde0b13b783ae872edeab1b5dd2274684bb03e98536d0334552ddcba209cff08c3568d97321034920",
+      "notices": [
+        {
+          "resource": "notices/dav1d/0-0-COPYING",
+          "sha256": "b327887de263238deaa80c34cdd2ff3e0ba1d35db585ce14a37ce3e74ee389e9",
+          "member": "dav1d-1.4.2/COPYING",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/dav1d/1-1-PATENTS",
+          "sha256": "335eca574598bf4ca181b12f708d6669e5a5e78c8e1513e5b35fa1f03901484b",
+          "member": "dav1d-1.4.2/doc/PATENTS",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 4,
+      "archive_filename": "libebml-1.4.3.tar.xz",
+      "url": "https://downloads.videolan.org/pub/contrib/ebml/libebml-1.4.3.tar.xz",
+      "sha256": "746abbc216b634ec17e70213b9a2ae2aeef0ac1ffc393f2f96f7e4cd5435a921",
+      "sha512": "6a7a544f3f5a273eaab8c71aa692492cbfb671b3d73f03ab76438843a9a7a9379f9cffdae0e1452cf064e43c10ad82424645504a23d7f3336eabcd38f2621d0a",
+      "notices": [
+        {
+          "resource": "notices/ebml/0-0-LICENSE.LGPL",
+          "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+          "member": "libebml-1.4.3/LICENSE.LGPL",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 5,
+      "archive_filename": "ffmpeg-4.4.4.tar.xz",
+      "url": "https://ffmpeg.org/releases/ffmpeg-4.4.4.tar.xz",
+      "sha256": "e80b380d595c809060f66f96a5d849511ef4a76a26b76eacf5778b94c3570309",
+      "sha512": "253799eccd129dad331db85def5352178ae22303e42af47fc013a6adfd4b60d1e59ff5f9ac6118fe3b403affa56ea1f3ba658042f526a914fba27050c3065daf",
+      "notices": [
+        {
+          "resource": "notices/ffmpeg/0-0-COPYING.LGPLv2.1",
+          "sha256": "b634ab5640e258563c536e658cad87080553df6f34f62269a21d554844e58bfe",
+          "member": "ffmpeg-4.4.4/COPYING.LGPLv2.1",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/ffmpeg/1-1-COPYING.GPLv2",
+          "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+          "member": "ffmpeg-4.4.4/COPYING.GPLv2",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/ffmpeg/2-2-COPYING.LGPLv3",
+          "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768",
+          "member": "ffmpeg-4.4.4/COPYING.LGPLv3",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/ffmpeg/3-3-COPYING.GPLv3",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+          "member": "ffmpeg-4.4.4/COPYING.GPLv3",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/ffmpeg/4-4-LICENSE.md",
+          "sha256": "cb48bf09a11f5fb576cddb0431c8f5ed0a60157a9ec942adffc13907cbe083f2",
+          "member": "ffmpeg-4.4.4/LICENSE.md",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 6,
+      "archive_filename": "flac-1.3.4.tar.xz",
+      "url": "https://downloads.videolan.org/pub/contrib/flac/flac-1.3.4.tar.xz",
+      "sha256": "8ff0607e75a322dd7cd6ec48f4f225471404ae2730d0ea945127b1355155e737",
+      "sha512": "4a626e8a1bd126e234c0e5061e3b46f3a27c2065fdfa228fd8cf00d3c7fa2c05fafb5cec36acce7bfce4914bfd7db0b2a27ee15decf2d8c4caad630f62d44ec9",
+      "notices": [
+        {
+          "resource": "notices/flac/0-0-COPYING.FDL",
+          "sha256": "f45cc81b400a048b56c9edbd4c3317f7a8958463dfd55aa96f268ecfd6baa12c",
+          "member": "flac-1.3.4/COPYING.FDL",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/flac/1-1-COPYING.GPL",
+          "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+          "member": "flac-1.3.4/COPYING.GPL",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/flac/2-2-COPYING.LGPL",
+          "sha256": "5df07007198989c622f5d41de8d703e7bef3d0e79d62e24332ee739a452af62a",
+          "member": "flac-1.3.4/COPYING.LGPL",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/flac/3-3-COPYING.Xiph",
+          "sha256": "fa27cb11f13f97b0c5f3ff363b1e2610c6efe87ed175779cb2a78e44eb19d34c",
+          "member": "flac-1.3.4/COPYING.Xiph",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/flac/4-4-license.html",
+          "sha256": "c90cb3427f6600a58a85acff7bbe651a55e64593101269bf2ea45c82084ae050",
+          "member": "flac-1.3.4/doc/html/license.html",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 7,
+      "archive_filename": "freetype-2.12.1.tar.xz",
+      "url": "https://download.savannah.gnu.org/releases/freetype/freetype-2.12.1.tar.xz",
+      "sha256": "4766f20157cc4cf0cd292f80bf917f92d1c439b243ac3018debf6b9140c41a7f",
+      "sha512": "6482de1748dc2cc01e033d21a3b492dadb1f039d13d9179685fdcf985e24d7f587cbca4c27ed8a7fdb7d9ad59612642ac5f4db062443154753295363f45c052f",
+      "notices": [
+        {
+          "resource": "notices/freetype/0-0-FTL.TXT",
+          "sha256": "08c135755dd589039470f1fdbb400daaabaaa50d0b366d19cebff4d22986baa1",
+          "member": "freetype-2.12.1/docs/FTL.TXT",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/freetype/1-1-LICENSE.TXT",
+          "sha256": "c85e842b7ff04d95dab7d68e812773de0f8b67940e5449d35b42c66eb0f619fe",
+          "member": "freetype-2.12.1/LICENSE.TXT",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 8,
+      "archive_filename": "fribidi-1.0.12.tar.xz",
+      "url": "https://downloads.videolan.org/pub/contrib/fribidi/fribidi-1.0.12.tar.xz",
+      "sha256": "0cd233f97fc8c67bb3ac27ce8440def5d3ffacf516765b91c2cc654498293495",
+      "sha512": "cd624f519b270303e89139ced4020115abe3b6a0d774ba57f17fa69c6036edebd76c635a42c468786e76c6ffb0c7d63b435cd2663bc2fba08dec405840dd8e49",
+      "notices": [
+        {
+          "resource": "notices/fribidi/0-0-COPYING",
+          "sha256": "32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b",
+          "member": "fribidi-1.0.12/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 9,
+      "archive_filename": "libgcrypt-1.7.10.tar.bz2",
+      "url": "https://downloads.videolan.org/pub/contrib/gcrypt/libgcrypt-1.7.10.tar.bz2",
+      "sha256": "89f05a423dd66a25e5b38308097e2386e640d1cf835160d19a5c75350071d94c",
+      "sha512": "c76d9c9dfb2b831177848b0df7e41d05d1587d28af5322ab0518c9200cdcb1470413940a414036559e7bbed3e24d2e89340f7f06026697f65492c00761cc6385",
+      "notices": [
+        {
+          "resource": "notices/gcrypt/0-0-COPYING",
+          "sha256": "32b1062f7da84967e7019d01ab805935caa7ab7321a7ced0e30ebe75e5df1670",
+          "member": "libgcrypt-1.7.10/COPYING",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/gcrypt/1-1-COPYING.LIB",
+          "sha256": "ca0061fc1381a3ab242310e4b3f56389f28e3d460eb2fd822ed7a21c6f030532",
+          "member": "libgcrypt-1.7.10/COPYING.LIB",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 10,
+      "archive_filename": "libgsm_1.0.13.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/gsm/libgsm_1.0.13.tar.gz",
+      "sha256": "52c518244d428c2e56c543b98c9135f4a76ff780c32455580b793f60a0a092ad",
+      "sha512": "0d0cf9e1e81e64cd84f588c1e4f0cb74b849d45e41fdebf860f63588084c73c7c5198bfe73a6c976bda5735ee516661d3db00afbb5cc5886a7ee3a7b31d673aa",
+      "notices": [
+        {
+          "resource": "notices/gsm/0-0-COPYRIGHT",
+          "sha256": "81c68a3374937ed9b5e4929c709e81a2c4b35b5d1f450ecf8c473e2daea46ff6",
+          "member": "gsm-1.0-pl13/COPYRIGHT",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 11,
+      "archive_filename": "harfbuzz-3.4.0.tar.xz",
+      "url": "https://downloads.videolan.org/pub/contrib/harfbuzz/harfbuzz-3.4.0.tar.xz",
+      "sha256": "7158a87c4db82521fc506711f0c8864115f0292d95f7136c8812c11811cdf952",
+      "sha512": "f300d041aa4af8f7957d5b352af399b9e411804a33ac710b3728247e23a02b867514537cc2b6fcf00746e71ac7a5a2a4b1392253bb5a888baa39b8a0193144c0",
+      "notices": [
+        {
+          "resource": "notices/harfbuzz/0-0-COPYING",
+          "sha256": "4345e1735f8bc6d812fed5180cabb5a5e88a4109d332652f2a45c13cfa5ee692",
+          "member": "harfbuzz-3.4.0/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 12,
+      "archive_filename": "lame-3.100.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/lame/lame-3.100.tar.gz",
+      "sha256": "ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e",
+      "sha512": "0844b9eadb4aacf8000444621451277de365041cc1d97b7f7a589da0b7a23899310afd4e4d81114b9912aa97832621d20588034715573d417b2923948c08634b",
+      "notices": [
+        {
+          "resource": "notices/lame/0-0-COPYING",
+          "sha256": "bfe4a52dc4645385f356a8e83cc54216a293e3b6f1cb4f79f5fc0277abf937fd",
+          "member": "lame-3.100/COPYING",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/lame/1-1-LICENSE",
+          "sha256": "7a40cbd8818c57e5285e83c772a459a996d1662c824a879836b97b473c07cae4",
+          "member": "lame-3.100/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/lame/2-2-copyright",
+          "sha256": "1f27f9f698183275bd615c1140b7bf6e498750e9280597c6eb39790e54ae809b",
+          "member": "lame-3.100/debian/copyright",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 13,
+      "archive_filename": "libarchive-3.6.1.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/libarchive/libarchive-3.6.1.tar.gz",
+      "sha256": "c676146577d989189940f1959d9e3980d28513d74eedfbc6b7f15ea45fe54ee2",
+      "sha512": "58f7ac0c52116f73326a07dec10ff232be33b318862078785dc39f1fb2f8773b5194eabfa14764bb51ce6a5a1aa8820526e7f4c76087a6f4fcbe7789a22275b4",
+      "notices": [
+        {
+          "resource": "notices/libarchive/0-0-COPYING",
+          "sha256": "b2cdf763345de2de34cebf54394df3c61a105c3b71288603c251f2fa638200ba",
+          "member": "libarchive-3.6.1/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 14,
+      "archive_filename": "libass-0.17.1.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/ass/libass-0.17.1.tar.gz",
+      "sha256": "d653be97198a0543c69111122173c41a99e0b91426f9e17f06a858982c2fb03d",
+      "sha512": "29c3f82e8d68ffc403941805202c4756b65cf48aeadbe9ae5e307ee4f52a5e4d916330ad26ec322aa92ddc72a4f01633033f9f628dbb8d8653a74b3e6eb7f735",
+      "notices": [
+        {
+          "resource": "notices/libass/0-0-COPYING",
+          "sha256": "f7e30699d02798351e7f839e3d3bfeb29ce65e44efa7735c225464c4fd7dfe9c",
+          "member": "libass-0.17.1/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 15,
+      "archive_filename": "libdsm-0.4.3.tar.xz",
+      "url": "https://downloads.videolan.org/pub/contrib/libdsm/libdsm-0.4.3.tar.xz",
+      "sha256": "d31921bd6f6a23878266b945731f7d57505472ef85d66f944c43b9f8eacc2a8a",
+      "sha512": "4abe2318aa5d63397404ce87fc42be30d364dffef3bdf6e081a2bb3ac4f011f39fa8acb5ba06361e94795a308df321b077e7a3cf2ec10d5e1e6c9b912cbbd8ba",
+      "notices": [
+        {
+          "resource": "notices/libdsm/0-0-COPYING",
+          "sha256": "806b80ec9ff3b429533869fd5b0e47cad4e572e2c338f1994fa5f912b44d8008",
+          "member": "libdsm-0.4.3/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 16,
+      "archive_filename": "libdvbpsi-1.3.3.tar.bz2",
+      "url": "https://downloads.videolan.org/pub/contrib/dvbpsi/libdvbpsi-1.3.3.tar.bz2",
+      "sha256": "02b5998bcf289cdfbd8757bedd5987e681309b0a25b3ffe6cebae599f7a00112",
+      "sha512": "70f9e783a947e026ea50afe98ad2b3bfce075bd8d76932f73a6253b077a3a180aa632e9a1fff20308e2f0f3f881d727b4e4aad9b8da2b384edf9a3a0f9eacc69",
+      "notices": [
+        {
+          "resource": "notices/libdvbpsi/0-0-COPYING",
+          "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+          "member": "libdvbpsi-1.3.3/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 17,
+      "archive_filename": "libebur128-1.2.4.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/libebur128/libebur128-1.2.4.tar.gz",
+      "sha256": "2ee41a3a5ae3891601ae975d5ec2642b997d276ef647cf5c5b363b6127f7add8",
+      "sha512": "d9aec133aca9240f7e859aae30cfcab07ba7aa20378187d53dfeec4cd3840d49bb117fa0698591bac04d95f9d8b5cd0b1fbe41c364694f2fa8267dd690b2dc02",
+      "notices": [
+        {
+          "resource": "notices/libebur128/0-0-COPYING",
+          "sha256": "d6b4754bb67bdd08b97d5d11b2d7434997a371585a78fe77007149df3af8d09c",
+          "member": "libebur128-1.2.4/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 18,
+      "archive_filename": "libgpg-error-1.27.tar.bz2",
+      "url": "https://downloads.videolan.org/pub/contrib/gpg-error/libgpg-error-1.27.tar.bz2",
+      "sha256": "4f93aac6fecb7da2b92871bb9ee33032be6a87b174f54abf8ddf0911a22d29d2",
+      "sha512": "51b313c1159074fdbbce84f63bd8afd84b3b58cd608714865b25bed84c1862d050708aa06ac3dab92f1906593df5121161e594c2809653b0fb2c236cae5dcc2f",
+      "notices": [
+        {
+          "resource": "notices/libgpg-error/0-0-COPYING",
+          "sha256": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c",
+          "member": "libgpg-error-1.27/COPYING",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/libgpg-error/1-1-COPYING.LIB",
+          "sha256": "a9bdde5616ecdd1e980b44f360600ee8783b1f99b8cc83a2beb163a0a390e861",
+          "member": "libgpg-error-1.27/COPYING.LIB",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 19,
+      "archive_filename": "libmodplug-0.8.9.0.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/modplug/libmodplug-0.8.9.0.tar.gz",
+      "sha256": "457ca5a6c179656d66c01505c0d95fafaead4329b9dbaa0f997d00a3508ad9de",
+      "sha512": "880e10154fd367ee24ace53ca7e32a5c1fee7dfff1f934e6499944c12779427da63e2f55f8d6ce25db0a42a5b4424053bf64305b31dbfc4ef6a8909924d655fd",
+      "notices": [
+        {
+          "resource": "notices/libmodplug/0-0-COPYING",
+          "sha256": "49942e7b3b175f549e751feb08b5270ca6f6c5fb7a1be9f9517db275ec32c92e",
+          "member": "libmodplug-0.8.9.0/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 20,
+      "archive_filename": "libogg-1.3.3.tar.xz",
+      "url": "https://downloads.videolan.org/pub/contrib/ogg/libogg-1.3.3.tar.xz",
+      "sha256": "4f3fc6178a533d392064f14776b23c397ed4b9f48f5de297aba73b643f955c08",
+      "sha512": "37d8e4329bf7a997a95d84a55c325a5a893ec84bb4d5b7ea638e5cb13201a0619e71ecd9710a8371def69f092c62dcc59ec0a607db246028ee8a62678386260b",
+      "notices": [
+        {
+          "resource": "notices/libogg/0-0-COPYING",
+          "sha256": "d2ab5758336489da61c12cc5bb757da5339c4ae9001f9bb0562b4370249af814",
+          "member": "libogg-1.3.3/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 21,
+      "archive_filename": "libplacebo-0.2.1.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/libplacebo/libplacebo-0.2.1.tar.gz",
+      "sha256": "d5d920a1745e4209287d32e8b96a85127b61b843304813980e11104cd9f15e82",
+      "sha512": "d662c1972ee36f45d1e75b1c38edb7d2a47a1df8dedd811c37662ae88514403c978088bc4a42c3bf850b22e9cc882cb5de730bf2463f36caf284f6172e177dbb",
+      "notices": [
+        {
+          "resource": "notices/libplacebo/0-0-LICENSE",
+          "sha256": "f55acf28f3afab9acf0b0184681725281c5786642fd4613012a24c033f7689a2",
+          "member": "libplacebo-0.2.1/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 22,
+      "archive_filename": "libshout-2.4.1.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/shout/libshout-2.4.1.tar.gz",
+      "sha256": "f3acb8dec26f2dbf6df778888e0e429a4ce9378a9d461b02a7ccbf2991bbf24d",
+      "sha512": "4d4b958947e020de3330d49d39d59220fc89315f25f653a7456b9aa24ca9566fca30bb3d65e6348e79958656096b6b864ea8885157d24e55c8d84d6604670219",
+      "notices": [
+        {
+          "resource": "notices/libshout/0-0-COPYING",
+          "sha256": "7a4436f9ec37603356791c87de3bc444989befd2682d29efb3d97604e04c1852",
+          "member": "libshout-2.4.1/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 23,
+      "archive_filename": "libtasn1-4.8.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/libtasn1/libtasn1-4.8.tar.gz",
+      "sha256": "fa802fc94d79baa00e7397cedf29eb6827d4bd8b4dd77b577373577c93a8c513",
+      "sha512": "22a0d1b2fc57efd18aa23ea720f915ec0c31bd2f60653181b0537d3d7c3c3262cef3a76e3be03fdb7d7cd5a6b4156a1033b156e56717bfa37a32f176692319f3",
+      "notices": [
+        {
+          "resource": "notices/libtasn1/0-0-COPYING.LIB",
+          "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+          "member": "libtasn1-4.8/COPYING.LIB",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/libtasn1/1-1-COPYING",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+          "member": "libtasn1-4.8/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 24,
+      "archive_filename": "libtheora-1.1.1.tar.xz",
+      "url": "https://downloads.videolan.org/pub/contrib/theora/libtheora-1.1.1.tar.xz",
+      "sha256": "f36da409947aa2b3dcc6af0a8c2e3144bc19db2ed547d64e9171c59c66561c61",
+      "sha512": "032fb60f10ac0074ec87d5f8c586702309edc50dc0d2842d2f9b9c46ebd1500acc399e9309f858f318fff5b8fbe953234db3afb54ed74a03d0f2c6ee8c3ed481",
+      "notices": [
+        {
+          "resource": "notices/libtheora/0-0-LICENSE",
+          "sha256": "654a0238f789f4435c4818f50005b141d013c5a09a31d861efc1d0d67ba975a4",
+          "member": "libtheora-1.1.1/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/libtheora/1-1-COPYING",
+          "sha256": "8417fad7da775735564e209484a2e011e0fa201e94f01fdbee6e4977e478e6fc",
+          "member": "libtheora-1.1.1/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 25,
+      "archive_filename": "libvorbis-1.3.6.tar.xz",
+      "url": "https://downloads.videolan.org/pub/contrib/vorbis/libvorbis-1.3.6.tar.xz",
+      "sha256": "af00bb5a784e7c9e69f56823de4637c350643deedaf333d0fa86ecdba6fcb415",
+      "sha512": "a5d990bb88db2501b16f8eaee9f2ecb599cefd7dab2134d16538d8905263a972157c7671867848c2a8a358bf5e5dbc7721205ece001032482f168be7bda4f132",
+      "notices": [
+        {
+          "resource": "notices/libvorbis/0-0-COPYING",
+          "sha256": "29e9914e6173b7061b7d48c25e6159fc1438326738bc047cc7248abc01b271f6",
+          "member": "libvorbis-1.3.6/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 26,
+      "archive_filename": "libvpx-1.14.1.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/vpx/libvpx-1.14.1.tar.gz",
+      "sha256": "901747254d80a7937c933d03bd7c5d41e8e6c883e0665fadcb172542167c7977",
+      "sha512": "3e3bfad3d035c0bc3db7cb5a194d56d3c90f5963fb1ad527ae5252054e7c48ce2973de1346c97d94b59f7a95d4801bec44214cce10faf123f92b36fca79a8d1e",
+      "notices": [
+        {
+          "resource": "notices/libvpx/0-0-LICENSE",
+          "sha256": "8267348d5af1262c11d1a08de2f5afc77457755f1ac658627dd9acf71011d615",
+          "member": "libvpx-1.14.1/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/libvpx/1-1-PATENTS",
+          "sha256": "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c",
+          "member": "libvpx-1.14.1/PATENTS",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/libvpx/2-2-LICENSE.TXT",
+          "sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf",
+          "member": "libvpx-1.14.1/third_party/libwebm/LICENSE.TXT",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/libvpx/3-3-PATENTS.TXT",
+          "sha256": "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c",
+          "member": "libvpx-1.14.1/third_party/libwebm/PATENTS.TXT",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/libvpx/4-4-LICENSE",
+          "sha256": "2b2cc1180c7e6988328ad2033b04b80117419db9c4c584918bbb3cfec7e9364f",
+          "member": "libvpx-1.14.1/third_party/libyuv/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/libvpx/5-5-LICENSE",
+          "sha256": "719d8fa235f2068e0ae6d6a7dceb0a7720d7840f0f0ebed29957989e6ded3cd8",
+          "member": "libvpx-1.14.1/third_party/x86inc/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 27,
+      "archive_filename": "libxml2-2.9.14.tar.xz",
+      "url": "https://downloads.videolan.org/pub/contrib/libxml2/libxml2-2.9.14.tar.xz",
+      "sha256": "60d74a257d1ccec0475e749cba2f21559e48139efba6ff28224357c7c798dfee",
+      "sha512": "d08e6cafb289c499fdc5b3a12181e032a34f7a249bc66758859f964d3e71e19fd69be79921e1a9d8ab1e692d15b13f5fae95eeb10c3236974d89e218f5107606",
+      "notices": [
+        {
+          "resource": "notices/libxml2/0-0-Copyright",
+          "sha256": "c5c63674f8a83c4d2e385d96d1c670a03cb871ba2927755467017317878574bd",
+          "member": "libxml2-2.9.14/Copyright",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/libxml2/1-1-COPYING",
+          "sha256": "c5c63674f8a83c4d2e385d96d1c670a03cb871ba2927755467017317878574bd",
+          "member": "libxml2-2.9.14/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 28,
+      "archive_filename": "live.2016.10.21.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/live555/live.2016.10.21.tar.gz",
+      "sha256": "65b1aa7ec7c487466020e980d1fd68007390f7575b384c1d0fed49b94ba2c240",
+      "sha512": "10846fd6d5482bbea131ae805137077997e9dec242665e3c01d699d5584154c65049e8c520ea855599e554154a148e61fea77b592d97c814a4a98c773658d8f5",
+      "notices": [
+        {
+          "resource": "notices/live555/0-0-COPYING",
+          "sha256": "d75cbbcd32b1a2a081472184116e9fd330205c9e55c3e9119203022072294106",
+          "member": "live/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 29,
+      "archive_filename": "libmatroska-1.6.3.tar.xz",
+      "url": "https://downloads.videolan.org/pub/contrib/matroska/libmatroska-1.6.3.tar.xz",
+      "sha256": "daf91a63f58dd157ca340c457871e66260cb9c3333fefb008b318befbb0e081a",
+      "sha512": "271557c4f8836411782991c069a16cd49d7f9b6f209d1f96f6694f0e8bdfdcda3bbf76512c328555252a8c3e45c5adfcfab1e738304bb2ea85786a6f45af3f41",
+      "notices": [
+        {
+          "resource": "notices/matroska/0-0-LICENSE.LGPL",
+          "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+          "member": "libmatroska-1.6.3/LICENSE.LGPL",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 30,
+      "archive_filename": "mpg123-1.30.1.tar.bz2",
+      "url": "https://downloads.videolan.org/pub/contrib/mpg123/mpg123-1.30.1.tar.bz2",
+      "sha256": "1b20c9c751bea9be556749bd7f97cf580f52ed11f2540756e9af26ae036e4c59",
+      "sha512": "098fcecc6a570e32ccd164b62428417186265905d148d009ea592c948a02027d67fc43e015ece21cf900008f31bbe35b3ec770faba5ae0b914db0022cb6b37fd",
+      "notices": [
+        {
+          "resource": "notices/mpg123/0-0-COPYING",
+          "sha256": "c22482728a634a8dfdb4ff72a96d4c1ed64cd8f3e79335c401751ac591609366",
+          "member": "mpg123-1.30.1/COPYING",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/mpg123/1-1-PATENTS",
+          "sha256": "a16db5483cc2ab07a81b152fe9147f0ef196d38d26477c7b8c803aff6522e8bc",
+          "member": "mpg123-1.30.1/doc/PATENTS",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/mpg123/2-2-LICENSE",
+          "sha256": "cca79ea6fc0a7715e52450df2d86311f990e85067dd13f4d7f5a88d4fd23a07c",
+          "member": "mpg123-1.30.1/doc/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 31,
+      "archive_filename": "libmysofa-0.5.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/mysofa/libmysofa-0.5.tar.gz",
+      "sha256": "c4ffef39c24b14ea91f5631058adfd192e491e2d5c48bf7f5678e6fb02daa814",
+      "sha512": "9ec0f24d9653674c59420c76f7244521d21099a48a2e09f974fd6a6ea2a2f2e5b312161da23eb6e275ff801af979eba8b0bafc4be75fb1c2cf5c302584ea2366",
+      "notices": [
+        {
+          "resource": "notices/mysofa/0-0-LICENSE",
+          "sha256": "9c8713ccc5d6d93d20c7a1cfcb876e64baf551bfbe67faa4e60d39cda9ffd023",
+          "member": "libmysofa-0.5/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/mysofa/1-1-LICENSE.CIPIC_subject_003_hrir_final",
+          "sha256": "78149b9a8138d9fdcbd77b66e554711a1a2a5451d16b432b5eaec6d642697d85",
+          "member": "libmysofa-0.5/tests/LICENSE.CIPIC_subject_003_hrir_final",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/mysofa/2-2-LICENSE.FHK_HRIR_L2354",
+          "sha256": "47c326d67143bb68c008a900c954c8a6779bdafa25d350d12c57d532c3a32200",
+          "member": "libmysofa-0.5/tests/LICENSE.FHK_HRIR_L2354",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/mysofa/3-3-LICENSE.LISTEN_1002_IRC_1002_C_HRIR",
+          "sha256": "29661b4a131466c1d5cdb786db0e531244c14850af0d3fb80fb8c801bdbe7145",
+          "member": "libmysofa-0.5/tests/LICENSE.LISTEN_1002_IRC_1002_C_HRIR",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/mysofa/4-4-LICENSE.MIT_KEMAR_pinnae",
+          "sha256": "548b43283652608c38ed82accb918fae135885016de78c969cbd8cd7215d15ec",
+          "member": "libmysofa-0.5/tests/LICENSE.MIT_KEMAR_pinnae",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/mysofa/5-5-LICENSE.TU-Berlin_QU_KEMAR_anechoic",
+          "sha256": "84be1cf7d2cf8ea106fcf1f24e360cd922a05f80c6172e3f70608b0eaed50460",
+          "member": "libmysofa-0.5/tests/LICENSE.TU-Berlin_QU_KEMAR_anechoic",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/mysofa/6-6-LICENSE.pulse",
+          "sha256": "fabb8e1099a0812e0be1951a94cdda0def9b3e60f1aa5b649a0dbe01fc637fc0",
+          "member": "libmysofa-0.5/tests/LICENSE.pulse",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/mysofa/speex-resampler-source-notice.txt",
+          "sha256": "1fdfe9f3a3095a4d30d9afc5d10839cdf7d07ff8ecd4061f44a117bc63fbd5ae",
+          "member": "libmysofa-0.5/src/resampler/speex_resampler.c",
+          "root_member": false,
+          "extract_header": true
+        }
+      ]
+    },
+    {
+      "entry_index": 32,
+      "archive_filename": "libnfs-5.0.1.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/nfs/libnfs-5.0.1.tar.gz",
+      "sha256": "7ef445410b42f36b9bad426608b53ccb9ccca4101e545c383f564c11db672ca8",
+      "sha512": "71f2dcfa8945c1cb6402f5fca10b1f7a4720f7589807d6130eb55361f05ef4684f9cc9a177ece4e13d3847ac6606924115fac7b27749cecc2f5aca6fa9c63ebf",
+      "notices": [
+        {
+          "resource": "notices/nfs/0-0-COPYING",
+          "sha256": "edd960c0142b8ada98b43b6396b78f4e557b0bc70ac601a51e397ad04070e2c5",
+          "member": "libnfs-libnfs-5.0.1/COPYING",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/nfs/1-1-LICENCE-BSD.txt",
+          "sha256": "d9406ced95457941032aa11d04623b8ab71f2827a3395ebef137aec475be35b1",
+          "member": "libnfs-libnfs-5.0.1/LICENCE-BSD.txt",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/nfs/2-2-LICENCE-GPL-3.txt",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+          "member": "libnfs-libnfs-5.0.1/LICENCE-GPL-3.txt",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/nfs/3-3-LICENCE-LGPL-2.1.txt",
+          "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+          "member": "libnfs-libnfs-5.0.1/LICENCE-LGPL-2.1.txt",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 33,
+      "archive_filename": "openjpeg-v2.3.0.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/openjpeg/openjpeg-v2.3.0.tar.gz",
+      "sha256": "3dc787c1bb6023ba846c2a0d9b1f6e179f1cd255172bde9eb75b01f1e6c7d71a",
+      "sha512": "0a9d427be4a820b1d759fca4b50e293721b45fe4885aa61ca1ae09e099f75ed93520448090c780d62f51076d575cc03618cd6d5181bdb6b34e4fc07b4cfdd568",
+      "notices": [
+        {
+          "resource": "notices/openjpeg/0-0-LICENSE",
+          "sha256": "a6af136f3e15038a666b61f376612a07d9a4e48cb7c01adbf3e33b3f14ab49b6",
+          "member": "openjpeg-2.3.0/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/openjpeg/1-1-LICENSE.md",
+          "sha256": "2e8480e753b7a1d100c80920f4250b1bc9f93a18c6a5953c42b11445218cd0fb",
+          "member": "openjpeg-2.3.0/thirdparty/astyle/LICENSE.md",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/openjpeg/2-2-COPYING",
+          "sha256": "c725daac91a9259ce5e195683c0eeb797d345035c36ac5ba114c9fa80e11639a",
+          "member": "openjpeg-2.3.0/thirdparty/liblcms2/COPYING",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/openjpeg/3-3-LICENSE",
+          "sha256": "f01bdeecb7ce7a5ab73b1bcc4d381b73448ce672286a10fb6c946f880fc936e9",
+          "member": "openjpeg-2.3.0/thirdparty/libpng/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 34,
+      "archive_filename": "opus-1.3.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/opus/opus-1.3.tar.gz",
+      "sha256": "4f3d69aefdf2dbaf9825408e452a8a414ffc60494c70633560700398820dc550",
+      "sha512": "438635667e72c326d6d06a30e0b3a5564ba6cf5d484066456e1118e1c2fe3a61b959d0afa77a1084b177b72f9230618b6b55c78bc4e24e9127a09fd345b42518",
+      "notices": [
+        {
+          "resource": "notices/opus/0-0-COPYING",
+          "sha256": "8338ce8d922bb4416ce3dd1e5680173332435e3f0755007ac7801ccd674fe682",
+          "member": "opus-1.3/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 35,
+      "archive_filename": "libpng-1.6.37.tar.xz",
+      "url": "https://downloads.videolan.org/pub/contrib/png/libpng-1.6.37.tar.xz",
+      "sha256": "505e70834d35383537b6491e7ae8641f1a4bed1876dbfe361201fc80868d88ca",
+      "sha512": "59e8c1059013497ae616a14c3abbe239322d3873c6ded0912403fc62fb260561768230b6ab997e2cccc3b868c09f539fd13635616b9fa0dd6279a3f63ec7e074",
+      "notices": [
+        {
+          "resource": "notices/png/0-0-LICENSE",
+          "sha256": "bf5e22b9dce8464064ae17a48ea1133c3369ac9e1d80ef9e320e5219aa14ea9b",
+          "member": "libpng-1.6.37/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/png/1-1-COPYING",
+          "sha256": "d6cb0e9e560f51085556949a84af12b79a00f10ab8b66c752537faf7cd665572",
+          "member": "libpng-1.6.37/contrib/gregbook/COPYING",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/png/2-2-LICENSE",
+          "sha256": "b6a03c1803eb58ffb1f1278d5c7d4096c4c116e66dce8a7553e8c77d163c3438",
+          "member": "libpng-1.6.37/contrib/gregbook/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/png/3-3-LICENSE.txt",
+          "sha256": "71778de2e263e60e18d6e0112e65fc7229e90e4dc0d2b8e06640e442125a6dbe",
+          "member": "libpng-1.6.37/contrib/pngminus/LICENSE.txt",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 36,
+      "archive_filename": "protobuf-3.1.0-cpp.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/protobuf/protobuf-3.1.0-cpp.tar.gz",
+      "sha256": "51ceea9957c875bdedeb1f64396b5b0f3864fe830eed6a2d9c066448373ea2d6",
+      "sha512": "9f85a98e55cbc9f245a3079d5a597f778454bc945f0942cb10fbdfbde5fe12b17d6dda93d6a8d5281459ad30a3840be7e0712feb33a824226884e7e4da54a061",
+      "notices": [
+        {
+          "resource": "notices/protobuf/0-0-LICENSE",
+          "sha256": "af67c58de2e18677a0b8cb5fffbe2232aabb8eb2930e8cd684769cef3d74a262",
+          "member": "protobuf-3.1.0/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/protobuf/1-1-LICENSE",
+          "sha256": "9702de7e4117a8e2b20dafab11ffda58c198aede066406496bef670d40a22138",
+          "member": "protobuf-3.1.0/gmock/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/protobuf/2-2-LICENSE",
+          "sha256": "9702de7e4117a8e2b20dafab11ffda58c198aede066406496bef670d40a22138",
+          "member": "protobuf-3.1.0/gmock/gtest/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 37,
+      "archive_filename": "libsmb2-4.0.0.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/smb2/libsmb2-4.0.0.tar.gz",
+      "sha256": "b4d1b13bc07adc68379a72f723b9032a950afd62fed7f2aa3e57f3421406da11",
+      "sha512": "d62d05f946d104995faefa8e4fdb3a9121f697a29aac031ddd6f2c3ec9ce97edbd18d84ace56103c19e0f56356b531f7d2db826428aff52abb4930603a5fb50f",
+      "notices": [
+        {
+          "resource": "notices/smb2/0-0-COPYING",
+          "sha256": "749c710c2b3d5c95906c785f28af9abbe4ce909311e72eb72eee5c6873e2fa6f",
+          "member": "libsmb2-4.0.0/COPYING",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/smb2/1-1-LICENCE-LGPL-2.1.txt",
+          "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+          "member": "libsmb2-4.0.0/LICENCE-LGPL-2.1.txt",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 38,
+      "archive_filename": "soxr-0.1.3-Source.tar.xz",
+      "url": "https://downloads.videolan.org/pub/contrib/soxr/soxr-0.1.3-Source.tar.xz",
+      "sha256": "b111c15fdc8c029989330ff559184198c161100a59312f5dc19ddeb9b5a15889",
+      "sha512": "f4883ed298d5650399283238aac3dbe78d605b988246bea51fa343d4a8ce5ce97c6e143f6c3f50a3ff81795d9c19e7a07217c586d4020f6ced102aceac46aaa8",
+      "notices": [
+        {
+          "resource": "notices/soxr/0-0-LICENCE",
+          "sha256": "dc98676341fdcd29d9f279c9679d6a75288785b174ded8d1b2e316c366166135",
+          "member": "soxr-0.1.3-Source/LICENCE",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/soxr/1-1-COPYING.LGPL",
+          "sha256": "f2f118b9029ec1871b953639ecc46651b2fc7b62e295e6cf3ef2ac4c9a058b33",
+          "member": "soxr-0.1.3-Source/COPYING.LGPL",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 39,
+      "archive_filename": "spatialaudio-0.3.0.tar.bz2",
+      "url": "https://downloads.videolan.org/pub/contrib/spatialaudio/spatialaudio-0.3.0.tar.bz2",
+      "sha256": "284c1dbd8efd46c03be84ac7070bc87cae81b7125352b143a70be3e2b96988e3",
+      "sha512": "ef1835a94cd87c55ac9327762ae8f1143272de2463ca850299be15d6cf7f5a554e536cc18f70475c25e2c78f434b9c51de158a7246956c8c1f9de3256a67b87a",
+      "notices": [
+        {
+          "resource": "notices/spatialaudio/0-0-LICENSE",
+          "sha256": "63176449375086d82d675541c56bce8dd1ed7b2e9cff41c9fb8b8b388f2869b6",
+          "member": "spatialaudio-0.3.0/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/spatialaudio/kiss_fft-source-notice.txt",
+          "sha256": "daf3541b9239d2065c278f1669c8524d7a93d34e5b6f6f02131baabd79193b12",
+          "member": "spatialaudio-0.3.0/source/kiss_fft/kiss_fft.c",
+          "root_member": false,
+          "extract_header": true
+        },
+        {
+          "resource": "notices/spatialaudio/kiss_fftr-source-notice.txt",
+          "sha256": "d020a23832dde404fc64ccd05cf5242681d4c4e6adfd9d07695da3094f8f66c5",
+          "member": "spatialaudio-0.3.0/source/kiss_fft/kiss_fftr.c",
+          "root_member": false,
+          "extract_header": true
+        }
+      ]
+    },
+    {
+      "entry_index": 40,
+      "archive_filename": "speex-1.2.1.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/speex/speex-1.2.1.tar.gz",
+      "sha256": "4b44d4f2b38a370a2d98a78329fefc56a0cf93d1c1be70029217baae6628feea",
+      "sha512": "52e00300df82e1c7fb527b245af02b99a1f37faef74d004b7cd981052f1aa22a412cb18f5c7a5618df4c958f727c97eb7385beec99d68548d5b02e76192d4e0a",
+      "notices": [
+        {
+          "resource": "notices/speex/0-0-COPYING",
+          "sha256": "2654a4264b2bfe298dedc508748d140111840c315cc8eb646a3a68c13fa75b01",
+          "member": "speex-1.2.1/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 41,
+      "archive_filename": "libssh2-1.10.0.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/ssh2/libssh2-1.10.0.tar.gz",
+      "sha256": "2d64e90f3ded394b91d3a2e774ca203a4179f69aebee03003e5a6fa621e41d51",
+      "sha512": "e064ee1089eb8e6cd5fa2617f4fd8ff56c2721c5476775a98bdb68c6c4ee4d05c706c3bb0eb479a27a8ec0b17a8a5ef43e1d028ad3f134519aa582d3981a3a30",
+      "notices": [
+        {
+          "resource": "notices/ssh2/0-0-COPYING",
+          "sha256": "859e60d760a3446ecaf777339f1eef98c527aea40714384d24b882a83ffdd23a",
+          "member": "libssh2-1.10.0/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 42,
+      "archive_filename": "taglib-1.12.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/taglib/taglib-1.12.tar.gz",
+      "sha256": "7fccd07669a523b07a15bd24c8da1bbb92206cb19e9366c3692af3d79253b703",
+      "sha512": "7e369faa5e3c6c6401052b7a19e35b0cf8c1e5ed9597053ac731a7718791d5d4803d1b18a93e903ec8c3fc6cb92e34d9616daa2ae4d326965d4c4d5624dcdaba",
+      "notices": [
+        {
+          "resource": "notices/taglib/0-0-COPYING.LGPL",
+          "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+          "member": "taglib-1.12/COPYING.LGPL",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/taglib/1-1-COPYING.MPL",
+          "sha256": "53692a2ed6c6a2c6ec9b32dd0b820dfae91e0a1fcdf625ca9ed0bdf8705fcc4f",
+          "member": "taglib-1.12/COPYING.MPL",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 43,
+      "archive_filename": "twolame-0.4.0.tar.gz",
+      "url": "https://downloads.videolan.org/pub/contrib/twolame/twolame-0.4.0.tar.gz",
+      "sha256": "cc35424f6019a88c6f52570b63e1baf50f62963a3eac52a03a800bb070d7c87d",
+      "sha512": "cc594bc8d2322922280f915a3c0aa52540cca0350d6498bc96f3f60fd6e53f951e775ea015a44bdb29ec883b46b31a0e5483f6a5c188b02e30008289273c7d03",
+      "notices": [
+        {
+          "resource": "notices/twolame/0-0-COPYING",
+          "sha256": "257a842724705950b07da76ce0e22ffa80ec77b3e9dfc6702522ac342409da0f",
+          "member": "twolame-0.4.0/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 44,
+      "archive_filename": "pupnp-release-1.14.13.tar.gz",
+      "url": "https://github.com//pupnp/pupnp/archive/refs/tags/release-1.14.13.tar.gz",
+      "sha256": "8c099da99b3506bef683d46415bc3158260ca5528b4cec211d880eb5dea61176",
+      "sha512": "ae6ae72a5e784a0f9508af94c4070627e791660fa37966e9825643fd0f88b171826bda9a2ec872d4961bf3454e5a9cd716127f0bdf6e63c789c4e22aab0b7e71",
+      "notices": [
+        {
+          "resource": "notices/upnp/0-0-COPYING",
+          "sha256": "c8b99423cad48bb44e2cf52a496361404290865eac259a82da6d1e4331ececb3",
+          "member": "pupnp-release-1.14.13/COPYING",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/upnp/1-1-LICENSE",
+          "sha256": "0375955c8a79d6e8fa0792d45d00fc4e7710d7ac95bcbd27f9225a83f5c946fd",
+          "member": "pupnp-release-1.14.13/site/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 45,
+      "archive_filename": "zlib-1.2.13.tar.xz",
+      "url": "https://downloads.videolan.org/pub/contrib/zlib/zlib-1.2.13.tar.xz",
+      "sha256": "d14c38e313afc35a9a8760dadf26042f51ea0f5d154b0630a31da0540107fb98",
+      "sha512": "9e7ac71a1824855ae526506883e439456b74ac0b811d54e94f6908249ba8719bec4c8d7672903c5280658b26cb6b5e93ecaaafe5cdc2980c760fa196773f0725",
+      "notices": [
+        {
+          "resource": "notices/zlib/0-0-LICENSE",
+          "sha256": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243",
+          "member": "zlib-1.2.13/LICENSE",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/zlib/1-1-LICENSE_1_0.txt",
+          "sha256": "36266a8fd073568394cb81cdb2b124f7fdae2c64c1a7ed09db34b4d22efa2951",
+          "member": "zlib-1.2.13/contrib/dotzlib/LICENSE_1_0.txt",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    },
+    {
+      "entry_index": 46,
+      "archive_filename": "zvbi-0.2.35.tar.bz2",
+      "url": "https://downloads.videolan.org/pub/contrib/zvbi/zvbi-0.2.35.tar.bz2",
+      "sha256": "fc883c34111a487c4a783f91b1b2bb5610d8d8e58dcba80c7ab31e67e4765318",
+      "sha512": "3d73eb0a7d05fdf1e3f8a74cc9d4fcb2a0287285904d59230c832f42b91afb072e96bda7e396ef07f268348061a51242925746db124bbb713cf56bdfabdada5d",
+      "notices": [
+        {
+          "resource": "notices/zvbi/0-0-COPYING.LIB",
+          "sha256": "ab70717003986c4b2d4126371ee6406e554a924f107dba536f63946957526a72",
+          "member": "zvbi-0.2.35/COPYING.LIB",
+          "root_member": false,
+          "extract_header": false
+        },
+        {
+          "resource": "notices/zvbi/1-1-COPYING",
+          "sha256": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c",
+          "member": "zvbi-0.2.35/COPYING",
+          "root_member": false,
+          "extract_header": false
+        }
+      ]
+    }
+  ]
+}
