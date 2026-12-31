@@ -37,7 +37,7 @@ jobs:
           $ErrorActionPreference='Stop'
           $env:PYTHONUTF8='1'
           $Zip = Join-Path $PWD 'source/EliteVision-507-Portable-Validation-Project.zip'
-          if ((Get-FileHash $Zip -Algorithm SHA256).Hash.ToLower() -ne '9ad6e1fc335b087aea2dda6859d8d190215b201b2fb1f18fd0d6dffcce23b1e0') { throw 'Exact source SHA mismatch' }
+          if ((Get-FileHash $Zip -Algorithm SHA256).Hash.ToLower() -ne '19ae2af25ad03135a0ed81fcc50cec5ffe7aafa8b2b2de70b46ee1eba8cc1cd7') { throw 'Exact source SHA mismatch' }
           $Source=Join-Path $env:RUNNER_TEMP 'elite-win507'
           if (Test-Path $Source) { throw 'Expected clean source' }
           Expand-Archive -LiteralPath $Zip -DestinationPath $Source
