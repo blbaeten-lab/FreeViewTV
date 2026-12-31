@@ -72,6 +72,8 @@ complete(){
   temporal-10|temporal-10-replay|temporal-hls-10|temporal-hls-10-replay) expected=c24b293b56434db37c5ec756be88188d14cbae5ce1172be237e2787f184699de ;;
   combined-8|combined-8-replay|combined-hls-8|combined-hls-8-replay) expected=0911e6bcc499196e20063b68ed9f38b9d037d50a229f1676f9ac74a075e21372 ;;
   combined-10|combined-10-replay|combined-hls-10|combined-hls-10-replay) expected=8c8a7363c00335754203955ff0bb404e649eb0989e4aaf695781d3475b6842f8 ;;
+  wavefront-mkv-8|wavefront-mkv-8-replay|wavefront-hls-8|wavefront-hls-8-replay) expected=c3c2098a3eef839b456dc02c0f7f58e02671696396c22c671ec27a00a243041c ;;
+  wavefront-mkv-10|wavefront-mkv-10-replay|wavefront-hls-10|wavefront-hls-10-replay) expected=aa939e62d1349e3403ba3e19d41a0cf4506cc382977702ba164581e3b529e14e ;;
   fullhd-b-mkv-8|fullhd-b-mkv-8-replay|fullhd-b-hls-8|fullhd-b-hls-8-replay) expected=006512784b228227b4f0453f27847a0ea20c43eece1e147df9dc6b96fc60a2a3 ;;
   fullhd-b-mkv-10|fullhd-b-mkv-10-replay|fullhd-b-hls-10|fullhd-b-hls-10-replay) expected=96e0aadeb86de687ad2330694162b13132af135708a5da610f7b396a57b9ae13 ;;
   poc-wrap-mkv-8|poc-wrap-mkv-8-replay|poc-wrap-hls-8|poc-wrap-hls-8-replay) expected=5b588f29ea43f9646db6cd07f65f4e122f65896c5a2b3ab155d972da70296926 ;;
@@ -301,4 +303,19 @@ for depth in 8 10; do
  restart "fullhd-b-hls-$depth"
  complete "fullhd-b-hls-$depth-replay" 2 'Live demo' 4 39936 1920x1080
 done
-echo 'Exact R154 Android original low-res/full-HD/multi-GOP and complex/actual moving, multi-reference, weighted, temporal and combined P / reordered B Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'
+# Private actual adaptive WPP finite and HLS, each with five ordered frames.
+for depth in 8 10; do
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hevc_trial true --ei original_wavefront_depth "$depth" | tee "$E/start-wavefront-mkv-$depth.txt"
+ grep -F 'Status: ok' "$E/start-wavefront-mkv-$depth.txt"
+ complete "wavefront-mkv-$depth" 1 Playback 5 48000 256x192
+ restart "wavefront-mkv-$depth"
+ complete "wavefront-mkv-$depth-replay" 2 Playback 5 48000 256x192
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true --ei original_wavefront_depth "$depth" | tee "$E/start-wavefront-hls-$depth.txt"
+ grep -F 'Status: ok' "$E/start-wavefront-hls-$depth.txt"
+ complete "wavefront-hls-$depth" 1 'Live demo' 5 49152 256x192
+ restart "wavefront-hls-$depth"
+ complete "wavefront-hls-$depth-replay" 2 'Live demo' 5 49152 256x192
+done
+echo 'Exact R155 Android original existing private routes and actual adaptive WPP Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'

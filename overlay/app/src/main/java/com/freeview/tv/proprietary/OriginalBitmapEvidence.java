@@ -6,7 +6,7 @@ final class OriginalBitmapEvidence {
  private final byte[][] hashes;private final int width,height;
  OriginalBitmapEvidence(){this(3);}
  OriginalBitmapEvidence(int frames){this(frames,64,64);}
- OriginalBitmapEvidence(int frames,int width,int height){if(!((width==64&&height==64&&(frames==3||frames==6||frames==9||frames==18||frames==23))||(width==1920&&height==1080&&frames==4)))throw new IllegalArgumentException("invalid evidence geometry/count");this.width=width;this.height=height;hashes=new byte[frames][];}
+ OriginalBitmapEvidence(int frames,int width,int height){if(!((width==64&&height==64&&(frames==3||frames==6||frames==9||frames==18||frames==23))||(width==1920&&height==1080&&frames==4)||(width==256&&height==192&&frames==5)))throw new IllegalArgumentException("invalid evidence geometry/count");this.width=width;this.height=height;hashes=new byte[frames][];}
  private int count;
  private static MessageDigest sha(){try{return MessageDigest.getInstance("SHA-256");}catch(NoSuchAlgorithmException e){throw new IllegalStateException("Missing SHA-256",e);}}
  synchronized void append(int[] argb){
