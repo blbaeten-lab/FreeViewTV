@@ -380,20 +380,20 @@ grep -Eq '5\.1 sink|Stereo downmix' "$E/pcm-surround-prefer-native-replay.xml"
 # Explicit native transform route. No native selection for any other activity.
 for depth in 8 10;do
  adb shell am force-stop com.freeview.tv
- adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hevc_trial true --ei original_wavefront_depth "$depth" --ez original_native_math true --ez original_native_color true | tee "$E/start-native-wavefront-mkv-$depth.txt"
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hevc_trial true --ei original_wavefront_depth "$depth" --ez original_native_math true --ez original_native_color true --ez original_native_sao true | tee "$E/start-native-wavefront-mkv-$depth.txt"
  grep -F 'Status: ok' "$E/start-native-wavefront-mkv-$depth.txt"
  complete "native-wavefront-mkv-$depth" 1 Playback 5 48000 256x192
- grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames' "$E/native-wavefront-mkv-$depth.xml"
+ grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames • [1-9][0-9]* native SAO planes' "$E/native-wavefront-mkv-$depth.xml"
  restart "native-wavefront-mkv-$depth"
  complete "native-wavefront-mkv-$depth-replay" 2 Playback 5 48000 256x192
- grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames' "$E/native-wavefront-mkv-$depth-replay.xml"
+ grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames • [1-9][0-9]* native SAO planes' "$E/native-wavefront-mkv-$depth-replay.xml"
  adb shell am force-stop com.freeview.tv
- adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true --ei original_wavefront_depth "$depth" --ez original_native_math true --ez original_native_color true | tee "$E/start-native-wavefront-hls-$depth.txt"
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true --ei original_wavefront_depth "$depth" --ez original_native_math true --ez original_native_color true --ez original_native_sao true | tee "$E/start-native-wavefront-hls-$depth.txt"
  grep -F 'Status: ok' "$E/start-native-wavefront-hls-$depth.txt"
  complete "native-wavefront-hls-$depth" 1 'Live demo' 5 49152 256x192
- grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames' "$E/native-wavefront-hls-$depth.xml"
+ grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames • [1-9][0-9]* native SAO planes' "$E/native-wavefront-hls-$depth.xml"
  restart "native-wavefront-hls-$depth"
  complete "native-wavefront-hls-$depth-replay" 2 'Live demo' 5 49152 256x192
- grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames' "$E/native-wavefront-hls-$depth-replay.xml"
+ grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames • [1-9][0-9]* native SAO planes' "$E/native-wavefront-hls-$depth-replay.xml"
 done
-echo 'Native transform and separately opted-in color kernels actually invoked, exact displayed independent bitmap digests and audio-frame counts verified on private Main/Main10 MKV/HLS first/replays.'
+echo 'Native transform and separately opted-in color/SAO kernels actually invoked, exact displayed independent bitmap digests and audio-frame counts verified on private Main/Main10 MKV/HLS first/replays.'

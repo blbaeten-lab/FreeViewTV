@@ -2,12 +2,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 sha256sum -c tools/native-original/portable/transform.sha256
+sha256sum -c tools/native-original/portable/loopfilter.sha256
 J=$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/classes"
-cc -std=c11 -O3 -Wall -Wextra -Werror -fPIC -shared -I"$J/include" -I"$J/include/linux" -Itools/native-original/portable tools/native-original/elite_original_math.c tools/native-original/portable/elite_original_math.c -o "$work/libeliteoriginalmath.so"
-javac -d "$work/classes" -sourcepath app/src/main/java:tests tests/OriginalHevc4364R173Test.java tests/OriginalHevc4364R174Test.java tests/OriginalHevc4364R176Test.java tests/OriginalHevc4364R{146,154,161,163,164}Test.java tools/native-original/tests/OriginalHevcNativeMediaProof.java
+cc -std=c11 -O3 -Wall -Wextra -Werror -fPIC -shared -I"$J/include" -I"$J/include/linux" -Itools/native-original/portable tools/native-original/elite_original_math.c tools/native-original/portable/elite_original_math.c tools/native-original/portable/elite_original_loopfilter.c -o "$work/libeliteoriginalmath.so"
+javac -d "$work/classes" -sourcepath app/src/main/java:tests tests/OriginalHevc4364R173Test.java tests/OriginalHevc4364R174Test.java tests/OriginalHevc4364R176Test.java tests/OriginalHevc4364R{146,154,161,163,164}Test.java tools/native-original/tests/OriginalHevcNativeMediaProof.java tests/OriginalHevc4364R168Test.java tests/OriginalHevc4364R{55,56,72,74}Test.java tests/OriginalHevc4364R93Test.java tests/OriginalHevc4364R94Test.java tools/native-original/tests/OriginalNativeSaoMediaProof.java
 java -ea -cp "$work/classes" com.freeview.tv.proprietary.OriginalHevc4364R173Test
 java -ea -Djava.library.path="$work" -cp "$work/classes" com.freeview.tv.proprietary.OriginalHevc4364R173Test native
 java -ea -Djava.library.path="$work" -cp "$work/classes" com.freeview.tv.proprietary.OriginalHevcNativeMediaProof
@@ -23,3 +24,4 @@ if [[ "${ELITE_NATIVE_BENCH:-0}" == 1 ]];then
   javac -d "$work/classes" -sourcepath app/src/main/java tools/native-original/tests/OriginalNativeColorBenchmark.java
   java -Xmx768m -Djava.library.path="$work" -cp "$work/classes" com.freeview.tv.proprietary.OriginalNativeColorBenchmark
 fi
+java -ea -Djava.library.path="$work" -cp "$work/classes" com.freeview.tv.proprietary.OriginalNativeSaoMediaProof

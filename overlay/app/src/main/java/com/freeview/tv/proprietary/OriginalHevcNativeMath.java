@@ -13,7 +13,7 @@ final class OriginalHevcNativeMath{
     int[] c=new int[n*n];c[0]=137;c[n*n-1]=-89;
     if(!Arrays.equals(OriginalHevcReconstruction.inverseJava(c,n,d,false),inverseNative(c,n,d,false)))return false;
    }
-   enabled.set(new long[3]);return true;
+   enabled.set(new long[5]);return true;
   }catch(LinkageError|RuntimeException e){return false;}
  }
  static void disable(){enabled.remove();}
@@ -28,6 +28,19 @@ final class OriginalHevcNativeMath{
  }
  static long colors(){long[] count=enabled.get();return count==null?0:count[1];}
  static int[] color(int[][] planes,int w,int h,int depth,boolean bt709){long[] count=enabled.get();if(count==null||count[2]!=1)throw new IllegalStateException("native color not enabled");int[] result=colorNative(planes[0],planes[1],planes[2],w,h,depth,bt709);count[1]++;return result;}
+ static boolean saoActive(){long[] c=enabled.get();return c!=null&&c[4]==1;}
+ static long saoCalls(){long[] c=enabled.get();return c==null?0:c[3];}
+ static boolean enableSaoForPrivateTest(){long[] c=enabled.get();if(c==null)return false;c[4]=0;
+  try{int[] input=new int[16],changed={0};int[] result=saoNative(input,4,4,8,4,new int[]{1,0,1,0,0,0},changed);
+   for(int v:result)if(v!=1)return false;if(changed[0]!=16)return false;c[4]=1;return true;
+  }catch(LinkageError|RuntimeException e){return false;}
+ }
+ static OriginalHevcSao.FilterResult saoGrid(int[] input,int w,int h,int depth,int block,int[] params){
+  long[] c=enabled.get();if(c==null||c[4]!=1)throw new IllegalStateException("native SAO not enabled");
+  int[] changed={0};int[] out=saoNative(input,w,h,depth,block,params,changed);c[3]++;
+  return new OriginalHevcSao.FilterResult(out,changed[0]);
+ }
+ private static native int[] saoNative(int[] input,int w,int h,int depth,int block,int[] params,int[] changed);
  private static native int[] colorNative(int[] y,int[] u,int[] v,int w,int h,int depth,boolean bt709);
  private static native int[] inverseNative(int[] input,int n,int depth,boolean dst);
 }

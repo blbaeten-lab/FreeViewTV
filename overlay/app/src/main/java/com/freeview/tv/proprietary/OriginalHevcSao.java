@@ -47,6 +47,10 @@ public final class OriginalHevcSao {
   // Internal picture owner may retain an untouched plane; public calls
   // always return a defensive copy even if all offsets are zero.
   if(!active)return new FilterResult(owned?src:src.clone(),0);
+  if(OriginalHevcNativeMath.saoActive()&&src.length<=2100000){
+   int[] flat=new int[grid.length*6];for(int i=0;i<grid.length;i++){Params p=grid[i];int j=i*6;flat[j]=p.type.ordinal();flat[j+1]=p.position;System.arraycopy(p.offsets,0,flat,j+2,4);}
+   return OriginalHevcNativeMath.saoGrid(src,w,h,depth,block,flat);
+  }
   int[] out=src.clone();int changed=0;
   for(int cy=0;cy<rows;cy++)for(int cx=0;cx<cols;cx++){
    int x=cx*block,y=cy*block;changed+=filterRect(src,out,w,h,depth,x,y,Math.min(w,x+block),Math.min(h,y+block),grid[cy*cols+cx]);

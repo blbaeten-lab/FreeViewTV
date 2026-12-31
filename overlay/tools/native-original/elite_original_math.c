@@ -73,3 +73,42 @@ cleanup:
     if(bad){invalid(env,"invalid native I420 sample");return NULL;}
     return result;
 }
+
+// JNI adapter to the same portable SAO grid core validated on Windows and Apple.
+#include <stdlib.h>
+#include "elite_original_loopfilter.h"
+JNIEXPORT jintArray JNICALL Java_com_freeview_tv_proprietary_OriginalHevcNativeMath_saoNative
+ (JNIEnv *env,jclass cls,jintArray input,jint w,jint h,jint depth,jint block,jintArray params,jintArray changed){
+    (void)cls;
+    if(input==NULL||params==NULL||changed==NULL||w<=0||h<=0||(int64_t)w*h>2100000||
+       (depth!=8&&depth!=10)||(block!=4&&block!=8&&block!=16&&block!=32&&block!=64)){
+        invalid(env,"native SAO geometry");return NULL;
+    }
+    size_t n=(size_t)w*(size_t)h,pn=(size_t)((w+block-1)/block)*((h+block-1)/block);
+    if((*env)->GetArrayLength(env,input)!=(jsize)n||(*env)->GetArrayLength(env,params)!=(jsize)(pn*6)||(*env)->GetArrayLength(env,changed)!=1){
+        invalid(env,"native SAO array size");return NULL;
+    }
+    uint16_t *a=malloc(n*sizeof(*a)),*b=malloc(n*sizeof(*b));
+    elite_sao_params *p=malloc(pn*sizeof(*p));jint *src=NULL,*flat=NULL,*out=NULL;jintArray result=NULL;
+    bool bad=false,oom=false;
+    if(a==NULL||b==NULL||p==NULL){oom=true;goto cleanup;}
+    src=(*env)->GetIntArrayElements(env,input,NULL);if(src==NULL)goto cleanup;
+    flat=(*env)->GetIntArrayElements(env,params,NULL);if(flat==NULL)goto cleanup;
+    unsigned max=(1U<<depth)-1U;
+    for(size_t i=0;i<n;i++){if((unsigned)src[i]>max){bad=true;goto cleanup;}a[i]=(uint16_t)src[i];}
+    for(size_t i=0;i<pn;i++){size_t j=i*6;p[i]=(elite_sao_params){(uint32_t)flat[j],(uint32_t)flat[j+1],flat[j+2],flat[j+3],flat[j+4],flat[j+5]};}
+    uint32_t count=0;
+    if(elite_hevc_sao_grid(a,n,b,n,(uint32_t)w,(uint32_t)h,(uint32_t)depth,(uint32_t)block,p,pn,NULL,0,&count)!=ELITE_LOOPFILTER_OK){bad=true;goto cleanup;}
+    result=(*env)->NewIntArray(env,(jsize)n);if(result==NULL)goto cleanup;
+    out=(*env)->GetIntArrayElements(env,result,NULL);if(out==NULL){result=NULL;goto cleanup;}
+    for(size_t i=0;i<n;i++)out[i]=b[i];
+    (*env)->ReleaseIntArrayElements(env,result,out,0);out=NULL;
+    jint ch=(jint)count;(*env)->SetIntArrayRegion(env,changed,0,1,&ch);
+cleanup:
+    if(flat!=NULL)(*env)->ReleaseIntArrayElements(env,params,flat,JNI_ABORT);
+    if(src!=NULL)(*env)->ReleaseIntArrayElements(env,input,src,JNI_ABORT);
+    free(p);free(b);free(a);
+    if(oom){jclass c=(*env)->FindClass(env,"java/lang/OutOfMemoryError");if(c!=NULL)(*env)->ThrowNew(env,c,"native SAO buffers");return NULL;}
+    if(bad){invalid(env,"native SAO data");return NULL;}
+    return result;
+}
