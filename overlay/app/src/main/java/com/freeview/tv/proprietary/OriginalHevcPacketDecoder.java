@@ -97,9 +97,6 @@ final class OriginalHevcPacketDecoder {
     private OriginalMjpeg.Frame convert(OriginalHevcDisplayQueue.Frame output)throws IOException{
             int[][] planes=output.cropped(parameters.cropLeft(),parameters.cropTop(),parameters.displayWidth(),parameters.displayHeight()).planes();
             int w=parameters.displayWidth(),h=parameters.displayHeight();
-            if(parameters.depth()==10)return new OriginalMjpeg.Frame(w,h,OriginalVideoDecoder.i420Planes10(planes,w,h,bt709));
-            byte[][] pixels=new byte[3][];
-            for(int k=0;k<3;k++){pixels[k]=new byte[planes[k].length];for(int i=0;i<pixels[k].length;i++)pixels[k][i]=(byte)planes[k][i];}
-            return new OriginalMjpeg.Frame(w,h,OriginalVideoDecoder.i420Planes(pixels[0],pixels[1],pixels[2],w,h,bt709));
+            return new OriginalMjpeg.Frame(w,h,OriginalVideoDecoder.i420IntPlanes(planes,w,h,parameters.depth(),bt709));
     }
 }

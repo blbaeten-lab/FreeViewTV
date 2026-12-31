@@ -103,10 +103,7 @@ public final class OriginalLivePresentation {
                 if(e.type==0)sink.discontinuity(e.pts);
                 else if(e.type==1){
                     var f=e.video;int[][] planes=f.planes();
-                    if(f.depth==10)sink.video(e.pts,new OriginalMjpeg.Frame(f.width,f.height,OriginalVideoDecoder.i420Planes10(planes,f.width,f.height,bt709)));
-                    else{byte[][] data=new byte[3][];
-                    for(int k=0;k<3;k++){data[k]=new byte[planes[k].length];for(int i=0;i<data[k].length;i++) data[k][i]=(byte)planes[k][i];}
-                    sink.video(e.pts,new OriginalMjpeg.Frame(f.width,f.height,OriginalVideoDecoder.i420Planes(data[0],data[1],data[2],f.width,f.height,bt709)));}
+                    sink.video(e.pts,new OriginalMjpeg.Frame(f.width,f.height,OriginalVideoDecoder.i420IntPlanes(planes,f.width,f.height,f.depth,bt709)));
                 }else sink.audio(e.pts,e.audio.sampleRate(),e.audio.channels(),e.audio.pcm());
                 queue.remove();bytes-=e.bytes;lastEmitted=e.pts;n++;
             }
