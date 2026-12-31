@@ -71,7 +71,7 @@ public final class OriginalHevcInterHeader {
             int extraBits, boolean cabacInit, int defaultL0, int defaultL1, int baseQp,
             boolean chromaOffsets, boolean weightedP, boolean weightedB, boolean listModification,
             boolean acrossSlices, boolean overrideDeblock, boolean deblockDisabled, boolean transquantBypass, boolean headerExtension,
-            int cropLeft,int cropTop,int displayWidth,int displayHeight,int intraTransformDepth,int betaOffset,int tcOffset) {
+            int cropLeft,int cropTop,int displayWidth,int displayHeight,int intraTransformDepth,int betaOffset,int tcOffset,boolean strongSmoothing) {
         public Parameters { rps = List.copyOf(rps); }
     }
 
@@ -112,7 +112,7 @@ public final class OriginalHevcInterHeader {
         for (int i = 0; i < count; i++) sets.add(OriginalHevcShortTermRps.read(s, sets, false));
         s.requireZero("long-term references");
         boolean temporal = s.flag();
-        s.bit(); // strong intra smoothing; subsequent VUI is not needed for this header subset.
+        boolean strongSmoothing=s.flag(); // subsequent VUI is not needed for this header subset.
 
         Bits p = new Bits(pps, 34);
         int pid = p.ue(63);
@@ -146,7 +146,7 @@ public final class OriginalHevcInterHeader {
         p.requireZero("PPS extension");
         return new Parameters(sid, pid, width, height, depth, pocBits, 1 << minCbLog, 1 << ctuLog, profileIdc, parallelMergeLog2, 1<<minTransformLog,1<<maxTransformLog,interDepth,maxReorder,scalingEnabled,signHiding,transformSkip,qpDelta,cbOffset,crOffset,sets, temporal, sao,
                 output, extra, cabac, default0, default1, base, chroma, weightedP, weightedB,
-                modification, across, override, disabled, transquant, extension,cropLeft,cropTop,displayWidth,displayHeight,intraDepth,betaOffset,tcOffset);
+                modification, across, override, disabled, transquant, extension,cropLeft,cropTop,displayWidth,displayHeight,intraDepth,betaOffset,tcOffset,strongSmoothing);
     }
 
     public record Weight(boolean lumaPresent, int lumaDelta, int lumaOffset, boolean chromaPresent,
