@@ -1,0 +1,284 @@
+--- a/licensing-server/api.mjs
++++ b/licensing-server/api.mjs
+@@ -3,12 +3,13 @@
+ import {createServer} from 'node:http';
+ import {CheckoutInProgress} from './checkout.mjs';
+ import {authenticatedIssuer} from './accounts.mjs';
++import {isAccountDeletionPreviewPath} from './account-deletion-preview.mjs';
+ // Membership states must be internally consistent before purchase decisions.
+ const validMembership = member => member && (member.active === true
+   ? ['LIFETIME','ACTIVE','EXPIRING','CANCELED','TRIALING','TRIAL_CANCELED'].includes(member.status)
+   : member.active === false && ['NONE','INACTIVE','EXPIRED','TRIAL_EXPIRED','TRIAL_ENDED'].includes(member.status));
+ // Loopback service only; production requires a trusted HTTPS gateway and shared abuse controls.
+-export function createAccountApi({accounts,issue,devices,checkout,checkoutStatus,trialCatalog,billingPortal,billingReceiver,stripeWebhookReceiver,readiness,maxConcurrent=4,requestsPerMinute=30,clock=Date.now}){
++export function createAccountApi({accounts,issue,devices,checkout,checkoutStatus,trialCatalog,billingPortal,billingReceiver,stripeWebhookReceiver,accountDeletionPreview,readiness,maxConcurrent=4,requestsPerMinute=30,clock=Date.now}){
+   const activate=authenticatedIssuer(accounts,issue);
+   let windowStart=clock(), used=0, active=0;
+   const server=createServer({requestTimeout:10000,headersTimeout:5000,maxHeaderSize:8192},async(req,res)=>{
+@@ -25,9 +26,11 @@
+     const path=req.url;
+     const billingPath=path==='/internal/sandbox-billing';
+     const stripePath=path===STRIPE_WEBHOOK_PATH;
++    const deletionPath=isAccountDeletionPreviewPath(path);
++    if(deletionPath&&!accountDeletionPreview)return send(404,{error:'not_found'});
+     if(stripePath&&!stripeWebhookReceiver)return send(404,{error:'not_found'});
+     if(billingPath&&!billingReceiver)return send(404,{error:'not_found'});
+-    if(!billingPath&&!stripePath&&!['/v1/register','/v1/login','/v1/logout','/v1/logout-all','/v1/activate','/v1/request-verification','/v1/verify','/v1/request-reset','/v1/reset','/v1/devices','/v1/devices/release','/v1/membership','/v1/account-summary','/v1/checkout','/v1/purchase-status','/v1/checkout-offers','/v1/manage-billing'].includes(path))return send(404,{error:'not_found'});
++    if(!billingPath&&!stripePath&&!deletionPath&&!['/v1/register','/v1/login','/v1/logout','/v1/logout-all','/v1/activate','/v1/request-verification','/v1/verify','/v1/request-reset','/v1/reset','/v1/devices','/v1/devices/release','/v1/membership','/v1/account-summary','/v1/checkout','/v1/purchase-status','/v1/checkout-offers','/v1/manage-billing'].includes(path))return send(404,{error:'not_found'});
+     if(req.headers['content-type']?.split(';')[0].trim().toLowerCase()!=='application/json')return send(415,{error:'content_type'});
+     active++;
+     try{
+@@ -61,6 +64,7 @@
+       }
+       if(path==='/v1/login'){const session=await accounts.login(body.email,body.password);return session?send(200,{token:session}):send(401,{error:'invalid_credentials'});}
+       if(!token)return send(401,{error:'unauthorized'});
++      if(deletionPath){const result=await accountDeletionPreview({path,token,body});return send(result.code,result.body);}
+       if(path==='/v1/logout'){await accounts.logout(token);return send(200,{status:'signed_out'});}
+       if(path==='/v1/logout-all'){
+         if(typeof accounts.logoutAll!=='function')return send(503,{error:'service_unavailable'});
+--- a/licensing-server/accounts.mjs
++++ b/licensing-server/accounts.mjs
+@@ -53,6 +53,17 @@
+       const a=await store.findId(session.accountId);
+       return a?.verified===true&&a.disabled===false?a.id:null;
+     },
++    // Internal reauthentication for a separately enabled synthetic-test preview; never creates a session.
++    async reauthenticate(token,password){
++      if(!validPassword(password))return null;
++      const accountId=await this.authenticate(token);if(!accountId)return null;
++      const a=await store.findId(accountId);if(!a||a.verified!==true||a.disabled!==false)return null;
++      const candidate=await kdf(password,Buffer.from(a.salt,'hex')),expected=Buffer.from(a.digest,'hex');
++      if(expected.length!==64||!timingSafeEqual(candidate,expected))return null;
++      const current=await store.findId(accountId);
++      if(!current||current.digest!==a.digest||current.salt!==a.salt||current.verified!==true||current.disabled!==false)return null;
++      return await this.authenticate(token)===accountId?accountId:null;
++    },
+     async logoutAll(token){
+       if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))return false;
+       return store.revokeAllFromSession(hashToken(token),clock());
+--- /dev/null
++++ b/licensing-server/account-deletion-preview.mjs
+@@ -0,0 +1,91 @@
++// Synthetic test-only request intake. No deletion, disable, cancellation, issuing, or provider mutation.
++// Deliberately not mounted by staging.mjs. Only explicitly allowlisted example.test fixtures.
++import {DatabaseSync} from 'node:sqlite';
++import {createHash,randomUUID} from 'node:crypto';
++import {privateBillingPath} from './private-billing-path.mjs';
++const PATHS=Object.freeze({prepare:'/internal/test/account-deletion/prepare',confirm:'/internal/test/account-deletion/confirm',status:'/internal/test/account-deletion/status',restore:'/internal/test/account-deletion/restore-status'});
++export const isAccountDeletionPreviewPath=path=>Object.values(PATHS).includes(path);
++const VERSION='synthetic-deletion-intake-v1',TTL=600;
++const tokenPattern=/^[a-f0-9]{64}$/,uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
++const accountPattern=/^[a-f0-9]{48}$/;
++const fixtureEmail=/^[^\s@]+@example\.test$/i;
++const disclosure='Synthetic test only. This confirms recording a deletion request for review, not account or data deletion. No account is disabled, no access is granted or removed, and no subscription is canceled. Billing cancellation is a separate action.';
++const result=(code,body)=>({code,body});
++const unauthorized=()=>result(401,{error:'unauthorized'});
++const invalid=()=>result(400,{error:'invalid_request'});
++const hashToken=t=>createHash('sha256').update(t).digest('hex');
++const exact=(body,keys)=>body&&typeof body==='object'&&!Array.isArray(body)&&Object.keys(body).sort().join(',')===[...keys].sort().join(',');
++export function openAccountDeletionPreview(path,{mode,syntheticAccountIds,accounts,membershipLookup,checkoutStatus,clock=()=>Math.floor(Date.now()/1000)}={}){
++ if(mode!=='synthetic-test-only'||!Array.isArray(syntheticAccountIds)||syntheticAccountIds.length<1||syntheticAccountIds.length>32||syntheticAccountIds.some(id=>typeof id!=='string'||!accountPattern.test(id))||new Set(syntheticAccountIds).size!==syntheticAccountIds.length||typeof accounts?.reauthenticate!=='function'||typeof membershipLookup!=='function'||typeof checkoutStatus!=='function')throw Error('Synthetic deletion preview configuration required');
++ const allowed=new Set(syntheticAccountIds),db=new DatabaseSync(privateBillingPath(path));
++ function now(){const n=clock();if(!Number.isSafeInteger(n)||n<=0||n>999999999999-TTL)throw Error('Invalid preview clock');return n;}
++ try{
++  db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
++  // Refuse configuration pointing at non-fixture accounts before creating tables.
++  const fixture=db.prepare('SELECT email FROM accounts WHERE id=?');
++  for(const id of allowed)if(!fixtureEmail.test(fixture.get(id)?.email??''))throw Error('Synthetic fixture required');
++  db.exec(`CREATE TABLE IF NOT EXISTS synthetic_account_deletion_requests(
++    accountId TEXT PRIMARY KEY REFERENCES accounts(id), requestId TEXT NOT NULL UNIQUE,
++    termsVersion TEXT NOT NULL, preparedAt INTEGER NOT NULL, expiresAt INTEGER NOT NULL, confirmedAt INTEGER,
++    CHECK(expiresAt>preparedAt), CHECK(confirmedAt IS NULL OR (confirmedAt>=preparedAt AND confirmedAt<expiresAt)));`);
++  const active=db.prepare('SELECT a.id,a.email FROM sessions s JOIN accounts a ON a.id=s.accountId WHERE s.hash=? AND s.expires>? AND a.verified=1 AND a.disabled=0');
++  const lookup=db.prepare('SELECT * FROM synthetic_account_deletion_requests WHERE accountId=?');
++  const insert=db.prepare(`INSERT INTO synthetic_account_deletion_requests(accountId,requestId,termsVersion,preparedAt,expiresAt,confirmedAt)
++   VALUES(?,?,?,?,?,NULL) ON CONFLICT(accountId) DO UPDATE SET requestId=excluded.requestId,termsVersion=excluded.termsVersion,preparedAt=excluded.preparedAt,expiresAt=excluded.expiresAt,confirmedAt=NULL
++   WHERE synthetic_account_deletion_requests.confirmedAt IS NULL AND synthetic_account_deletion_requests.expiresAt<=excluded.preparedAt`);
++  const confirm=db.prepare('UPDATE synthetic_account_deletion_requests SET confirmedAt=? WHERE accountId=? AND requestId=? AND termsVersion=? AND confirmedAt IS NULL AND preparedAt<=? AND expiresAt>?');
++  function identity(token,time){if(typeof token!=='string'||!tokenPattern.test(token))return null;const a=active.get(hashToken(token),time);return a&&allowed.has(a.id)&&fixtureEmail.test(a.email)?a.id:null;}
++  function transaction(fn){db.exec('BEGIN IMMEDIATE');try{const value=fn();db.exec('COMMIT');return value;}catch(e){db.exec('ROLLBACK');throw e;}}
++  function state(row,time){
++   const base={mode:'synthetic-test-only',deletionPerformed:false,accountDisabled:false,subscriptionCanceled:false,grantsEnabled:false};
++   if(!row)return {...base,status:'NO_REQUEST'};
++   if(row.confirmedAt!==null&&time<row.confirmedAt)throw Error('Preview clock moved backwards');
++   if(row.confirmedAt!==null)return {...base,status:'REQUEST_RECORDED_TEST_ONLY',requestId:row.requestId,confirmedAt:row.confirmedAt};
++   if(time<row.preparedAt||time>=row.expiresAt)return {...base,status:'CONFIRMATION_EXPIRED'};
++   return {...base,status:'CONFIRMATION_REQUIRED',requestId:row.requestId,termsVersion:row.termsVersion,expiresAt:row.expiresAt,disclosure};
++  }
++  async function handle({path,token,body}){
++   if(!isAccountDeletionPreviewPath(path))return result(404,{error:'not_found'});
++   try{
++    const time=now(),id=identity(token,time);if(!id)return unauthorized();
++    if(path===PATHS.prepare){
++     if(!exact(body,[]))return invalid();
++     return transaction(()=>{
++      const current=now();if(identity(token,current)!==id)return unauthorized();
++      const old=lookup.get(id);
++      if(old&&current<old.preparedAt)return result(503,{error:'preview_unavailable'});
++      if(!old||old.confirmedAt===null&&current>=old.expiresAt)insert.run(id,randomUUID(),VERSION,current,current+TTL);
++      return result(200,state(lookup.get(id),current));
++     });
++    }
++    if(path===PATHS.confirm){
++     if(!exact(body,['requestId','termsVersion','accepted','password'])||typeof body.requestId!=='string'||!uuid.test(body.requestId)||body.termsVersion!==VERSION||body.accepted!==true||typeof body.password!=='string')return invalid();
++     // Do not reauthenticate unrelated/expired challenge. No account ID supplied by client.
++     const prior=lookup.get(id);
++     if(!prior||prior.requestId!==body.requestId||prior.termsVersion!==VERSION||time<prior.preparedAt||prior.confirmedAt===null&&time>=prior.expiresAt)return result(409,{error:'confirmation_unavailable'});
++     if(await accounts.reauthenticate(token,body.password)!==id)return unauthorized();
++     return transaction(()=>{
++      const current=now();if(identity(token,current)!==id)return unauthorized();
++      const row=lookup.get(id);
++      if(!row||row.requestId!==body.requestId||row.termsVersion!==VERSION||current<row.preparedAt||row.confirmedAt===null&&current>=row.expiresAt)return result(409,{error:'confirmation_unavailable'});
++      if(row.confirmedAt===null&&confirm.run(current,id,body.requestId,VERSION,current,current).changes!==1)throw Error('Confirmation conflict');
++      return result(200,state(lookup.get(id),current));
++     });
++    }
++    if(!exact(body,[]))return invalid();
++    // Deletion request tracking remains available during billing/checkout outages.
++    if(path===PATHS.status)return result(200,state(lookup.get(id),time));
++    const member=await membershipLookup(id);
++    const activeStates=['LIFETIME','ACTIVE','EXPIRING','CANCELED','TRIALING','TRIAL_CANCELED'],inactive=['NONE','INACTIVE','EXPIRED','TRIAL_EXPIRED','TRIAL_ENDED'];
++    if(!member||!(member.active===true&&activeStates.includes(member.status)||member.active===false&&inactive.includes(member.status)))return result(503,{error:'preview_unavailable'});
++    // Report existing access without depending on ability to create a new checkout.
++    const checkout=member.active?null:await checkoutStatus(id);
++    const current=now();if(identity(token,current)!==id)return unauthorized();
++    if(!member.active&&(!checkout||!['NO_RECENT_CHECKOUT','PREPARING','LINK_ISSUED'].includes(checkout.status)))return result(503,{error:'preview_unavailable'});
++    return result(200,{...state(lookup.get(id),current),restoreStatus:member.active?'REPORTED_ACTIVE_RESTORE_SEPARATELY':checkout.status==='NO_RECENT_CHECKOUT'?'NO_ACTIVE_MEMBERSHIP':'CHECKOUT_NOT_CONFIRMED',membershipStatus:member.status,
++      restorePerformed:false,licenseIssued:false,providerActionPerformed:false});
++   }catch{return result(503,{error:'preview_unavailable'});}
++  }
++  return Object.freeze({handle,close:()=>db.close()});
++ }catch(e){db.close();throw e;}
++}
+--- /dev/null
++++ b/licensing-server/account-deletion-preview.test.mjs
+@@ -0,0 +1,129 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {mkdtempSync,rmSync} from 'node:fs';
++import {join} from 'node:path';
++import {tmpdir} from 'node:os';
++import {DatabaseSync} from 'node:sqlite';
++import {createAccounts} from './accounts.mjs';
++import {openAccountStore} from './sqlite-store.mjs';
++import {openBillingStore} from './billing.mjs';
++import {createAccountApi} from './api.mjs';
++import {openAccountDeletionPreview} from './account-deletion-preview.mjs';
++const root='/internal/test/account-deletion/',password='synthetic long password 1';
++async function setup(){
++ const dir=mkdtempSync(join(tmpdir(),'elite-deletion-intake-')),path=join(dir,'db');
++ let time=1800000000,issueCalls=0;
++ const clock=()=>time,store=openAccountStore(path),accounts=createAccounts({store,clock});
++ for(const email of ['first@example.test','second@example.test','unlisted@example.test','outside@example.org']){
++  assert.equal(await accounts.register(email,password),true);store.markVerified(store.findEmail(email).id);
++ }
++ const a=store.findEmail('first@example.test').id,b=store.findEmail('second@example.test').id,outside=store.findEmail('outside@example.org').id;
++ const token=await accounts.login('first@example.test',password),second=await accounts.login('second@example.test',password),unlisted=await accounts.login('unlisted@example.test',password);
++ const billing=openBillingStore(path,{clock,maxDevices:2});
++ const options={mode:'synthetic-test-only',syntheticAccountIds:[a,b],accounts,membershipLookup:id=>billing.membership(id),checkoutStatus:id=>store.checkoutStatus({accountId:id,now:time*1000}),clock};
++ let preview,api,port;
++ function issue(){issueCalls++;assert.fail('Preview must never issue a license');}
++ async function start({enabled=true,config={}}={}){
++  if(enabled)preview=openAccountDeletionPreview(path,{...options,...config});
++  api=createAccountApi({accounts,devices:billing,issue,accountDeletionPreview:preview?.handle,requestsPerMinute:100});
++  port=(await api.listen()).port;
++ }
++ async function stop(){await api?.close();preview?.close();api=null;preview=null;}
++ async function call(route,body={},auth=token){
++  const r=await fetch('http://127.0.0.1:'+port+root+route,{method:'POST',headers:{'Content-Type':'application/json',...(auth?{Authorization:'Bearer '+auth}:{})},body:JSON.stringify(body)});return {code:r.status,body:await r.json()};
++ }
++ function countRows(){
++  const db=new DatabaseSync(path,{readOnly:true});
++  try{return Object.fromEntries(['accounts','sessions','account_challenges','billing_events','billing_state','license_devices','checkout_reservations','admin_audit','synthetic_account_deletion_requests'].map(name=>[name,db.prepare('SELECT COUNT(*) AS n FROM '+name).get().n]));}finally{db.close();}
++ }
++ function inspect(){const db=new DatabaseSync(path,{readOnly:true});try{return db.prepare('SELECT * FROM synthetic_account_deletion_requests ORDER BY accountId').all();}finally{db.close();}}
++ return {dir,path,a,b,outside,token,second,unlisted,store,billing,accounts,clock,options,start,stop,call,countRows,inspect,get issueCalls(){return issueCalls;},advance(n){time+=n;},async close(){await stop();billing.close();store.close();rmSync(dir,{recursive:true,force:true});}};
++}
++const confirm=(prepared,overrides={})=>({requestId:prepared.requestId,termsVersion:prepared.termsVersion,accepted:true,password,...overrides});
++const unchanged=body=>{for(const key of ['deletionPerformed','accountDisabled','subscriptionCanceled','grantsEnabled'])assert.equal(body[key],false,key);};
++test('route disabled by default, explicit synthetic account allowlist and mode, malformed and unauthorized never record',async()=>{
++ const t=await setup();
++ try{
++  assert.throws(()=>openAccountDeletionPreview(t.path,{...t.options,mode:'live'}));
++  assert.throws(()=>openAccountDeletionPreview(t.path,{...t.options,syntheticAccountIds:[t.outside]}));
++  assert.throws(()=>openAccountDeletionPreview(t.path,{...t.options,syntheticAccountIds:[t.a,t.a]}));
++  await t.start({enabled:false});
++  for(const route of ['prepare','confirm','status','restore-status'])assert.equal((await t.call(route)).code,404);
++  await t.stop();await t.start();
++  for(const route of ['prepare','confirm','status','restore-status']){
++   assert.equal((await t.call(route,{},null)).code,401);
++   assert.equal((await t.call(route,{},t.unlisted)).code,401);
++   assert.equal((await t.call(route,{},'f'.repeat(64))).code,401);
++  }
++  assert.equal((await t.call('prepare',{accountId:t.b})).code,400);
++  assert.equal((await t.call('status',{accountId:t.b})).code,400);
++  assert.equal(t.inspect().length,0);assert.equal(t.issueCalls,0);
++ }finally{await t.close();}
++});
++test('fresh credential confirmation, cross-account and stale/invalid terms rejection; durable idempotent request without data/entitlement mutation',async()=>{
++ const t=await setup();
++ try{
++  await t.start();
++  const before=t.countRows(),beforeMember=t.billing.membership(t.a),p=await t.call('prepare');
++  assert.equal(p.code,200);assert.equal(p.body.status,'CONFIRMATION_REQUIRED');assert.match(p.body.disclosure,/not account or data deletion/);assert.match(p.body.disclosure,/no subscription is canceled/);unchanged(p.body);
++  assert.deepEqual(await t.call('prepare'),p);
++  const first=p.body;
++  assert.equal((await t.call('confirm',confirm(first,{accepted:false}))).code,400);
++  assert.equal((await t.call('confirm',confirm(first,{accepted:'true'}))).code,400);
++  assert.equal((await t.call('confirm',confirm(first,{termsVersion:'old'}))).code,400);
++  assert.equal((await t.call('confirm',confirm(first,{accountId:t.b}))).code,400);
++  assert.equal((await t.call('confirm',confirm(first,{password:'incorrect password test'}))).code,401);
++  assert.equal((await t.call('confirm',confirm(first),t.second)).code,409);
++  assert.equal(t.inspect()[0].confirmedAt,null);
++  t.advance(601);assert.equal((await t.call('confirm',confirm(first))).code,409);
++  assert.equal((await t.call('status')).body.status,'CONFIRMATION_EXPIRED');
++  const retry=(await t.call('prepare')).body;assert.notEqual(retry.requestId,first.requestId);
++  assert.equal((await t.call('confirm',confirm(first))).code,409);
++  t.advance(5);
++  const yes=await t.call('confirm',confirm(retry));assert.equal(yes.code,200);assert.equal(yes.body.status,'REQUEST_RECORDED_TEST_ONLY');unchanged(yes.body);
++  assert.deepEqual(await t.call('confirm',confirm(retry)),yes);assert.deepEqual(await t.call('prepare'),yes);
++  const rows=t.inspect();assert.equal(rows.length,1);assert.equal(rows[0].accountId,t.a);assert.equal(rows[0].confirmedAt,t.clock());
++  assert.doesNotMatch(JSON.stringify(rows),/synthetic long password|first@example.test/);
++  await t.stop();await t.start();
++  assert.deepEqual(await t.call('confirm',confirm(retry)),yes);assert.deepEqual(await t.call('prepare'),yes);
++  const status=await t.call('restore-status');assert.equal(status.body.restoreStatus,'NO_ACTIVE_MEMBERSHIP');assert.equal(status.body.restorePerformed,false);assert.equal(status.body.licenseIssued,false);
++  assert.equal((await t.call('status',{},t.second)).body.status,'NO_REQUEST');
++  assert.deepEqual(t.billing.membership(t.a),beforeMember);assert.deepEqual(await t.accounts.authenticate(t.token),t.a);
++  assert.deepEqual(t.countRows(),{...before,synthetic_account_deletion_requests:1});
++  assert.equal(t.issueCalls,0);
++ }finally{await t.close();}
++});
++test('confirmed request never cancels, disables or changes active/canceled trial, or grants pending/expired restore; revoked session fails',async()=>{
++ const t=await setup();
++ try{
++  const start=t.clock(),end=start+14*86400;
++  t.billing.record({mode:'sandbox',id:'trial-fixture',accountId:t.a,revision:1,kind:'SUBSCRIPTION',active:true,paidUntil:0,phase:'TRIALING',trialStartedAt:start,trialEndsAt:end,autoRenew:false});
++  await t.start();const before=t.countRows(),member=t.billing.membership(t.a);
++  const p=(await t.call('prepare')).body;const y=await t.call('confirm',confirm(p));unchanged(y.body);
++  const status=(await t.call('restore-status')).body;assert.equal(status.restoreStatus,'REPORTED_ACTIVE_RESTORE_SEPARATELY');assert.equal(status.membershipStatus,'TRIAL_CANCELED');assert.equal(status.providerActionPerformed,false);
++  assert.deepEqual(t.billing.membership(t.a),member);assert.equal(t.store.findId(t.a).disabled,false);
++  await t.stop();await t.start({config:{checkoutStatus:async()=>{throw Error('checkout outage');}}});
++  assert.equal((await t.call('restore-status')).body.restoreStatus,'REPORTED_ACTIVE_RESTORE_SEPARATELY');
++  assert.equal((await t.call('restore-status',{},t.second)).code,503);
++  assert.equal((await t.call('status')).body.status,'REQUEST_RECORDED_TEST_ONLY');
++  await t.stop();await t.start();
++  const pending=await t.store.reserveCheckout({accountId:t.b,plan:'LIFETIME',reservation:'test',now:t.clock()*1000,until:t.clock()*1000+50000,maxRecent:20});assert.equal(pending.acquired,true);
++  const b=(await t.call('restore-status',{},t.second)).body;assert.equal(b.restoreStatus,'CHECKOUT_NOT_CONFIRMED');assert.equal(b.licenseIssued,false);
++  t.advance(14*86400); // Sessions independently expire; sign in again, no new account.
++  const refreshed=await t.accounts.login('first@example.test',password);
++  assert.equal((await t.call('status')).code,401);
++  const expired=(await t.call('restore-status',{},refreshed)).body;assert.equal(expired.restoreStatus,'NO_ACTIVE_MEMBERSHIP');assert.equal(expired.membershipStatus,'TRIAL_EXPIRED');assert.equal(expired.status,'REQUEST_RECORDED_TEST_ONLY');
++  await t.accounts.logout(refreshed);assert.equal((await t.call('status',{},refreshed)).code,401);
++  assert.equal(t.countRows().billing_events,before.billing_events);assert.equal(t.countRows().license_devices,before.license_devices);assert.equal(t.issueCalls,0);
++ }finally{await t.close();}
++});
++test('DB or membership failure returns generic unavailable without confirming, and reauthentication revocation cannot race write',async()=>{
++ const t=await setup();
++ try{
++  await t.start({config:{membershipLookup:async()=>{throw Error('sensitive SQL backend failure');}}});
++  const p=(await t.call('prepare')).body;assert.deepEqual(await t.call('status'),{code:200,body:p});assert.deepEqual(await t.call('restore-status'),{code:503,body:{error:'preview_unavailable'}});
++  await t.stop();
++  await t.start({config:{accounts:{reauthenticate:async(token,pw)=>{const id=await t.accounts.reauthenticate(token,pw);await t.accounts.logout(token);return id;}}}});
++  assert.equal((await t.call('confirm',confirm(p))).code,401);assert.equal(t.inspect()[0].confirmedAt,null);assert.equal(t.issueCalls,0);
++ }finally{await t.close();}
++});
