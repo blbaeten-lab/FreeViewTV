@@ -1,0 +1,19 @@
+LIBRARY elite_original_engine
+EXPORTS
+    elite_hevc_inverse_transform
+    elite_hevc_motion_predict
+    elite_hevc_motion_bipredict
+    elite_hevc_motion_weighted
+    elite_hevc_sao_plane
+    elite_hevc_sao_grid
+    elite_hevc_deblock_luma_edge
+    elite_hevc_deblock_chroma_edge
+    elite_hevc_intra_references
+    elite_hevc_intra_predict
+    elite_hevc_intra_predict_filtered
+    elite_cabac_reset
+    elite_cabac_init_context
+    elite_cabac_init_mn
+    elite_cabac_decision
+    elite_cabac_bypass
+    elite_cabac_terminate

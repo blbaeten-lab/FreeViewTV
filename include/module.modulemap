@@ -1,0 +1,17 @@
+module EliteOriginalMath {
+  header "elite_original_math.h"
+  export *
+}
+module EliteOriginalMotion {
+  header "elite_original_motion.h"
+  export *
+}
+module EliteOriginalLoopfilter {
+  header "elite_original_loopfilter.h"
+  export *
+}
+module EliteOriginalIntra {
+  header "elite_original_intra.h"
+  export *
+}
+module EliteOriginalCabac { header "elite_original_cabac.h" export * }

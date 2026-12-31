@@ -1,0 +1,12 @@
+# Elite original R175 shared decoder math engine, validation only
+
+One C ABI shared library, 17 exported functions from five unchanged original portable components: inverse transform, unidirectional/bidirectional/weighted motion interpolation, SAO and deblock edge math, intra references/planar/DC/angular filtering, and bounded CABAC arithmetic. No algorithm changed, no external codec, no JNI dependency in the shared library. Existing module C/header bytes, independent exact Java oracle and per-module C/Swift tests retained. The umbrella header `include/elite_original_engine.h` exposes all five families; Swift may import the five original Clang modules from the single modulemap. Windows exports are listed in a .def, no source modifications. ABI ownership and bounds remain as documented by each unchanged header.
+
+`tools/validate.py` reconstructs all five checksum-pinned integer fixtures, builds a single dynamic library, confirms exactly 17 exports and each test executable's dynamic dependency, and checks existing exact oracle counts and hashes. The unified smoke chains real CABAC decision into intra prediction, zero coefficient inverse transform/reconstruction, motion prediction and SAO pass-through in both bit depths. macOS additionally repeats every existing Swift ABI reference suite and the combined Swift smoke against that same dylib. Linux also rebuilds a separate sanitizer-instrumented single library and repeats all C reference tests with it. Native workflow is manual, branch guarded, artifact evidence only.
+
+This is a packaging milestone for bounded original decoder components, not a full HEVC parser, frame decoder, demuxer, A/V pipeline, hardware or full cross-platform player. No application integration, production deployment or physical-device claims. No fixture media, user data or generated vectors in the code-only package.
+
+
+For a consumer-only Linux build without Java: `cc -std=c11 -O2 -fPIC -shared -Iinclude src/*.c -o libelite_original_engine.so`. For Windows and macOS, the native compiler and exact dynamic-link recipes are in the validation script; the library is independent of Java (Java is used only to recreate test vectors).
+
+Private real-synthetic local trace replay also linked both optimized and instrumented shared libraries: loopfilter R93/R94 (36/892 records; 73,728/101,120 samples), intra R99/R106 (264/288 records; 98,304/147,456 predictions), and CABAC R99/R106 (12/16 payloads; 6,830/22,688 bins). Existing exact reference digests all matched. Actual trace files are not included.

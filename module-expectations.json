@@ -1,0 +1,42 @@
+{
+  "math": {
+    "source_pins_sha256": "f350c64078eca21409eb16133550e835aecb015777f88c40e02c95e4bd362d9b",
+    "vector_sha256": "571deecfa13a84cb3edc5909df8420d33d21a2e7c05d18fdd0125f201b2220ed",
+    "fnv": "64232c972d9fef84",
+    "generator": "GenerateOriginalMathVectors",
+    "swift": "SwiftReference.swift",
+    "exact_count": "3200"
+  },
+  "motion": {
+    "source_pins_sha256": "7ab1d26a96abd7cb0b8e300f330caeb061b2e5d6514cac2568ba940994a9db17",
+    "vector_sha256": "5fa2782edb0ca7496c2821c1ab723d6d28349ec22ad78cb31fd2121e529d9138",
+    "fnv": "6b0d4ff332b21afd",
+    "generator": "GenerateMotionVectors",
+    "swift": "SwiftMotionReference.swift",
+    "exact_count": "80064"
+  },
+  "loopfilter": {
+    "source_pins_sha256": "dd4f243bb3a15426b4f7623bda1e612f012fbf89cd42aee7beb3ed5d489bbbc1",
+    "vector_sha256": "9e43d19ee6cbb4004e5a0f8e49560eb19881838fddb522216a9149932a157fc7",
+    "fnv": "395c59dc15925f45",
+    "generator": "GenerateLoopFilterVectors",
+    "swift": "SwiftLoopfilterReference.swift",
+    "exact_count": "7742"
+  },
+  "intra": {
+    "source_pins_sha256": "426f4d726688d77d65ee63f479d05a5663ce5bfb402285e1fc79a67441d6b91c",
+    "vector_sha256": "e4d8a69685415b2939aa996f495347c8996170d8fd89a7c8dba223d25e1b7542",
+    "fnv": "78358407587f8b0c",
+    "generator": "GenerateIntraVectors",
+    "swift": "SwiftIntraReference.swift",
+    "exact_count": "12880"
+  },
+  "cabac": {
+    "source_pins_sha256": "87df7f40b292dfd05d0a6baa636fec9131ee5aa1abb73e2f2c44684919f1d24b",
+    "vector_sha256": "fa1b83fa642f4f66a07ab102ca912361e001dc0a4d8dbeb29f1c8f12d601788d",
+    "fnv": "86c5238a06395f36",
+    "generator": "GenerateCabacVectors",
+    "swift": "SwiftCabacReference.swift",
+    "exact_count": "66562"
+  }
+}
