@@ -21,7 +21,7 @@ public final class OriginalPacket4364R179Test{
     while(!pipe.ended())check(pipe.pump(4000000,8,sink)>0||pipe.ended(),"bounded replay");
     check(pcm[0]==4800*ch&&video[0]==3,"actual exact replay");total+=pcm[0];
     byte[] bad=track.codecPrivate.clone();bad[12]^=1;var malformed=new MatroskaDemuxer.Track(2,2,"A_MS/ACM",bad,0,8000,ch,bits);check(!OriginalPacketAudio.supports(malformed),"bad block alignment rejected");
-    if(codec.startsWith("ext"))for(int ix:new int[]{18,20,24,32}){bad=track.codecPrivate.clone();bad[ix]^=1;malformed=new MatroskaDemuxer.Track(2,2,"A_MS/ACM",bad,0,8000,ch,bits);check(!OriginalPacketAudio.supports(malformed),"bad valid bits, mask or subformat rejected");}
+    if(codec.startsWith("ext"))for(int ix:new int[]{18,20,24,32}){bad=track.codecPrivate.clone();if(ix==18){bad[18]=0;bad[19]=0;}else bad[ix]^=1;malformed=new MatroskaDemuxer.Track(2,2,"A_MS/ACM",bad,0,8000,ch,bits);check(!OriginalPacketAudio.supports(malformed),"bad valid bits, mask or subformat rejected");}
     if(bits>8||ch>1)try{OriginalPacketAudio.decode(track,new byte[1]);throw new AssertionError("partial frame accepted");}catch(IllegalArgumentException ok){}
     if(codec.equals("f32")||codec.equals("extf32")){byte[] nan=new byte[ch*4];java.nio.ByteBuffer.wrap(nan).order(java.nio.ByteOrder.LITTLE_ENDIAN).putFloat(Float.NaN);try{OriginalPacketAudio.decode(track,nan);throw new AssertionError("NaN accepted");}catch(IllegalArgumentException ok){}}
    }
