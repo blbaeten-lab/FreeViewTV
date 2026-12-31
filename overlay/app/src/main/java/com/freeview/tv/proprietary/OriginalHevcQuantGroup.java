@@ -1,14 +1,34 @@
 package com.freeview.tv.proprietary;
 import java.io.IOException;
-/** Restricted depth-zero QG (one coding-tree block). With a single independent
- * slice, no tiles/WPP, QG neighbors are outside that CTU, so prediction is the
- * preceding QG QP (or slice initial QP). First coded TU signals delta once. */
+/** Restricted short-term QG: depth 0 per CTU; depth 1 for 16x16 CTU with 8x8 minimum CU.
+ * One independent slice, no tiles or wavefront. Depth-one neighbors inside
+ * the CTU supply actual previously decoded QP; other neighbors use prior QG. */
 final class OriginalHevcQuantGroup {
- private final boolean enabled;private final int depth,context;private int qp,coded,changed;private boolean done;
- OriginalHevcQuantGroup(boolean enabled,int sliceQp,int depth,int context){this.enabled=enabled;this.qp=sliceQp;this.depth=depth;this.context=context;}
+ private final boolean enabled;private final int depth,context,qgDepth,ctu,min,w,h,cols,sliceQp;private final int[] map;
+ private int qp,previous,coded,changed;private boolean done;private boolean anyCoded;
+ OriginalHevcQuantGroup(boolean enabled,int sliceQp,int depth,int context){this(enabled,sliceQp,depth,context,0,0,0,0,0);}
+ OriginalHevcQuantGroup(boolean enabled,int sliceQp,int depth,int context,int qgDepth,int ctu,int min,int w,int h){
+  this.enabled=enabled;this.qp=this.previous=this.sliceQp=sliceQp;this.depth=depth;this.context=context;this.qgDepth=qgDepth;this.ctu=ctu;this.min=min;this.w=w;this.h=h;this.cols=min>0?w/min:0;
+  if(enabled&&qgDepth!=0&&!supported(qgDepth,ctu,min))throw new IllegalArgumentException("unsupported QG depth");
+  map=enabled&&qgDepth==1?new int[cols*(h/min)]:null;if(map!=null)java.util.Arrays.fill(map,Integer.MIN_VALUE);
+ }
+ static boolean supported(int qgDepth,int ctu,int min){return qgDepth==0||qgDepth==1&&ctu==16&&min==8;}
  boolean enabled(){return enabled;}int qp(){return qp;}int coded(){return coded;}int changed(){return changed;}
- void begin(){done=false;}
+ void begin(){if(qgDepth==0)done=false;}
+ void beginCu(int x,int y,int n)throws IOException{
+  if(map==null)return;
+  if(x<0||y<0||n<min||x+n>w||y+n>h||(x|min|y|n)%min!=0)throw new IOException("invalid QG CU geometry");
+  int pred=anyCoded?previous:sliceQp,idx=y/min*cols+x/min;
+  int a=x%ctu==0?pred:map[idx-1],b=y%ctu==0?pred:map[idx-cols];
+  if(a==Integer.MIN_VALUE||b==Integer.MIN_VALUE)throw new IOException("unavailable interior QG neighbor");
+  qp=(a+b+1)>>1;done=false;
+ }
+ void endCu(int x,int y,int n){
+  if(map==null)return;
+  for(int row=y/min;row<(y+n)/min;row++)java.util.Arrays.fill(map,row*cols+x/min,row*cols+(x+n)/min,qp);
+  previous=qp;
+ }
  void resolve(OriginalHevcContextBank bank,boolean residual)throws IOException{
-  if(enabled&&residual&&!done){int old=qp;qp=OriginalHevcIdrResidual.deltaQp(bank,qp,depth,context);coded++;if(qp!=old)changed++;done=true;}
+  if(enabled&&residual&&!done){int old=qp;qp=OriginalHevcIdrResidual.deltaQp(bank,qp,depth,context);coded++;if(qp!=old)changed++;done=true;anyCoded=true;}
  }
 }

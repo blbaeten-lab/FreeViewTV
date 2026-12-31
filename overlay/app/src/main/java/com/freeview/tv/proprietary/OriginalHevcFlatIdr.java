@@ -8,14 +8,14 @@ public final class OriginalHevcFlatIdr {
  public static Result decodeWithStats(byte[] sps,byte[] pps,byte[] nal)throws IOException {
   var s=OriginalHevcIdrSlice.parse(sps,pps,nal);
   if(!s.singleFlatCu&&!s.variableCuAllowed)throw new IOException("unsupported flat IDR format");
-  var parameters=OriginalHevcInterHeader.parameters(sps,pps);if(parameters.qpDelta()&&parameters.qpDeltaDepth()!=0)throw new IOException("unsupported intra QG depth");
+  var parameters=OriginalHevcInterHeader.parameters(sps,pps);if(parameters.qpDelta()&&!OriginalHevcQuantGroup.supported(parameters.qpDeltaDepth(),parameters.ctuSize(),parameters.minCbSize()))throw new IOException("unsupported intra QG depth");
   boolean strong=parameters.strongSmoothing();
   int[] init=OriginalHevcIdrResidual.init();int merge=init.length,type=merge+1,split=merge+2,transformCtx=split+3,cbDepth1=transformCtx+3,lumaDepth1=cbDepth1+3;int skipCtx=init.length+12;init=java.util.Arrays.copyOf(init,init.length+14);init[skipCtx]=init[skipCtx+1]=139;init[merge]=153;init[type]=200;init[split]=139;init[split+1]=141;init[split+2]=157;init[transformCtx]=153;init[transformCtx+1]=138;init[transformCtx+2]=138;init[cbDepth1]=138;init[cbDepth1+1]=182;init[cbDepth1+2]=154;init[lumaDepth1]=111;
   var b=new OriginalHevcContextBank(s.arithmetic(),init,s.qp);
   OriginalHevcSaoPicture sao=s.saoLuma||s.saoChroma?new OriginalHevcSaoPicture(s.width,s.height,s.ctuSize,s.depth,s.saoLuma,s.saoChroma,b,merge,type):null;
   int min=s.minCuSize,cols=s.width/min,rows=s.height/min;int modeCols=s.width/4;boolean[] verticalEdges=new boolean[modeCols*(s.height/4)],horizontalEdges=new boolean[verticalEdges.length];int[] modes=new int[modeCols*(s.height/4)],qps=new int[cols*rows],depths=new int[cols*rows];java.util.Arrays.fill(depths,-1);java.util.Arrays.fill(modes,1);
   var planes=new OriginalHevcIntraPicture[]{new OriginalHevcIntraPicture(s.width,s.height,s.depth),new OriginalHevcIntraPicture(s.width/2,s.height/2,s.depth),new OriginalHevcIntraPicture(s.width/2,s.height/2,s.depth)};
-  final int splitCtx=split;var qg=new OriginalHevcQuantGroup(s.cuQpDelta,s.qp,s.depth,119);
+  final int splitCtx=split;var qg=new OriginalHevcQuantGroup(s.cuQpDelta,s.qp,s.depth,119,parameters.qpDeltaDepth(),s.ctuSize,s.minCuSize,s.width,s.height);
   class Reader{
    int qp=s.qp,splits,small,large,tiny,directional,horizontal,vertical,transformSplits,forcedTransforms,optionalTransforms,fourTransforms,fourCoded,fourChromaCoded,nxnPartitions;
    int depth(int x,int y){return x<0||y<0||x>=cols||y>=rows?-1:depths[y*cols+x];}
@@ -25,7 +25,7 @@ public final class OriginalHevcFlatIdr {
     if(n>min&&(edge||b.decision(splitCtx+(depth(cx-1,cy)>d?1:0)+(depth(cx,cy-1)>d?1:0))==1)){
      splits++;int half=n/2;node(x,y,half,d+1);node(x+half,y,half,d+1);node(x,y+half,half,d+1);node(x+half,y+half,half,d+1);return;
     }
-    if(edge)throw new IOException("partial minimum IDR CU");
+    if(edge)throw new IOException("partial minimum IDR CU");qg.beginCu(x,y,n);qp=qg.qp();
     if(n==64)throw new IOException("unsplit 64x64 intra CU requires unsupported transform tree");
     boolean nxn=n==min&&b.decision(0)!=1;if(nxn&&n!=8)throw new IOException("unsupported minimum NxN intra partition");
     if(n==8)tiny++;else if(n==16)small++;else large++;
@@ -47,7 +47,7 @@ public final class OriginalHevcFlatIdr {
      int mode=b.lumaMode(modeLeft(x,y),modeAbove(x,y),1),chroma=chromaMode(mode);
      fillMode(x,y,n,mode);transformTree(x,y,n,mode,chroma,0,true,true);
     }
-    for(int j=cy;j<cy+n/min;j++)for(int i=cx;i<cx+n/min;i++){int z=j*cols+i;if(depths[z]>=0)throw new IOException("overlapping IDR CU");depths[z]=d;qps[z]=qp;}
+    for(int j=cy;j<cy+n/min;j++)for(int i=cx;i<cx+n/min;i++){int z=j*cols+i;if(depths[z]>=0)throw new IOException("overlapping IDR CU");depths[z]=d;qps[z]=qp;}qg.endCu(x,y,n);
    }
    int modeLeft(int x,int y){return x==0?1:modes[(y/4)*modeCols+x/4-1];}
    int modeAbove(int x,int y){return y%s.ctuSize==0?1:modes[(y/4-1)*modeCols+x/4];}

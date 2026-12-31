@@ -19,7 +19,7 @@ public final class OriginalHevcNonResidualP {
     private static Result decode(OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int poc,OriginalHevcInterSequence sequence,boolean allowResidual)throws IOException{
         if(p==null||h==null||sequence==null||h.sliceType()!=1||h.l0Count()<1||h.l0Count()>16||h.l1Count()!=0||!h.l1Modification().isEmpty()
                 ||(p.profileIdc()!=1&&p.profileIdc()!=2)||(p.depth()!=8&&p.depth()!=10)||h.maxMergeCandidates()<1||h.maxMergeCandidates()>5
-                ||(h.temporal()&&!h.collocatedL0())||h.cabacInit()||((h.saoLuma()||h.saoChroma())&&!allowResidual)||(!h.deblockDisabled()&&(!allowResidual||p.chromaOffsets()))||p.qpDelta()&&(!allowResidual||p.qpDeltaDepth()!=0)||p.overrideDeblock()
+                ||(h.temporal()&&!h.collocatedL0())||h.cabacInit()||((h.saoLuma()||h.saoChroma())&&!allowResidual)||(!h.deblockDisabled()&&(!allowResidual||p.chromaOffsets()))||p.qpDelta()&&(!allowResidual||!OriginalHevcQuantGroup.supported(p.qpDeltaDepth(),p.ctuSize(),p.minCbSize()))||p.overrideDeblock()
                 ||p.transquantBypass()||(h.nalType()!=0&&h.nalType()!=1)||p.pocBits()<4||p.pocBits()>16||Math.floorMod(poc,1<<p.pocBits())!=h.pocLsb())
             throw new IOException("unsupported explicit P configuration");
         int[] modification=h.l0Modification().isEmpty()?null:h.l0Modification().stream().mapToInt(Integer::intValue).toArray();
@@ -31,7 +31,7 @@ public final class OriginalHevcNonResidualP {
         // P CABAC: split (3), skip (3), merge_idx, pred_mode, part_mode first, merge_flag, MVD0/1, MVP, root CBF.
         var bank=new OriginalHevcContextBank(new OriginalAvcCabacCore(h.payload()),OriginalHevcPResidual.init(new int[]{107,139,126,197,185,201,122,149,154,110,140,198,168,79,149,111}),h.qp());
         OriginalHevcSaoPicture sao=h.saoLuma()||h.saoChroma()?new OriginalHevcSaoPicture(p.width(),p.height(),p.ctuSize(),p.depth(),h.saoLuma(),h.saoChroma(),bank,OriginalHevcPResidual.SAO_MERGE,OriginalHevcPResidual.SAO_TYPE):null;
-        var qg=new OriginalHevcQuantGroup(p.qpDelta(),h.qp(),p.depth(),OriginalHevcPResidual.BASE+141);
+        var qg=new OriginalHevcQuantGroup(p.qpDelta(),h.qp(),p.depth(),OriginalHevcPResidual.BASE+141,p.qpDeltaDepth(),p.ctuSize(),p.minCbSize(),p.width(),p.height());
         var blocks=new ArrayList<OriginalHevcInterSequence.Block>();int[] stats=new int[34];
         int columns=p.width()/p.minCbSize(),modeCols=p.width()/4;int[] intraModes=new int[modeCols*(p.height()/4)];
         OriginalHevcDeblock.MotionMap deblock=h.deblockDisabled()?null:new OriginalHevcDeblock.MotionMap(p.width(),p.height(),h.qp());
@@ -44,16 +44,16 @@ public final class OriginalHevcNonResidualP {
                 grid.store(x,y,n,mv);if(mv.temporal())stats[32]++;if(mv.ref()>0){stats[25]++;if(h.weights()!=null&&h.weights().l0().stream().anyMatch(w->w.lumaPresent()||w.chromaPresent()))stats[31]++;}if(deblock!=null){deblock.quantization(x,y,n,n,qg.qp());deblock.prediction(x,y,n,n,false,refs[mv.ref()],mv.x(),mv.y());if(residual==null)deblock.transform(x,y,n,false);}if(mv.x()!=0||mv.y()!=0)stats[1]++;
                 for(int plane=0;plane<3;plane++){
                     int s=plane==0?1:2;countWeight(mv.ref(),plane,residual!=null&&residual[plane]!=null);blocks.add(new OriginalHevcInterSequence.Block(plane,x/s,y/s,n/s,n/s,mv.ref(),mv.x(),mv.y(),-1,0,0,residual==null?null:residual[plane],weights[mv.ref()][plane]));
-                }
+                }qg.endCu(x,y,n);
             }
-            public void merge(int x,int y,int n)throws IOException{
+            public void merge(int x,int y,int n)throws IOException{qg.beginCu(x,y,n);
                 int index=OriginalHevcInterSyntax.mergeIndex(h.maxMergeCandidates(),new OriginalHevcInterSyntax.MergeBins(){
                     public int first()throws IOException{return bank.decision(6);}
                     public int bypass()throws IOException{return bank.bypass();}
                 });
                 stats[2]++;append(x,y,n,grid.merge(x,y,n,h.maxMergeCandidates(),index),null);
             }
-            public void nonSkip(int x,int y,int n)throws IOException{
+            public void nonSkip(int x,int y,int n)throws IOException{qg.beginCu(x,y,n);
                 if(bank.decision(7)!=0){
                     if(!allowResidual||n<8||n>32||p.intraTransformDepth()>3)throw new IOException("unsupported P intra CU at "+x+","+y);
                     boolean nxn=n==p.minCbSize()&&bank.decision(8)!=1;
@@ -71,7 +71,7 @@ public final class OriginalHevcNonResidualP {
                         fill(x,y,n,mode);decoded=OriginalHevcPResidual.decodeIntra(bank,p,h,x,y,n,mode,chroma(mode),qg);
                     }
                     stats[n==8?6:n==16?7:8]++;stats[9]+=decoded.directional();stats[10]+=decoded.splits();stats[14]+=decoded.four();stats[15]+=decoded.fourChroma();blocks.addAll(decoded.blocks());
-                    grid.storeIntra(x,y,n);if(deblock!=null){deblock.quantization(x,y,n,n,qg.qp());deblock.prediction(x,y,n,n,true,0,0,0);for(var t:decoded.blocks())if(t.plane==0)deblock.transform(t.x,t.y,t.w,false);}stats[5]++;return;
+                    grid.storeIntra(x,y,n);if(deblock!=null){deblock.quantization(x,y,n,n,qg.qp());deblock.prediction(x,y,n,n,true,0,0,0);for(var t:decoded.blocks())if(t.plane==0)deblock.transform(t.x,t.y,t.w,false);}stats[5]++;qg.endCu(x,y,n);return;
                 }
                 if(bank.decision(8)!=1){decodeRect(x,y,n);return;}
                 boolean merged=bank.decision(9)!=0;
@@ -130,7 +130,7 @@ public final class OriginalHevcNonResidualP {
                         countWeight(motion[i].ref(),plane,data!=null);blocks.add(new OriginalHevcInterSequence.Block(plane,(x+ox)/s,(y+oy)/s,pw,ph,motion[i].ref(),motion[i].x(),motion[i].y(),-1,0,0,data,weights[motion[i].ref()][plane]));
                     }
                 }
-                stats[horizontal?18:19]++;if(!motion[0].equals(motion[1]))stats[20]++;
+                stats[horizontal?18:19]++;if(!motion[0].equals(motion[1]))stats[20]++;qg.endCu(x,y,n);
             }
             void countWeight(int ref,int plane,boolean residual){int[] w=weights[ref][plane];if(w!=null&&(w[1]!=(1<<w[0])||w[2]!=0)){stats[plane==0?28:29]++;if(residual)stats[30]++;}}
             int reference()throws IOException{return OriginalHevcInterSyntax.referenceIndex(h.l0Count(),OriginalHevcInterSyntax.cabac(bank,OriginalHevcPResidual.BASE+132,OriginalHevcPResidual.BASE+133,12,10,11));}
