@@ -1,0 +1,17 @@
+[
+  {
+    "path": "licensing-server/stripe-reconciliation-fence.mjs",
+    "before": "1b25bdb49fdc7a9ebddc8ec986eed9757594569fa957d557040d4ab519d2ce87",
+    "after": "e15942c5a21b094c086b58266a9095b62293bc6068a12b296d2e900201519dfe"
+  },
+  {
+    "path": "licensing-server/stripe-financial-preview.mjs",
+    "before": null,
+    "after": "4be2668889b606bde2cd0158354d3736300055d332f8c8f3bd2b5466aecc093c"
+  },
+  {
+    "path": "licensing-server/stripe-financial-preview.test.mjs",
+    "before": null,
+    "after": "ad16e432a31cb3cbf1954540f453f2a63c40a28837a972937ea7904484bf93da"
+  }
+]

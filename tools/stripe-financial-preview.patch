@@ -1,0 +1,391 @@
+--- a/licensing-server/stripe-reconciliation-fence.mjs
++++ b/licensing-server/stripe-reconciliation-fence.mjs
+@@ -3,6 +3,7 @@
+ import {randomUUID} from 'node:crypto';
+ import {privateBillingPath} from './private-billing-path.mjs';
+ import {setupStripeBindingTables,testSessionId} from './stripe-session-binding.mjs';
++const FINANCIAL_DECISIONS=new Set(['REVIEW_REQUIRED','MOCK_LIFETIME_PAID','MOCK_PAID_CANCELED','MOCK_PAID_SUBSCRIPTION','MOCK_CANCELED_REVOKE_REVIEW','MOCK_TRIAL_CANCELED','MOCK_TRIALING','MOCK_PAYMENT_FAILED_REVIEW','MOCK_EXPIRED_REVIEW','MOCK_DISPUTE_LOST_REVOKE_REVIEW','MOCK_FULL_REFUND_REVOKE_REVIEW','MOCK_DISPUTE_HOLD_REVIEW','MOCK_PARTIAL_REFUND_HOLD_REVIEW','MOCK_PENDING_REFUND_HOLD_REVIEW']);
+ const eventIdPattern=/^evt_[A-Za-z0-9]{1,160}$/;
+ function fail(){throw Error('Stripe dry-run reconciliation conflict or unavailable');}
+ export function openStripeReconciliationFence(input,{mode,clock=Date.now,leaseMs=30000}={}){
+@@ -20,6 +21,11 @@
+    accountId TEXT NOT NULL REFERENCES accounts(id),sessionId TEXT NOT NULL REFERENCES stripe_test_checkout_bindings(sessionId),
+    generation INTEGER NOT NULL,mockRevision INTEGER NOT NULL,observedAt INTEGER NOT NULL,completedAt INTEGER NOT NULL,
+    providerStatus TEXT NOT NULL,decision TEXT NOT NULL,UNIQUE(accountId,mockRevision));`);
++  db.exec('BEGIN IMMEDIATE');try{
++   const columns=new Set(db.prepare('PRAGMA table_info(stripe_mock_results)').all().map(row=>row.name));
++   for(const [name,type] of [['financialGraphConfirmed','INTEGER NOT NULL DEFAULT 0'],['coveredStart','INTEGER'],['coveredEnd','INTEGER']])if(!columns.has(name))db.exec('ALTER TABLE stripe_mock_results ADD COLUMN '+name+' '+type);
++   db.exec('COMMIT');
++  }catch(error){db.exec('ROLLBACK');throw error;}
+   const binding=db.prepare('SELECT b.* FROM stripe_test_checkout_bindings b JOIN accounts a ON a.id=b.accountId WHERE b.sessionId=? AND a.verified=1 AND a.disabled=0');
+   const event=db.prepare('SELECT * FROM stripe_webhook_inbox WHERE id=?');
+   const fence=db.prepare('SELECT * FROM stripe_mock_fences WHERE accountId=?');
+@@ -31,7 +37,7 @@
+   function bound(eventId,sessionId){
+    if(typeof eventId!=='string'||!eventIdPattern.test(eventId)||typeof sessionId!=='string'||!testSessionId.test(sessionId))fail();
+    const receipt=event.get(eventId),row=binding.get(sessionId);
+-   if(!receipt||!row||!['subscription','checkout.session'].includes(receipt.objectType)||receipt.objectType==='checkout.session'&&receipt.objectId!==sessionId)fail();
++   if(!receipt||!row||!['subscription','checkout.session','invoice','payment_intent','charge','refund','dispute','customer'].includes(receipt.objectType)||receipt.objectType==='checkout.session'&&receipt.objectId!==sessionId)fail();
+    if(generic.get(row.accountId,row.accountId).occupied!==0)fail(); // No generic/native mixed writer transition in prototype.
+    return {receipt,row};
+   }
+@@ -71,7 +77,17 @@
+       &&evidence.trialEnd-evidence.trialStart===14*86400&&evidence.trialStart<=Math.floor(evidence.observedAtMs/1000);
+      if(trialValid&&status==='trialing'&&evidence.trialEnd>Math.floor(evidence.observedAtMs/1000)&&typeof evidence.providerCancelAtPeriodEnd==='boolean')decision=evidence.providerCancelAtPeriodEnd?'MOCK_TRIAL_CANCELED':'MOCK_TRIALING';
+      if(trialValid&&status==='canceled')decision='MOCK_TRIAL_ENDED_REVIEW';
+-     db.prepare('INSERT INTO stripe_mock_results VALUES(?,?,?,?,?,?,?,?,?)').run(claim.eventId,row.accountId,claim.sessionId,claim.generation,mockRevision,evidence.observedAtMs,currentTime,status,decision);
++     let coveredStart=null,coveredEnd=null,financialGraphConfirmed=0;
++     if(evidence.financialGraphConfirmed===true){
++      if(!FINANCIAL_DECISIONS.has(evidence.financialDecision))fail();
++      decision=evidence.financialDecision;financialGraphConfirmed=1;
++      if(['MOCK_PAID_SUBSCRIPTION','MOCK_PAID_CANCELED'].includes(decision)){
++       const observed=Math.floor(evidence.observedAtMs/1000);
++       if(row.plan==='LIFETIME'||evidence.consentConfirmed!==true||!Number.isSafeInteger(evidence.coveredStart)||!Number.isSafeInteger(evidence.coveredEnd)||evidence.coveredStart>observed||evidence.coveredEnd<=observed)fail();
++       coveredStart=evidence.coveredStart;coveredEnd=evidence.coveredEnd;
++      }else if(decision==='MOCK_LIFETIME_PAID'&&(row.plan!=='LIFETIME'||evidence.consentConfirmed!==true))fail();
++     }else if(!['subscription','checkout.session'].includes(receipt.objectType))fail();
++     db.prepare('INSERT INTO stripe_mock_results(eventId,accountId,sessionId,generation,mockRevision,observedAt,completedAt,providerStatus,decision,financialGraphConfirmed,coveredStart,coveredEnd) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(claim.eventId,row.accountId,claim.sessionId,claim.generation,mockRevision,evidence.observedAtMs,currentTime,status,decision,financialGraphConfirmed,coveredStart,coveredEnd);
+      // End this generation without deleting the fence: monotonically increasing generation survives restart.
+      if(db.prepare('UPDATE stripe_mock_fences SET leaseUntil=? WHERE accountId=? AND token=?').run(currentTime,row.accountId,claim.token).changes!==1)fail();
+      return Object.freeze({status:'completed',mockRevision,decision,grantsEnabled:false});
+@@ -89,7 +105,7 @@
+  return async request=>{
+   const claim=fences.claim(request);
+   if(claim.status!=='claimed')return claim;
+-  const evidence=await preview(claim.eventId);
++  const evidence=await preview(claim.eventId,claim.sessionId);
+   return fences.complete({claim,evidence});
+  };
+ }
+--- /dev/null
++++ b/licensing-server/stripe-financial-preview.mjs
+@@ -0,0 +1,177 @@
++// Read-only mock evidence for the narrow fixed-price USD card test checkout product.
++// No entitlement mutation, no live provider, no inference from event payload/period alone.
++import {STRIPE_API_VERSION} from './stripe-sandbox.mjs';
++import {stripeEventIdentity} from './stripe-webhook.mjs';
++const API='https://api.stripe.com',fail=()=>{throw Error('Stripe financial graph unavailable or inconsistent');};
++const id=(v,p)=>typeof v==='string'&&v.startsWith(p)&&v.length>p.length&&/^[A-Za-z0-9_]{1,200}$/.test(v);
++const integer=v=>Number.isSafeInteger(v)&&v>=0;
++const blank=v=>Array.isArray(v)&&v.length===0;
++function exact(o,type,identifier,{refund=false}={}){
++ // Refund objects in the pinned API do not expose livemode by default; they are linked
++ // back to a test-only PaymentIntent and Charge. Reject explicit non-test flag.
++ if(!o||o.object!==type||o.id!==identifier||o.deleted===true||(refund?o.livemode!==undefined&&o.livemode!==false:o.livemode!==false))fail();return o;
++}
++function list(value,path,limit){
++ if(!value||value.object!=='list'||value.url!==path||value.has_more!==false||!Array.isArray(value.data)||value.data.length>limit)fail();return value.data;
++}
++function priceMatches(price,b){
++ exact(price,'price',b.priceId);
++ if(price.currency!=='usd'||price.unit_amount!==b.amountMinor||price.billing_scheme!=='per_unit'||price.custom_unit_amount!==null||price.transform_quantity!==null||price.tiers_mode!==null)fail();
++ if(b.plan==='LIFETIME'){if(price.type!=='one_time'||price.recurring!==null)fail();}
++ else if(price.type!=='recurring'||price.recurring?.interval!==b.billingPeriod||price.recurring.interval_count!==1||price.recurring.usage_type!=='licensed')fail();
++}
++function metadataMatches(o,b){if(o.metadata?.elite_account_id!==b.accountId||o.metadata?.elite_offer_id!==b.offerId||o.metadata?.elite_plan!==b.plan)fail();}
++function fullInterval(start,end,anchor,period){
++ if(!integer(start)||!integer(end)||!integer(anchor)||anchor===0||start<anchor||end<=start)return false;
++ const [s,e,a]=[start,end,anchor].map(x=>new Date(x*1000));
++ if([s,e,a].some(x=>!Number.isFinite(x.getTime())))return false;
++ const months=(e.getUTCFullYear()-s.getUTCFullYear())*12+e.getUTCMonth()-s.getUTCMonth();
++ const anchored=d=>d.getUTCDate()===Math.min(a.getUTCDate(),new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate())&&d.getUTCHours()===a.getUTCHours()&&d.getUTCMinutes()===a.getUTCMinutes()&&d.getUTCSeconds()===a.getUTCSeconds();
++ return months===(period==='month'?1:period==='year'?12:0)&&anchored(s)&&anchored(e)&&(period!=='year'||s.getUTCMonth()===a.getUTCMonth());
++}
++export function createStripeFinancialPreview({mode,secret,inbox,bindingLookup,accountLookup,membershipLookup,fetcher,clock=Date.now,timeoutMs=10000,maxInvoices=24}){
++ if(mode!=='mock-only'||typeof secret!=='string'||!/^(?:sk_test_|rk_test_)[A-Za-z0-9]{16,256}$/.test(secret)||![inbox?.get,bindingLookup,accountLookup,membershipLookup,fetcher].every(x=>typeof x==='function')||!Number.isInteger(maxInvoices)||maxInvoices<1||maxInvoices>100||!Number.isInteger(timeoutMs)||timeoutMs<100||timeoutMs>10000)fail();
++ return async function preview(eventId,sessionId){
++  try{
++   if(!id(eventId,'evt_')||!id(sessionId,'cs_test_'))fail();
++   const receipt=inbox.get(eventId),b=await bindingLookup(sessionId);
++   if(!receipt||!b||b.mode!=='sandbox'||b.sessionId!==sessionId||!id(b.customerId,'cus_')||!id(b.priceId,'price_')||!integer(b.amountMinor)||b.amountMinor===0||b.currency!=='USD'||!['MONTHLY','YEARLY','LIFETIME'].includes(b.plan))fail();
++   const localAccount=await accountLookup(b.accountId);
++   if(!localAccount||localAccount.id!==b.accountId||localAccount.verified!==true||localAccount.disabled!==false)fail();
++   const signal=AbortSignal.timeout(timeoutMs),seen=new Set(),adverse=[];
++   async function get(path,query){
++    const url=new URL(path,API);if(url.origin!==API)fail();if(query)url.search=new URLSearchParams(query).toString();
++    const response=await fetcher(url.href,{method:'GET',redirect:'error',headers:{Authorization:'Bearer '+secret,'Stripe-Version':STRIPE_API_VERSION,Accept:'application/json','Cache-Control':'no-store'},signal});
++    if(!response.ok||response.redirected||!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')??'')){await response.body?.cancel();fail();}
++    const reader=response.body.getReader(),chunks=[];let total=0;
++    try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>262144)fail();chunks.push(Buffer.from(value));}}finally{await reader.cancel();reader.releaseLock();}
++    const obj=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)));if(!obj||typeof obj!=='object'||Array.isArray(obj)||obj.livemode===true)fail();return obj;
++   }
++   const event=stripeEventIdentity(await get('/v1/events/'+eventId));
++   if(!event.interesting||['id','type','created','apiVersion','objectType','objectId'].some(k=>event[k]!==receipt[k]))fail();
++   const session=exact(await get('/v1/checkout/sessions/'+sessionId),'checkout.session',sessionId);
++   const customer=exact(await get('/v1/customers/'+b.customerId),'customer',b.customerId);
++   if(customer.metadata?.elite_account_id!==b.accountId||session.customer!==b.customerId||session.client_reference_id!==b.accountId||session.currency!=='usd'||session.mode!==(b.plan==='LIFETIME'?'payment':'subscription')||session.payment_method_collection!=='always')fail();
++   metadataMatches(session,b);seen.add(session.id);seen.add(customer.id);
++   const consent=session.status==='complete'&&session.consent_collection?.terms_of_service==='required'&&session.consent?.terms_of_service==='accepted';
++   const lp='/v1/checkout/sessions/'+sessionId+'/line_items';
++   const line=list(await get(lp,{limit:'2'}),lp,2);
++   if(line.length!==1||line[0].object!=='item'||line[0].quantity!==1)fail();
++   priceMatches(line[0].price,b);
++   const observedAtMs=clock();if(!Number.isSafeInteger(observedAtMs)||observedAtMs<=0)fail();const now=Math.floor(observedAtMs/1000);
++   const payments=new Set();
++   async function paymentGraph(paymentId,{lifetime=false}={}){
++    if(!id(paymentId,'pi_')||payments.has(paymentId))fail();payments.add(paymentId);seen.add(paymentId);
++    const p=exact(await get('/v1/payment_intents/'+paymentId),'payment_intent',paymentId);
++    if(p.customer!==b.customerId||p.currency!=='usd'||p.amount!==b.amountMinor||!integer(p.amount_received)||p.amount_received>b.amountMinor)fail();
++    if(lifetime)metadataMatches(p,b);
++    if(p.status!=='succeeded'){
++     if(!['requires_payment_method','requires_action','requires_confirmation','processing','requires_capture','canceled'].includes(p.status)||p.amount_received!==0)fail();
++     // A failed/processing attempt is not a paid interval. Current charge, if any, must not claim capture.
++     if(p.latest_charge!==null){
++      if(!id(p.latest_charge,'ch_'))fail();const c=exact(await get('/v1/charges/'+p.latest_charge),'charge',p.latest_charge);seen.add(c.id);
++      if(c.customer!==b.customerId||c.payment_intent!==p.id||c.currency!=='usd'||c.amount!==b.amountMinor||c.amount_captured!==0||c.paid!==false||c.captured!==false)fail();
++     }
++     return 'UNPAID';
++    }
++    if(p.amount_received!==b.amountMinor||p.amount_capturable!==0||!id(p.latest_charge,'ch_'))fail();
++    const c=exact(await get('/v1/charges/'+p.latest_charge),'charge',p.latest_charge);seen.add(c.id);
++    if(c.payment_intent!==p.id||c.customer!==b.customerId||c.currency!=='usd'||c.amount!==b.amountMinor||c.amount_captured!==b.amountMinor||c.status!=='succeeded'||c.paid!==true||c.captured!==true||!integer(c.amount_refunded)||c.amount_refunded>b.amountMinor||typeof c.refunded!=='boolean'||typeof c.disputed!=='boolean'||c.failure_code!==null||c.payment_method_details?.type!=='card')fail();
++    const [refunds,disputes]=await Promise.all([
++     get('/v1/refunds',{charge:c.id,limit:'100'}).then(x=>list(x,'/v1/refunds',100)),
++     get('/v1/disputes',{charge:c.id,limit:'100'}).then(x=>list(x,'/v1/disputes',100))]);
++    let refunded=0,pending=false;
++    for(const stub of refunds){
++     if(!id(stub.id,'re_')||seen.has(stub.id))fail();seen.add(stub.id);
++     const r=exact(await get('/v1/refunds/'+stub.id),'refund',stub.id,{refund:true});
++     if(r.charge!==c.id||r.payment_intent!==p.id||r.currency!=='usd'||(r.customer!=null&&r.customer!==b.customerId)||!integer(r.amount)||r.amount===0||r.amount>b.amountMinor||!['succeeded','pending','requires_action','failed','canceled'].includes(r.status))fail();
++     if(r.status==='succeeded')refunded+=r.amount;else if(['pending','requires_action'].includes(r.status))pending=true;
++    }
++    // Stripe amount_refunded may include an in-progress refund; do not classify it as settled.
++    if(refunded>b.amountMinor||(!pending&&refunded!==c.amount_refunded)||(!pending&&c.refunded!==(refunded===b.amountMinor)))fail();
++    for(const stub of disputes){
++     if(!id(stub.id,'du_')||seen.has(stub.id))fail();seen.add(stub.id);
++     const d=exact(await get('/v1/disputes/'+stub.id),'dispute',stub.id);
++     if(d.charge!==c.id||(d.payment_intent!=null&&d.payment_intent!==p.id)||d.currency!=='usd'||!integer(d.amount)||d.amount===0||d.amount>b.amountMinor||typeof d.status!=='string')fail();
++     // Even a closed/won dispute is operator review; do not automatically reinstate.
++     adverse.push(d.status==='lost'?'MOCK_DISPUTE_LOST_REVOKE_REVIEW':'MOCK_DISPUTE_HOLD_REVIEW');
++    }
++    if(c.disputed&&!disputes.length)fail();
++    if(refunded===b.amountMinor)adverse.push('MOCK_FULL_REFUND_REVOKE_REVIEW');
++    else if(refunded>0)adverse.push('MOCK_PARTIAL_REFUND_HOLD_REVIEW');
++    if(pending)adverse.push('MOCK_PENDING_REFUND_HOLD_REVIEW');
++    return 'PAID';
++   }
++   let decision='REVIEW_REQUIRED',coveredStart=null,coveredEnd=null,providerStatus=session.status,trialStart=null,trialEnd=null,providerCancelAtPeriodEnd=null;
++   if(b.plan==='LIFETIME'){
++    if(session.subscription!==null||session.amount_total!==b.amountMinor)fail();
++    if(id(session.payment_intent,'pi_')){
++     const state=await paymentGraph(session.payment_intent,{lifetime:true});
++     if(state==='PAID'&&consent&&session.payment_status==='paid')decision='MOCK_LIFETIME_PAID';
++     else decision='MOCK_PAYMENT_FAILED_REVIEW';
++    }
++   }else{
++    if(!id(session.subscription,'sub_')||session.amount_total!==0||session.payment_status!=='no_payment_required')fail();
++    const sub=exact(await get('/v1/subscriptions/'+session.subscription),'subscription',session.subscription);seen.add(sub.id);
++    metadataMatches(sub,b);
++    if(sub.customer!==b.customerId||sub.currency!=='usd'||sub.collection_method!=='charge_automatically'||!sub.items||sub.items.has_more!==false||!Array.isArray(sub.items.data)||sub.items.data.length!==1||sub.items.data[0].quantity!==1||!id(sub.items.data[0].id,'si_')||typeof sub.cancel_at_period_end!=='boolean'||!['trialing','active','canceled','incomplete','incomplete_expired','past_due','unpaid','paused'].includes(sub.status))fail();
++    priceMatches(sub.items.data[0].price,b);providerStatus=sub.status;providerCancelAtPeriodEnd=sub.cancel_at_period_end;
++    if(!integer(sub.trial_start)||!integer(sub.trial_end)||sub.trial_start===0||sub.trial_end-sub.trial_start!==14*86400||sub.trial_start>now||sub.billing_cycle_anchor!==sub.trial_end)fail();
++    trialStart=sub.trial_start;trialEnd=sub.trial_end;
++    const invoices=list(await get('/v1/invoices',{customer:b.customerId,subscription:sub.id,limit:String(maxInvoices)}),'/v1/invoices',maxInvoices);
++    let paidPeriods=[],paymentFailed=false;
++    for(const stub of invoices){
++     if(!id(stub.id,'in_')||seen.has(stub.id))fail();seen.add(stub.id);
++     const invoice=exact(await get('/v1/invoices/'+stub.id),'invoice',stub.id);
++     if(invoice.customer!==b.customerId||invoice.currency!=='usd'||invoice.parent?.type!=='subscription_details'||invoice.parent.subscription_details?.subscription!==sub.id||invoice.collection_method!=='charge_automatically'||!['draft','open','paid','void','uncollectible'].includes(invoice.status))fail();
++     const path='/v1/invoices/'+invoice.id+'/lines';
++     const lines=list(await get(path,{limit:'2'}),path,2);
++     if(lines.length!==1)fail();const l=lines[0];
++     if(l.object!=='line_item'||l.livemode!==false||l.currency!=='usd'||l.quantity!==1||l.parent?.type!=='subscription_item_details'||l.parent.subscription_item_details?.subscription!==sub.id||l.parent.subscription_item_details?.subscription_item!==sub.items.data[0].id||l.parent.subscription_item_details?.proration!==false||l.pricing?.type!=='price_details'||l.pricing.price_details?.price!==b.priceId)fail();
++     const start=l.period?.start,end=l.period?.end;
++     const zeroTrial=invoice.total===0&&l.amount===0&&start===trialStart&&end===trialEnd;
++     if(!zeroTrial){
++      if(l.amount!==b.amountMinor||!fullInterval(start,end,trialEnd,b.billingPeriod)||invoice.total!==b.amountMinor||invoice.subtotal!==b.amountMinor||invoice.amount_due!==b.amountMinor||invoice.amount_shipping!==0||invoice.amount_overpaid!==0||invoice.post_payment_credit_notes_amount!==0||invoice.pre_payment_credit_notes_amount!==0||!blank(invoice.discounts)||!blank(invoice.total_discount_amounts)||!blank(invoice.total_taxes)||!blank(l.discount_amounts)||!blank(l.taxes)||!['subscription_cycle','subscription_create'].includes(invoice.billing_reason))fail();
++     }
++     const invoicePayments=list(await get('/v1/invoice_payments',{invoice:invoice.id,limit:'2'}),'/v1/invoice_payments',2);
++     if(zeroTrial){if(invoice.amount_paid!==0||invoice.amount_due!==0||invoicePayments.length!==0)fail();continue;}
++     // Only a single exact Stripe PaymentIntent invoice allocation, never external/multi/partial funding.
++     if(invoicePayments.length!==1){if(invoice.status==='paid'||invoicePayments.length>1)fail();paymentFailed=true;continue;}
++     const allocation=invoicePayments[0];
++     if(!id(allocation.id,'inpay_')||allocation.object!=='invoice_payment'||allocation.livemode!==false||allocation.invoice!==invoice.id||allocation.currency!=='usd'||allocation.amount_requested!==b.amountMinor||allocation.payment?.type!=='payment_intent'||!id(allocation.payment.payment_intent,'pi_'))fail();
++     const state=await paymentGraph(allocation.payment.payment_intent);
++     if(invoice.status==='paid'){
++      if(invoice.amount_paid!==b.amountMinor||invoice.amount_remaining!==0||allocation.status!=='paid'||allocation.amount_paid!==b.amountMinor||state!=='PAID'||!integer(invoice.status_transitions?.paid_at)||invoice.status_transitions.paid_at===0||invoice.status_transitions.paid_at>now||!integer(allocation.status_transitions?.paid_at)||allocation.status_transitions.paid_at===0||allocation.status_transitions.paid_at>now)fail();
++      paidPeriods.push({start,end});
++     }else{
++      if(state==='PAID'||allocation.status==='paid'||allocation.amount_paid!=null&&allocation.amount_paid!==0||invoice.amount_paid!==0)fail();
++      paymentFailed=true;
++     }
++    }
++    paidPeriods.sort((a,b)=>a.start-b.start);
++    if(paidPeriods.some((v,i)=>i>0&&paidPeriods[i-1].end>v.start))fail();
++    const covered=paidPeriods.find(p=>p.start<=now&&now<p.end);
++    if(covered&&consent&&['active','past_due'].includes(sub.status)){
++     coveredStart=covered.start;coveredEnd=covered.end;decision=sub.cancel_at_period_end?'MOCK_PAID_CANCELED':'MOCK_PAID_SUBSCRIPTION';
++     if(sub.cancel_at!=null){if(!integer(sub.cancel_at)||sub.cancel_at<=now){decision='MOCK_CANCELED_REVOKE_REVIEW';coveredStart=null;coveredEnd=null;}else coveredEnd=Math.min(coveredEnd,sub.cancel_at);}
++    }else if(sub.status==='canceled')decision='MOCK_CANCELED_REVOKE_REVIEW';
++    else if(sub.status==='trialing'&&consent&&now<trialEnd)decision=sub.cancel_at_period_end?'MOCK_TRIAL_CANCELED':'MOCK_TRIALING';
++    else if(paymentFailed||['past_due','unpaid','incomplete','incomplete_expired','paused'].includes(sub.status))decision='MOCK_PAYMENT_FAILED_REVIEW';
++    else if(now>=trialEnd)decision='MOCK_EXPIRED_REVIEW';
++   }
++   // Every signed event must be demonstrably related to this specific issued session graph.
++   // Never route a refund, charge or invoice by customer alone.
++   if(!seen.has(event.objectId))fail();
++   const priority=['MOCK_DISPUTE_LOST_REVOKE_REVIEW','MOCK_FULL_REFUND_REVOKE_REVIEW','MOCK_DISPUTE_HOLD_REVIEW','MOCK_PARTIAL_REFUND_HOLD_REVIEW','MOCK_PENDING_REFUND_HOLD_REVIEW'];
++   const hold=priority.find(d=>adverse.includes(d));
++   if(hold){decision=hold;coveredStart=null;coveredEnd=null;}
++   const local=await membershipLookup(b.accountId);if(!local||typeof local.active!=='boolean'||typeof local.status!=='string')fail();
++   const endedAt=clock();if(!Number.isSafeInteger(endedAt)||endedAt<observedAtMs)fail();
++   if(coveredEnd!==null&&coveredEnd<=Math.floor(endedAt/1000)){decision='MOCK_EXPIRED_REVIEW';coveredStart=null;coveredEnd=null;}
++   return Object.freeze({eventId,sessionId,accountId:b.accountId,customerId:b.customerId,offerId:b.offerId,priceId:b.priceId,plan:b.plan,
++    objectType:event.objectType,objectId:event.objectId,bindingConfirmed:true,consentConfirmed:consent,observedAtMs:endedAt,
++    providerStatus,providerCancelAtPeriodEnd,trialStart,trialEnd,trialWindowVerified:trialStart!==null,coveredStart,coveredEnd,
++    financialGraphConfirmed:true,financialDecision:decision,localStatus:local.status,state:'REVIEW_REQUIRED',grantsEnabled:false});
++  }catch{fail();}
++ };
++}
+--- /dev/null
++++ b/licensing-server/stripe-financial-preview.test.mjs
+@@ -0,0 +1,149 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {mkdtempSync,rmSync} from 'node:fs';
++import {join} from 'node:path';
++import {tmpdir} from 'node:os';
++import {createHmac} from 'node:crypto';
++import {openAccountStore} from './sqlite-store.mjs';
++import {openBillingStore} from './billing.mjs';
++import {createTrialCatalog} from './trial-catalog.mjs';
++import {createCheckout} from './checkout.mjs';
++import {createStripeVerifier,createStripeWebhookReceiver,openStripeWebhookInbox} from './stripe-webhook.mjs';
++import {createStripeFinancialPreview} from './stripe-financial-preview.mjs';
++import {openStripeReconciliationFence,createStripeMockReconciliationRunner} from './stripe-reconciliation-fence.mjs';
++const catalog={MONTHLY:{priceId:'price_Month',amountMinor:199,currency:'USD'},YEARLY:{priceId:'price_Year',amountMinor:1499,currency:'USD'},LIFETIME:{priceId:'price_Life',amountMinor:3999,currency:'USD'}};
++const trialCatalog=createTrialCatalog(catalog),secret=('whsec_'+'abcdefghijklmnopqrstuvwxyz');
++const wall=Date.UTC(2026,11,20,12),timestamp=wall/1000;
++const sessionId='cs_test_A';
++async function setup(plan='MONTHLY'){
++ const dir=mkdtempSync(join(tmpdir(),'stripe-fin-')),path=join(dir,'db');
++ let current=wall;const clock=()=>current;
++ const accounts=openAccountStore(path),billing=openBillingStore(path,{clock:()=>Math.floor(clock()/1000)}),inbox=openStripeWebhookInbox(path);
++ accounts.insertAccount({id:'acct_A',email:'test@example.test',salt:'s',digest:'d'});accounts.markVerified('acct_A');
++ const offer=trialCatalog.offers.find(x=>x.plan===plan),priceId=catalog[plan].priceId;
++ const provider={createSession:async({requestId})=>({url:'https://checkout.stripe.com/c/pay/'+sessionId+'#opaque',confirmation:{...offer,hostedConsentRequired:true},sessionBinding:{mode:'sandbox',sessionId,customerId:'cus_A',accountId:'acct_A',reservation:requestId,plan,priceId,offerId:offer.offerId,amountMinor:offer.amountMinor,currency:'USD',billingPeriod:offer.billingPeriod,trialDays:offer.trialDays,autoRenew:offer.autoRenew}})};
++ await createCheckout({accounts:{authenticate:async()=> 'acct_A'},provider,prices:{},allowedOrigins:['https://checkout.stripe.com'],trialCatalog,requireStripeBinding:true,reuseMs:60000,reservationStore:accounts,clock})({token:'token',plan,offerId:offer.offerId,acceptedTerms:true});
++ return {dir,path,plan,offer,priceId,accounts,billing,inbox,clock,advance(ms){current+=ms;},close(){inbox.close();billing.close();accounts.close();rmSync(dir,{recursive:true,force:true});}};
++}
++function signed(t,{id='evt_A',type='invoice.paid',objectType='invoice',objectId='in_A',created=timestamp-60}={}){
++ const event={id,object:'event',type,api_version:'2026-12-16.endive',created,livemode:false,data:{object:{id:objectId,object:objectType,livemode:false,status:'paid'}}};
++ const raw=Buffer.from(JSON.stringify(event)),now=Math.floor(t.clock()/1000);
++ const signature='t='+now+',v1='+createHmac('sha256',secret).update(now+'.').update(raw).digest('hex');
++ assert.equal(createStripeWebhookReceiver({verify:createStripeVerifier({mode:'test-data-only',secret,clock:()=>now}),inbox:t.inbox})({raw,signature}),'queued');return event;
++}
++function fixture(t,{events,refund=0,pendingRefund=false,dispute=null,failed=false,canceled=false,scheduledCancel=false,expired=false,modify=()=>undefined}={}){
++ const plan=t.plan,amount=t.offer.amountMinor,meta={elite_account_id:'acct_A',elite_offer_id:t.offer.offerId,elite_plan:plan},recurring=plan!=='LIFETIME';
++ const anchor=Date.UTC(2026,plan==='YEARLY'?0:11,1)/1000;
++ const start=expired?anchor-(31*86400):anchor,end=expired?anchor:Date.UTC(2027,0,1)/1000;
++ const trialStart=anchor-14*86400;
++ const price={id:t.priceId,object:'price',livemode:false,currency:'usd',unit_amount:amount,billing_scheme:'per_unit',custom_unit_amount:null,transform_quantity:null,tiers_mode:null,type:recurring?'recurring':'one_time',recurring:recurring?{interval:t.offer.billingPeriod,interval_count:1,usage_type:'licensed'}:null};
++ const base=(id,object,extra={})=>({id,object,livemode:false,...extra});
++ const refundRow={id:'re_A',object:'refund',charge:'ch_A',payment_intent:'pi_A',currency:'usd',amount:refund||1,status:pendingRefund?'pending':'succeeded'};
++ const disputeRow=base('du_A','dispute',{charge:'ch_A',payment_intent:'pi_A',currency:'usd',amount,status:dispute});
++ const seen=[];
++ const preview=createStripeFinancialPreview({mode:'mock-only',secret:('sk_test_'+'abcdefghijklmnopqrstuvwxyz'),inbox:t.inbox,bindingLookup:id=>t.accounts.stripeBindingBySession(id),accountLookup:id=>t.accounts.findId(id),membershipLookup:id=>t.billing.membership(id),clock:t.clock,fetcher:async(url,init)=>{
++  const u=new URL(url),p=u.pathname;seen.push(p);assert.equal(u.origin,'https://api.stripe.com');assert.equal(init.method,'GET');assert.equal(init.redirect,'error');assert.equal(init.headers['Stripe-Version'],'2026-12-16.endive');
++  let o;
++  const listing=data=>({object:'list',url:p,has_more:false,data});
++  if(p.startsWith('/v1/events/'))o=events.get(p.split('/').at(-1));
++  else if(p==='/v1/customers/cus_A')o=base('cus_A','customer',{metadata:{elite_account_id:'acct_A'}});
++  else if(p==='/v1/checkout/sessions/'+sessionId)o=base(sessionId,'checkout.session',{customer:'cus_A',client_reference_id:'acct_A',metadata:meta,mode:recurring?'subscription':'payment',currency:'usd',status:'complete',consent_collection:{terms_of_service:'required'},consent:{terms_of_service:'accepted'},payment_method_collection:'always',subscription:recurring?'sub_A':null,amount_total:recurring?0:amount,payment_status:recurring?'no_payment_required':failed?'unpaid':'paid',payment_intent:recurring?null:'pi_A'});
++  else if(p.endsWith('/line_items'))o=listing([{object:'item',quantity:1,price}]);
++  else if(p==='/v1/subscriptions/sub_A')o=base('sub_A','subscription',{metadata:meta,currency:'usd',customer:'cus_A',collection_method:'charge_automatically',status:canceled?'canceled':failed?'past_due':'active',cancel_at_period_end:scheduledCancel,cancel_at:scheduledCancel?end:null,trial_start:trialStart,trial_end:anchor,billing_cycle_anchor:anchor,items:{has_more:false,data:[{id:'si_A',quantity:1,price,current_period_start:timestamp,current_period_end:timestamp+99999999}]}});
++  else if(p==='/v1/invoices'){assert.equal(u.searchParams.get('subscription'),'sub_A');o=listing([{id:'in_A'}]);}
++  else if(p==='/v1/invoices/in_A')o=base('in_A','invoice',{customer:'cus_A',currency:'usd',parent:{type:'subscription_details',subscription_details:{subscription:'sub_A'}},collection_method:'charge_automatically',billing_reason:'subscription_cycle',status:failed?'open':'paid',total:amount,subtotal:amount,amount_due:amount,amount_paid:failed?0:amount,amount_remaining:failed?amount:0,amount_overpaid:0,amount_shipping:0,post_payment_credit_notes_amount:0,pre_payment_credit_notes_amount:0,discounts:[],total_discount_amounts:[],total_taxes:[],status_transitions:{paid_at:failed?null:anchor+10}});
++  else if(p==='/v1/invoices/in_A/lines')o=listing([base('il_A','line_item',{currency:'usd',quantity:1,amount,parent:{type:'subscription_item_details',subscription_item_details:{subscription:'sub_A',subscription_item:'si_A',proration:false}},pricing:{type:'price_details',price_details:{price:t.priceId}},period:{start,end},discount_amounts:[],taxes:[]})]);
++  else if(p==='/v1/invoice_payments'){assert.equal(u.searchParams.get('invoice'),'in_A');o=listing([base('inpay_A','invoice_payment',{invoice:'in_A',currency:'usd',amount_requested:amount,amount_paid:failed?null:amount,status:failed?'open':'paid',payment:{type:'payment_intent',payment_intent:'pi_A'},status_transitions:{paid_at:failed?null:anchor+10}})]);}
++  else if(p==='/v1/payment_intents/pi_A')o=base('pi_A','payment_intent',{metadata:meta,customer:'cus_A',currency:'usd',amount,amount_received:failed?0:amount,amount_capturable:0,status:failed?'requires_payment_method':'succeeded',latest_charge:failed?null:'ch_A'});
++  else if(p==='/v1/charges/ch_A')o=base('ch_A','charge',{customer:'cus_A',currency:'usd',payment_intent:'pi_A',status:'succeeded',amount,amount_captured:amount,amount_refunded:pendingRefund?0:refund,refunded:refund===amount&&!pendingRefund,disputed:!!dispute,paid:true,captured:true,failure_code:null,payment_method_details:{type:'card'}});
++  else if(p==='/v1/refunds'){assert.equal(u.searchParams.get('charge'),'ch_A');o=listing(refund||pendingRefund?[refundRow]:[]);}
++  else if(p==='/v1/refunds/re_A')o=refundRow;
++  else if(p==='/v1/disputes'){assert.equal(u.searchParams.get('charge'),'ch_A');o=listing(dispute?[disputeRow]:[]);}
++  else if(p==='/v1/disputes/du_A')o=disputeRow;
++  else assert.fail('Unexpected mock GET '+p);
++  return Response.json(modify(p,o)??o);
++ }});
++ return {preview,seen,anchor,end};
++}
++test('paid monthly/yearly interval from invoice line and real PI+charge only; mock fence records exact covered interval',async()=>{
++ for(const plan of ['MONTHLY','YEARLY']){
++  const t=await setup(plan);let fence;
++  try{
++   const event=signed(t),{preview,seen,anchor,end}=fixture(t,{events:new Map([[event.id,event]])});
++   const evidence=await preview(event.id,sessionId);assert.equal(evidence.financialDecision,'MOCK_PAID_SUBSCRIPTION');assert.equal(evidence.coveredStart,anchor);assert.equal(evidence.coveredEnd,end);assert.equal(evidence.grantsEnabled,false);
++   for(const path of ['/v1/invoice_payments','/v1/payment_intents/pi_A','/v1/charges/ch_A','/v1/refunds','/v1/disputes'])assert.ok(seen.includes(path));
++   fence=openStripeReconciliationFence(t.path,{mode:'mock-only',clock:t.clock});
++   const run=createStripeMockReconciliationRunner({fences:fence,preview});
++   assert.deepEqual(await run({eventId:event.id,sessionId}),{status:'completed',mockRevision:1,decision:'MOCK_PAID_SUBSCRIPTION',grantsEnabled:false});
++   const row=fence.get(event.id);assert.equal(row.coveredStart,anchor);assert.equal(row.coveredEnd,end);assert.equal(row.financialGraphConfirmed,1);assert.equal(t.billing.membership('acct_A').status,'NONE');
++   fence.close();fence=openStripeReconciliationFence(t.path,{mode:'mock-only',clock:t.clock});assert.equal((await createStripeMockReconciliationRunner({fences:fence,preview})({eventId:event.id,sessionId})).status,'duplicate');
++  }finally{fence?.close();t.close();}
++ }
++});
++test('lifetime exact purchase, partial/full refund, pending refund, lost/open dispute are current provider facts and never grant',async()=>{
++ for(const [options,decision,eventType,objectType,objectId] of [
++  [{},'MOCK_LIFETIME_PAID','checkout.session.completed','checkout.session',sessionId],
++  [{refund:100},'MOCK_PARTIAL_REFUND_HOLD_REVIEW','refund.created','refund','re_A'],
++  [{refund:3999},'MOCK_FULL_REFUND_REVOKE_REVIEW','charge.refunded','charge','ch_A'],
++  [{pendingRefund:true},'MOCK_PENDING_REFUND_HOLD_REVIEW','refund.updated','refund','re_A'],
++  [{dispute:'lost'},'MOCK_DISPUTE_LOST_REVOKE_REVIEW','charge.dispute.closed','dispute','du_A'],
++  [{dispute:'needs_response'},'MOCK_DISPUTE_HOLD_REVIEW','charge.dispute.created','dispute','du_A']]){
++  const t=await setup('LIFETIME');
++  try{const event=signed(t,{type:eventType,objectType,objectId}),{preview}=fixture(t,{...options,events:new Map([[event.id,event]])});
++   const result=await preview(event.id,sessionId);assert.equal(result.financialDecision,decision);assert.equal(result.coveredEnd,null);assert.equal(result.grantsEnabled,false);assert.equal(t.billing.membership('acct_A').status,'NONE');
++  }finally{t.close();}
++ }
++});
++test('stale signed payment success cannot override current failure, cancellation, paid-through cancellation or refund',async()=>{
++ for(const [options,decision] of [[{failed:true},'MOCK_PAYMENT_FAILED_REVIEW'],[{canceled:true},'MOCK_CANCELED_REVOKE_REVIEW'],[{scheduledCancel:true},'MOCK_PAID_CANCELED'],[{refund:199},'MOCK_FULL_REFUND_REVOKE_REVIEW']]){
++  const t=await setup();try{
++   const event=signed(t,{created:timestamp-500}),{preview}=fixture(t,{...options,events:new Map([[event.id,event]])});
++   const result=await preview(event.id,sessionId);assert.equal(result.financialDecision,decision);assert.equal(result.grantsEnabled,false);
++  }finally{t.close();}
++ }
++});
++test('expired real covered invoice is not extended by current scheduled subscription period',async()=>{
++ const t=await setup();
++ try{const event=signed(t),{preview}=fixture(t,{events:new Map([[event.id,event]])});t.advance(20*86400*1000);
++  const result=await preview(event.id,sessionId);assert.equal(result.financialDecision,'MOCK_EXPIRED_REVIEW');assert.equal(result.coveredEnd,null);
++ }finally{t.close();}
++});
++test('financial graph rejects wrong customer/price/currency, partial/outside allocations, proration, truncated lists, future receipt, wrong event relationship',async()=>{
++ const changes=[
++  (p,o)=>p==='/v1/payment_intents/pi_A'?{...o,customer:'cus_wrong'}:undefined,
++  (p,o)=>p==='/v1/charges/ch_A'?{...o,currency:'eur'}:undefined,
++  (p,o)=>p.endsWith('/lines')?{...o,data:[{...o.data[0],pricing:{type:'price_details',price_details:{price:'price_Wrong'}}}]}:undefined,
++  (p,o)=>p==='/v1/invoice_payments'?{...o,data:[{...o.data[0],amount_paid:100}]}:undefined,
++  (p,o)=>p==='/v1/invoice_payments'?{...o,data:[{...o.data[0],payment:{type:'payment_record'}}]}:undefined,
++  (p,o)=>p.endsWith('/lines')?{...o,data:[{...o.data[0],parent:{type:'subscription_item_details',subscription_item_details:{subscription:'sub_A',subscription_item:'si_A',proration:true}}}]}:undefined,
++  (p,o)=>p==='/v1/refunds'?{...o,has_more:true}:undefined,
++  (p,o)=>p==='/v1/invoices/in_A'?{...o,status_transitions:{paid_at:timestamp+1}}:undefined,
++  (p,o)=>p==='/v1/checkout/sessions/'+sessionId?{...o,metadata:{...o.metadata,elite_offer_id:'a'.repeat(64)}}:undefined,
++  (p,o)=>p==='/v1/charges/ch_A'?{...o,amount_captured:1}:undefined,
++  (p,o)=>p==='/v1/charges/ch_A'?{...o,livemode:true}:undefined
++ ];
++ for(const modify of changes){const t=await setup();try{const e=signed(t);await assert.rejects(fixture(t,{modify,events:new Map([[e.id,e]])}).preview(e.id,sessionId));assert.equal(t.billing.membership('acct_A').status,'NONE');}finally{t.close();}}
++ const t=await setup();try{const e=signed(t,{type:'invoice.paid',objectType:'invoice',objectId:'in_Other'});await assert.rejects(fixture(t,{events:new Map([[e.id,e]])}).preview(e.id,sessionId));}finally{t.close();}
++});
++test('payment failure receipt authenticated and current PI relationship checked; no paid interval',async()=>{
++ const t=await setup();
++ try{const event=signed(t,{type:'payment_intent.payment_failed',objectType:'payment_intent',objectId:'pi_A'}),{preview}=fixture(t,{events:new Map([[event.id,event]]),failed:true});
++  const result=await preview(event.id,sessionId);assert.equal(result.financialDecision,'MOCK_PAYMENT_FAILED_REVIEW');assert.equal(result.coveredEnd,null);
++ }finally{t.close();}
++});
++test('out-of-order old checkout receipt after refund still observes current refund and fenced mock revision advances without granting',async()=>{
++ const t=await setup('LIFETIME');let fence;
++ try{
++  const a=signed(t,{id:'evt_Paid',type:'checkout.session.completed',objectType:'checkout.session',objectId:sessionId});
++  const b=signed(t,{id:'evt_Refund',type:'refund.created',objectType:'refund',objectId:'re_A',created:timestamp-10});
++  const old=signed(t,{id:'evt_Older',type:'checkout.session.completed',objectType:'checkout.session',objectId:sessionId,created:timestamp-1000});
++  const events=new Map([[a.id,a],[b.id,b],[old.id,old]]);
++  fence=openStripeReconciliationFence(t.path,{mode:'mock-only',clock:t.clock});
++  const first=createStripeMockReconciliationRunner({fences:fence,preview:fixture(t,{events}).preview});
++  assert.equal((await first({eventId:a.id,sessionId})).decision,'MOCK_LIFETIME_PAID');
++  const refunded=createStripeMockReconciliationRunner({fences:fence,preview:fixture(t,{events,refund:3999}).preview});
++  assert.deepEqual(await refunded({eventId:b.id,sessionId}),{status:'completed',mockRevision:2,decision:'MOCK_FULL_REFUND_REVOKE_REVIEW',grantsEnabled:false});
++  assert.deepEqual(await refunded({eventId:old.id,sessionId}),{status:'completed',mockRevision:3,decision:'MOCK_FULL_REFUND_REVOKE_REVIEW',grantsEnabled:false});
++  assert.equal(t.billing.membership('acct_A').status,'NONE');
++ }finally{fence?.close();t.close();}
++});
