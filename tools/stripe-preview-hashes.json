@@ -1,0 +1,32 @@
+[
+  {
+    "path": "licensing-server/staging.mjs",
+    "before": "816f276d99f4bbc86379fb3140911faa443b297bac8d09db6ee4ba1bdde8a090",
+    "after": "46c8e08989263772d266116dc0fd8afc889142227de1fc3bf038533b0528e02f"
+  },
+  {
+    "path": "licensing-server/stripe-sandbox.mjs",
+    "before": null,
+    "after": "72248e5ae0de33eec17489e0b27f613d40bbc4a5a951dc67c584a5a0eef88a5d"
+  },
+  {
+    "path": "licensing-server/stripe-sandbox.test.mjs",
+    "before": null,
+    "after": "9b998b18283de5bb3264a47ae340c70fcfa5f2fe5b12fb8ab0e9ff837abb0333"
+  },
+  {
+    "path": "app/src/main/java/com/freeview/tv/SandboxMembershipPolicy.java",
+    "before": "289e5476400d341fd259f661fde333beb448b061c4612db43dc79c83bacf239a",
+    "after": "e455819ffa2c1a8e973a582cd961ff4412a85e16ade0f6ee1e6700b1450d4214"
+  },
+  {
+    "path": "app/src/main/java/com/freeview/tv/SandboxMembershipUi.java",
+    "before": "b489235087056fa454289e500dd39cb9ed50da44534c4c4c8c0d4bf2f320d53b",
+    "after": "9ca086bdb351e3dadab8b86dd805db4dc33b13997d223b8b7335e2120779c2a8"
+  },
+  {
+    "path": "tests/SandboxMembershipPolicyTest.java",
+    "before": "98bdede234a7e1f11442feefa2c3de3bd133d9aea560dcae94f4746fb47a7386",
+    "after": "84f6079e225210ab52eebc49319313ae0703d06953e5313cb4823038a82db3a2"
+  }
+]
