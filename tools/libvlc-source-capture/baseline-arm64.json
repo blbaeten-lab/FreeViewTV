@@ -1,0 +1,271 @@
+{
+  "aar_entries": {
+    "AndroidManifest.xml": {
+      "sha256": "bbdbc455da523c72d514828a5dd1774992686faf8dc4e511c2a228d43108164f",
+      "size": 254
+    },
+    "META-INF/com/android/build/gradle/aar-metadata.properties": {
+      "sha256": "9cc8517bbdf06d879f57a2cfd6f8c6914e48800d443421cd850971945f98e7b2",
+      "size": 156
+    },
+    "R.txt": {
+      "sha256": "73ddd5a414469d2a6d2a178c70dd8c256c49a3a564c9494285530ee41eefd9aa",
+      "size": 509
+    },
+    "assets/hrtfs/dodeca_and_7channel_3DSL_HRTF.sofa": {
+      "sha256": "05ca927052cf83663b29546b06998b03ea7fbcd288f7c99e7af8b215ac77ec4e",
+      "size": 92388
+    },
+    "assets/lua/meta/art/00_musicbrainz.lua": {
+      "sha256": "9a215c78cb9610ad7303e81e24a0dca06a7fd8fe8d3471bbc8fd362aeb5f376d",
+      "size": 3186
+    },
+    "assets/lua/meta/art/01_googleimage.lua": {
+      "sha256": "eec96b23dc5d06398416267120faf373ee24399092cc45976b03f83026e92f56",
+      "size": 1758
+    },
+    "assets/lua/meta/art/02_frenchtv.lua": {
+      "sha256": "1908d9c3f3d1d98ac4e92bae261842f75cc9989ec0542d74853535f45111f2f9",
+      "size": 4918
+    },
+    "assets/lua/meta/art/03_lastfm.lua": {
+      "sha256": "d6480b6eb49ad44b1a918a30d99148f2bc2c06462aa849c3adbbe4e6e66c0cfe",
+      "size": 1974
+    },
+    "assets/lua/meta/reader/filename.lua": {
+      "sha256": "9f6994f0d70fe6c2669cd1a0eebcb1462bb5aa242d20f964dcf9c343e93c2c3f",
+      "size": 1676
+    },
+    "assets/lua/modules/common.lua": {
+      "sha256": "d7d75e53436388421503edfb3f69db421ab963be7ddff216855c24eed54112bc",
+      "size": 5917
+    },
+    "assets/lua/modules/dkjson.lua": {
+      "sha256": "c4f856860f3bcbbb249aa839c1412a26f6a2dd881f623404ad09296122622b5a",
+      "size": 25741
+    },
+    "assets/lua/modules/sandbox.lua": {
+      "sha256": "ee5624ed0678fdb557d19606183b6761b08b83b5f34036572169aa2720e72315",
+      "size": 4500
+    },
+    "assets/lua/modules/simplexml.lua": {
+      "sha256": "4fe5fd276c53f560b84e72e25a6c74287692fd05dedf0ead1022f674b1dfd9fb",
+      "size": 3867
+    },
+    "assets/lua/playlist/anevia_streams.lua": {
+      "sha256": "b1666080cd2be5d94128b851ba462871e82ae30a5a76dcb56e8f7810cb1ed660",
+      "size": 3660
+    },
+    "assets/lua/playlist/anevia_xml.lua": {
+      "sha256": "a3472f6990437879ea83bc5e3aa644fe5a37d59658a69305163adeb373b2d670",
+      "size": 3618
+    },
+    "assets/lua/playlist/appletrailers.lua": {
+      "sha256": "ceafcc751d0d4970650a35f7ec95db18aa41fe8d78580f5434b02ffddc860cb9",
+      "size": 4229
+    },
+    "assets/lua/playlist/bbc_co_uk.lua": {
+      "sha256": "2e2ed6ca2bc9315c8f2ea4851ed0376c8657291e820717dcfce5f3ebc6a0be45",
+      "size": 1508
+    },
+    "assets/lua/playlist/break.lua": {
+      "sha256": "3638c12d0b27a71c1e9a66955c8293597e44369735571c22b2847eff78205c44",
+      "size": 1982
+    },
+    "assets/lua/playlist/cue.lua": {
+      "sha256": "a37d69bb2a39afd60c2398df5415aa517fbec9bedbdf7ba3b1f0ded0d95a35bc",
+      "size": 4381
+    },
+    "assets/lua/playlist/dailymotion.lua": {
+      "sha256": "4734bad74164110eaff14b984eef493912480fd25b8cbecb3749681698959efa",
+      "size": 4285
+    },
+    "assets/lua/playlist/extreme.lua": {
+      "sha256": "32412bd8da2c0579901f997250567fcb514e83d2efe880199465732f7470300b",
+      "size": 3714
+    },
+    "assets/lua/playlist/france2.lua": {
+      "sha256": "dd8f32ac41e6d48f17d9059ac328c19e379150a7224e82149430cff45621722d",
+      "size": 2124
+    },
+    "assets/lua/playlist/jamendo.lua": {
+      "sha256": "5a20a540bd3f43235e090d6b8a09b838bf11eb3bb26dc4060f8c3e657388d3b0",
+      "size": 3127
+    },
+    "assets/lua/playlist/katsomo.lua": {
+      "sha256": "e53242553f6db21f7ec568b980449f36c4a1369075c29d1f383fe219e50df469",
+      "size": 2872
+    },
+    "assets/lua/playlist/koreus.lua": {
+      "sha256": "3e8014e1d1cade8b18d0aa90b1e7305708bee39f35b1bbe1e3758f74dd7047d4",
+      "size": 3910
+    },
+    "assets/lua/playlist/lelombrik.lua": {
+      "sha256": "0cac4d157eae559720cf8dc401a7b27b62f7fa029be44abf9ca5618219c55b79",
+      "size": 2021
+    },
+    "assets/lua/playlist/liveleak.lua": {
+      "sha256": "53eb0d987a6742403e941ea28b24e3206a7c23945a5a4a3a326249d569160369",
+      "size": 3003
+    },
+    "assets/lua/playlist/metacafe.lua": {
+      "sha256": "9cfe36933763bb7c633c7c96fa71b65cdafe98c48790b3091d6c01598d47127d",
+      "size": 2191
+    },
+    "assets/lua/playlist/mpora.lua": {
+      "sha256": "52b43d9cec1810cf0e6afeeeabae8d9b909830440afd79e8bcf50851ffa4b04f",
+      "size": 2583
+    },
+    "assets/lua/playlist/newgrounds.lua": {
+      "sha256": "ea15ebf4e368ff0c816d55c5d7143380cb838a94937c503a95ffde3e6e463907",
+      "size": 2562
+    },
+    "assets/lua/playlist/pinkbike.lua": {
+      "sha256": "95677512bfb98962fccb9bce8854fa07bc6076b958f0766c031d9f913013ad74",
+      "size": 2117
+    },
+    "assets/lua/playlist/rockbox_fm_presets.lua": {
+      "sha256": "b92b9cbf68456a3792bfdb4fa75efae5b59be60efa2547985915c1042ca56d93",
+      "size": 1445
+    },
+    "assets/lua/playlist/soundcloud.lua": {
+      "sha256": "ba38d814dc6d75a0fa80f555fce132b86d8bb01fa3dced6f232e49f185931a3d",
+      "size": 4465
+    },
+    "assets/lua/playlist/twitch.lua": {
+      "sha256": "51a1a1ad502cf313d1befce19040fff36889038b81a1d1fbb815e808cfdd34a2",
+      "size": 6079
+    },
+    "assets/lua/playlist/vimeo.lua": {
+      "sha256": "91d6a9bf01380ede2c29a0c1af3fae769bace9263284fbdc4e1e15830cf45a00",
+      "size": 4144
+    },
+    "assets/lua/playlist/vocaroo.lua": {
+      "sha256": "56a9dd230cffb2660c3661279c59ad962e89d3b42b47a83ba5ba632480f2806d",
+      "size": 1762
+    },
+    "assets/lua/playlist/youtube.lua": {
+      "sha256": "82e04252b200a5279d1c8fdd595680ba29810e25a9cd3cc39cd453632a178424",
+      "size": 42705
+    },
+    "assets/lua/playlist/zapiks.lua": {
+      "sha256": "63c3a07413a2de46aecf9741c23feb965a40b22ee1f317fbf8887d8599e80057",
+      "size": 3016
+    },
+    "classes.jar": {
+      "sha256": "04f96719e30ddcbbb38e340a1ece86c8d0baf7140006eb5b73f9d204e3926ba6",
+      "size": 156516
+    },
+    "jni/arm64-v8a/libc++_shared.so": {
+      "sha256": "ab4e6c71b96b851de45a8a9bd86369e7dbc2130a44b3b4520564be94847910f2",
+      "size": 9236352
+    },
+    "jni/arm64-v8a/libvlc.so": {
+      "sha256": "1c58f5f3f2f47014fcebd7b0543444a191d2421f844ae1bd9fe672cd17ebc104",
+      "size": 41531872
+    },
+    "jni/arm64-v8a/libvlcjni.so": {
+      "sha256": "2d869a2d53a1b78f291fc0e4f1f2c3d558ad5c1b19b0b6f357a59ee1a458cec9",
+      "size": 94296
+    },
+    "res/layout/player_remote.xml": {
+      "sha256": "6fe2b1fcf60bc4fa428daabe24f6543acee6025bcb40df0bbd13d1203a0c25b9",
+      "size": 1306
+    },
+    "res/layout/surface_view.xml": {
+      "sha256": "4acc1cc9a322747625f64f5b467152fe6769e9d253f4a5c35467a4ba524052dd",
+      "size": 208
+    },
+    "res/layout/texture_view.xml": {
+      "sha256": "898e14f67ff69fe40fd8c9c76ca642f34c474932a71193db4d06fcccc0fbc412",
+      "size": 208
+    },
+    "res/layout/vlc_video_layout.xml": {
+      "sha256": "bf3ca81c2772b0d52546a40e89066a449051db7367d28b92433a3f2a631a944c",
+      "size": 1219
+    },
+    "res/values/values.xml": {
+      "sha256": "7b9ff60b3db62e9e164a147071bf0edce49444a358f5a07add00b033ae07d3d2",
+      "size": 261
+    }
+  },
+  "aar_sha256": "b5344a18c596d9a622e46445063f80b04c11cb0dc5fa3bce50f570ff34a22bdd",
+  "archive_tar_sha256": {
+    "android": "9a7ff3d1083533a7ca125f6798354ff8d4d9986242cdcf64b663961a7f64f022",
+    "jni": "59c69f52356e6315e4c7b6decbcc81311624c64f95cb23d5ef2633394f1b2b01",
+    "vlc_base": "f7fac31c3b1d5442b938f9edd03d328cc8c5d4cf8b8339566713dc78da343e96",
+    "vlc_patched": "8ed1c437ad8b5cd756cc39c9908ca7afc48d0239272e8888299b02580ddf6230"
+  },
+  "artifact_id": 18350591883,
+  "artifact_zip_sha256": "b4148c6edead375aeb589051808a6dfc05413dbd9cdea117a0027d20318e00ca",
+  "branch_head": "db8e56b84f210918826e3b5284508fd502b0e4ed",
+  "classification": "Prior validated artifact identity; not reproducibility or clearance",
+  "contrib_downloads": {
+    "tarballs/.gitignore": "8f52085127cbd13520a72083b2feac85ad9dff47f9a98662c76fc514b64ffb88",
+    "tarballs/dav1d-1.5.1.tar.xz": "401813f1f89fa8fd4295805aa5284d9aed9bc7fc1fdbe554af4292f64cbabe21",
+    "tarballs/ffmpeg-4.4.5.tar.xz": "f9514e0d3515aee5a271283df71636e1d1ff7274b15853bcd84e144be416ab07",
+    "tarballs/flac-1.3.4.tar.xz": "8ff0607e75a322dd7cd6ec48f4f225471404ae2730d0ea945127b1355155e737",
+    "tarballs/fluidlite-238997654efb20e736512847f3f5f6d618de9423.githash": "91c4cf55017d0422704d42697cacce43e957028d72bdc93e45842a13db65ebe8",
+    "tarballs/fluidlite-238997654efb20e736512847f3f5f6d618de9423.tar.xz": "9475f434a7ca20024bea8b94659b1f4f7f1b8a5f3a444a9ae0e869114f9de574",
+    "tarballs/freetype-2.13.1.tar.xz": "ea67e3b019b1104d1667aa274f5dc307d8cbd606b399bc32df308a77f1a564bf",
+    "tarballs/fribidi-1.0.12.tar.xz": "0cd233f97fc8c67bb3ac27ce8440def5d3ffacf516765b91c2cc654498293495",
+    "tarballs/game-music-emu-0.6.3.tar.gz": "4c5a7614acaea44e5cb1423817d2889deb82674ddbc4e3e1291614304b86fca0",
+    "tarballs/gettext-0.22.5.tar.gz": "ec1705b1e969b83a9f073144ec806151db88127f5e40fe5a94cb6c8fa48996a0",
+    "tarballs/gmp-6.3.0.tar.xz": "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898",
+    "tarballs/gnutls-3.8.10.tar.xz": "db7fab7cce791e7727ebbef2334301c821d79a550ec55c9ef096b610b03eb6b7",
+    "tarballs/harfbuzz-11.4.4.tar.xz": "1053f17146ea587fafa9f56c9e4e0f4b3fefae4ba2569155d8bc9a35208f58c5",
+    "tarballs/jpegsrc.v9b.tar.gz": "240fd398da741669bf3c90366f58452ea59041cacc741a489b99f2f6a0bad052",
+    "tarballs/lame-3.100.tar.gz": "ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e",
+    "tarballs/libaom-3.5.0.tar.gz": "d37dbee372e2430a7efde813984ae6d78bdf1fc4080ebe32457c9115408b0738",
+    "tarballs/libarchive-3.8.0.tar.gz": "191b5b24811499d5c2e5efa3248975fa6daa5e6a227700cc7b8e54d6d7c06eef",
+    "tarballs/libass-0.17.3.tar.gz": "da7c348deb6fa6c24507afab2dee7545ba5dd5bbf90a137bfe9e738f7df68537",
+    "tarballs/libbluray-1.4.0.tar.xz": "77937baf07eadda4b2b311cf3af4c50269d2ea3165041f5843d96476c4c92777",
+    "tarballs/libcddb-1.3.2.tar.bz2": "35ce0ee1741ea38def304ddfe84a958901413aa829698357f0bee5bb8f0a223b",
+    "tarballs/libdsm-0.4.3.tar.xz": "d31921bd6f6a23878266b945731f7d57505472ef85d66f944c43b9f8eacc2a8a",
+    "tarballs/libdvbpsi-1.3.3.tar.bz2": "02b5998bcf289cdfbd8757bedd5987e681309b0a25b3ffe6cebae599f7a00112",
+    "tarballs/libebml-1.4.3.tar.xz": "746abbc216b634ec17e70213b9a2ae2aeef0ac1ffc393f2f96f7e4cd5435a921",
+    "tarballs/libgcrypt-1.10.1.tar.bz2": "ef14ae546b0084cd84259f61a55e07a38c3b53afc0f546bffcef2f01baffe9de",
+    "tarballs/libgpg-error-1.27.tar.bz2": "4f93aac6fecb7da2b92871bb9ee33032be6a87b174f54abf8ddf0911a22d29d2",
+    "tarballs/libgsm_1.0.13.tar.gz": "52c518244d428c2e56c543b98c9135f4a76ff780c32455580b793f60a0a092ad",
+    "tarballs/libiconv-1.17.tar.gz": "8f74213b56238c85a50a5329f77e06198771e70dd9a739779f4c02f65d971313",
+    "tarballs/libmatroska-1.7.0.tar.xz": "927239d8d49aed604877106aaf934f318b2c7e6b88451c9277476443308690c3",
+    "tarballs/libmodplug-0.8.9.0.tar.gz": "457ca5a6c179656d66c01505c0d95fafaead4329b9dbaa0f997d00a3508ad9de",
+    "tarballs/libmysofa-0.5.tar.gz": "c4ffef39c24b14ea91f5631058adfd192e491e2d5c48bf7f5678e6fb02daa814",
+    "tarballs/libnfs-5.0.1.tar.gz": "7ef445410b42f36b9bad426608b53ccb9ccca4101e545c383f564c11db672ca8",
+    "tarballs/libogg-1.3.6.tar.xz": "5c8253428e181840cd20d41f3ca16557a9cc04bad4a3d04cce84808677fa1061",
+    "tarballs/libplacebo-0.2.1.tar.gz": "d5d920a1745e4209287d32e8b96a85127b61b843304813980e11104cd9f15e82",
+    "tarballs/libpng-1.6.50.tar.xz": "4df396518620a7aa3651443e87d1b2862e4e88cad135a8b93423e01706232307",
+    "tarballs/libshout-2.4.1.tar.gz": "f3acb8dec26f2dbf6df778888e0e429a4ce9378a9d461b02a7ccbf2991bbf24d",
+    "tarballs/libsmb2-4.0.0.tar.gz": "b4d1b13bc07adc68379a72f723b9032a950afd62fed7f2aa3e57f3421406da11",
+    "tarballs/libssh2-1.10.0.tar.gz": "2d64e90f3ded394b91d3a2e774ca203a4179f69aebee03003e5a6fa621e41d51",
+    "tarballs/libtasn1-4.8.tar.gz": "fa802fc94d79baa00e7397cedf29eb6827d4bd8b4dd77b577373577c93a8c513",
+    "tarballs/libtheora-1.1.1.tar.xz": "f36da409947aa2b3dcc6af0a8c2e3144bc19db2ed547d64e9171c59c66561c61",
+    "tarballs/libvorbis-1.3.6.tar.xz": "af00bb5a784e7c9e69f56823de4637c350643deedaf333d0fa86ecdba6fcb415",
+    "tarballs/libvpx-1.15.2.tar.gz": "26fcd3db88045dee380e581862a6ef106f49b74b6396ee95c2993a260b4636aa",
+    "tarballs/libxml2-2.9.14.tar.xz": "60d74a257d1ccec0475e749cba2f21559e48139efba6ff28224357c7c798dfee",
+    "tarballs/live.2016.11.28.tar.gz": "08b93a20bc302bed1da2f05621f37fda962dbfc272132afa6fa1058d222c238a",
+    "tarballs/lua-5.1.5.tar.gz": "2640fc56a795f29d28ef15e13c34a47e223960b0240e8cb0a82d9b0738695333",
+    "tarballs/microdns-0.1.2.tar.xz": "666c4b9d86b5b3c37357bb78453c7e8b72cd65ade22d0a7963bfbefe51509b5c",
+    "tarballs/mpg123-1.30.1.tar.bz2": "1b20c9c751bea9be556749bd7f97cf580f52ed11f2540756e9af26ae036e4c59",
+    "tarballs/nettle-3.7.3.tar.gz": "661f5eb03f048a3b924c3a8ad2515d4068e40f67e774e8a26827658007e3bcf0",
+    "tarballs/openjpeg-2.5.0.tar.gz": "0333806d6adecc6f7a91243b2b839ff4d2053823634d4f6ed7a59bc87409122a",
+    "tarballs/opus-1.3.tar.gz": "4f3d69aefdf2dbaf9825408e452a8a414ffc60494c70633560700398820dc550",
+    "tarballs/protobuf-3.1.0-cpp.tar.gz": "51ceea9957c875bdedeb1f64396b5b0f3864fe830eed6a2d9c066448373ea2d6",
+    "tarballs/pupnp-release-1.14.13.tar.gz": "8c099da99b3506bef683d46415bc3158260ca5528b4cec211d880eb5dea61176",
+    "tarballs/soxr-0.1.3-Source.tar.xz": "b111c15fdc8c029989330ff559184198c161100a59312f5dc19ddeb9b5a15889",
+    "tarballs/spatialaudio-0.3.0.tar.bz2": "284c1dbd8efd46c03be84ac7070bc87cae81b7125352b143a70be3e2b96988e3",
+    "tarballs/speex-1.2.1.tar.gz": "4b44d4f2b38a370a2d98a78329fefc56a0cf93d1c1be70029217baae6628feea",
+    "tarballs/speexdsp-1.2.1.tar.gz": "8c777343e4a6399569c72abc38a95b24db56882c83dbdb6c6424a5f4aeb54d3d",
+    "tarballs/taglib-1.13.1.tar.gz": "c8da2b10f1bfec2cd7dbfcd33f4a2338db0765d851a50583d410bacf055cfd0b",
+    "tarballs/twolame-0.4.0.tar.gz": "cc35424f6019a88c6f52570b63e1baf50f62963a3eac52a03a800bb070d7c87d",
+    "tarballs/zlib-1.3.1.tar.xz": "38ef96b8dfe510d42707d9c781877914792541133e1870841463bfa73f883e32",
+    "tarballs/zvbi-0.2.35.tar.bz2": "fc883c34111a487c4a783f91b1b2bb5610d8d8e58dcba80c7ab31e67e4765318"
+  },
+  "run_id": 53013692458,
+  "trees": {
+    "android": "88fd9e3cdebee83ccee9deecb3451aa1e03d751e",
+    "jni": "962235e79cbaafe88055d38eba089a4f73117667",
+    "vlc_base": "dbf99e117748beefa8a65bf55faff6528751a41d",
+    "vlc_patched": "51cd6594e1e0fde1173801b1b0e1ce0df9dd216c"
+  }
+}
