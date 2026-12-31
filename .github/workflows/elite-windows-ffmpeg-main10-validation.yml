@@ -1,0 +1,78 @@
+name: Windows FFmpeg 7.1 + isolated Kvazaar Main10 software HEVC validation (artifact only)
+on:
+  push:
+    branches: ['dot/elite-windows-ffmpeg-main10-validation-20261231']
+    paths:
+      - '.github/workflows/elite-windows-ffmpeg-main10-validation.yml'
+      - 'tools/win-ffmpeg-main10/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: elite-windows-ffmpeg-main10-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  fresh-ffmpeg-source:
+    if: github.ref == 'refs/heads/dot/elite-windows-ffmpeg-main10-validation-20261231'
+    runs-on: windows-2022
+    timeout-minutes: 135
+    steps:
+      - shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Initialize evidence
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          'Toolchain setup / source build not yet passed' | Set-Content evidence/runner-gate.txt
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            diffutils
+            patch
+            curl
+            tar
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-binutils
+            mingw-w64-ucrt-x86_64-nasm
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+      - name: Build exact pinned FFmpeg patched Main10 wrapper and matching static BSD Kvazaar library
+        shell: msys2 {0}
+        run: bash tools/win-ffmpeg-main10/build-main10.sh
+      - name: Run native Windows capability gates (no provider files)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python tools/win-ffmpeg-main10/probe-main10.py ffmpeg-work/ffmpeg.exe ffmpeg-work/ffprobe.exe evidence/capabilities
+          if ($LASTEXITCODE -ne 0) { throw 'Main10 runtime capability gate failed; no candidate binary will be uploaded' }
+          New-Item -ItemType Directory candidate | Out-Null
+          Copy-Item ffmpeg-work/ffmpeg.exe candidate/ffmpeg-main10-VALIDATION.exe
+          Copy-Item ffmpeg-work/ffprobe.exe candidate/ffprobe-main10-VALIDATION.exe
+          Copy-Item ffmpeg-work/COPYING.LGPLv2.1,ffmpeg-work/LICENSE.md,evidence/ffmpeg-main10.patch candidate/
+          Copy-Item evidence/KVAZAAR-LICENSE,evidence/KVAZAAR-THREADWRAPPER-LICENSE,evidence/KVAZAAR-GREATEST-LICENSE,evidence/KVAZAAR-MD5-SOURCE-NOTICE candidate/
+          Get-FileHash candidate/* -Algorithm SHA256 | Format-List | Out-File candidate/sha256.txt
+          'Main10-only isolated validation; do not use as 8-bit encoder, stable replacement, or legal release. Unsupported HDR SEI remains blocked.' | Set-Content candidate/VALIDATION-ONLY.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-FFmpeg-7.1-Kvazaar-Main10-evidence
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: Windows-FFmpeg-7.1-Kvazaar-Main10-validation-candidate
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 14

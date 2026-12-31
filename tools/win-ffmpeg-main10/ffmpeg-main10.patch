@@ -1,0 +1,155 @@
+--- a/libavcodec/libkvazaar.c
++++ b/libavcodec/libkvazaar.c
+@@ -21,6 +21,10 @@
+  */
+ 
+ #include <kvazaar.h>
++#if KVZ_BIT_DEPTH != 10
++#error This isolated wrapper requires a matching 10-bit Kvazaar library ABI
++#endif
++_Static_assert(sizeof(kvz_pixel) == 2, "Main10 requires 16-bit pixel storage");
+ #include <stdint.h>
+ #include <string.h>
+ 
+@@ -53,10 +57,29 @@
+ static av_cold int libkvazaar_init(AVCodecContext *avctx)
+ {
+     LibkvazaarContext *const ctx = avctx->priv_data;
+-    const kvz_api *const api = ctx->api = kvz_api_get(8);
++    const kvz_api *const api = ctx->api = kvz_api_get(10);
+     kvz_config *cfg = NULL;
+     kvz_encoder *enc = NULL;
+ 
++    /* Separate validation-only Main10 encoder; never accept 8-bit/padded formats. */
++    if (!api || avctx->pix_fmt != AV_PIX_FMT_YUV420P10LE) {
++        av_log(avctx, AV_LOG_ERROR, "Only native yuv420p10le is supported.\n");
++        return AVERROR(EINVAL);
++    }
++    /* Do not advertise support for HDR SEI/Dolby Vision metadata this wrapper
++     * cannot write. Explicit VUI primaries/transfer/matrix/range remain supported. */
++    const enum AVPacketSideDataType unsupported[] = {
++        AV_PKT_DATA_MASTERING_DISPLAY_METADATA, AV_PKT_DATA_CONTENT_LIGHT_LEVEL,
++        AV_PKT_DATA_DOVI_CONF, AV_PKT_DATA_DYNAMIC_HDR10_PLUS,
++        AV_PKT_DATA_AMBIENT_VIEWING_ENVIRONMENT
++    };
++    for (unsigned i = 0; i < FF_ARRAY_ELEMS(unsupported); i++) {
++        if (av_packet_side_data_get(avctx->coded_side_data, avctx->nb_coded_side_data, unsupported[i])) {
++            av_log(avctx, AV_LOG_ERROR, "Unsupported HDR coded metadata; refusing lossy metadata removal.\n");
++            return AVERROR(ENOSYS);
++        }
++    }
++
+     /* Kvazaar requires width and height to be multiples of eight. */
+     if (avctx->width % 8 || avctx->height % 8) {
+         av_log(avctx, AV_LOG_ERROR,
+@@ -78,6 +101,7 @@
+         return AVERROR_BUG;
+     }
+ 
++    cfg->input_bitdepth = 10;
+     cfg->width  = avctx->width;
+     cfg->height = avctx->height;
+ 
+@@ -113,11 +137,21 @@
+         if (!av_dict_parse_string(&dict, ctx->kvz_params, "=", ",", 0)) {
+             const AVDictionaryEntry *entry = NULL;
+             while ((entry = av_dict_iterate(dict, entry))) {
+-                if (!api->config_parse(cfg, entry->key, entry->value)) {
+-                    av_log(avctx, AV_LOG_WARNING, "Invalid option: %s=%s.\n",
++                /* Do not allow private options to alter dimensions, bit
++                 * depth, color metadata or source timing in this validator. */
++                if ((strcmp(entry->key, "preset") && strcmp(entry->key, "qp") &&
++                     strcmp(entry->key, "threads") && strcmp(entry->key, "lossless") &&
++                     strcmp(entry->key, "gop")) ||
++                    !api->config_parse(cfg, entry->key, entry->value)) {
++                    av_log(avctx, AV_LOG_ERROR, "Invalid or unsafe Main10 option: %s=%s.\n",
+                            entry->key, entry->value);
++                    av_dict_free(&dict);
++                    return AVERROR(EINVAL);
+                 }
+             }
++        } else {
++            av_dict_free(&dict);
++            return AVERROR(EINVAL);
+         }
+         av_dict_free(&dict);
+     }
+@@ -206,6 +240,20 @@
+             goto done;
+         }
+ 
++        const enum AVFrameSideDataType unsupported[] = {
++            AV_FRAME_DATA_MASTERING_DISPLAY_METADATA, AV_FRAME_DATA_CONTENT_LIGHT_LEVEL,
++            AV_FRAME_DATA_DYNAMIC_HDR_PLUS, AV_FRAME_DATA_DOVI_RPU_BUFFER,
++            AV_FRAME_DATA_DOVI_METADATA, AV_FRAME_DATA_DYNAMIC_HDR_VIVID,
++            AV_FRAME_DATA_AMBIENT_VIEWING_ENVIRONMENT
++        };
++        for (unsigned i = 0; i < FF_ARRAY_ELEMS(unsupported); i++) {
++            if (av_frame_get_side_data(frame, unsupported[i])) {
++                av_log(avctx, AV_LOG_ERROR, "Unsupported HDR frame metadata; refusing lossy metadata removal.\n");
++                retval = AVERROR(ENOSYS);
++                goto done;
++            }
++        }
++
+         // Allocate input picture for kvazaar.
+         input_pic = ctx->api->picture_alloc(frame->width, frame->height);
+         if (!input_pic) {
+@@ -217,15 +265,15 @@
+         // Copy pixels from frame to input_pic.
+         {
+             uint8_t *dst[4] = {
+-                input_pic->data[0],
+-                input_pic->data[1],
+-                input_pic->data[2],
++                (uint8_t *)input_pic->data[0],
++                (uint8_t *)input_pic->data[1],
++                (uint8_t *)input_pic->data[2],
+                 NULL,
+             };
+             int dst_linesizes[4] = {
+-              frame->width,
+-              frame->width / 2,
+-              frame->width / 2,
++              input_pic->stride * sizeof(kvz_pixel),
++              input_pic->stride / 2 * sizeof(kvz_pixel),
++              input_pic->stride / 2 * sizeof(kvz_pixel),
+               0
+             };
+             av_image_copy2(dst, dst_linesizes,
+@@ -302,7 +350,7 @@
+ }
+ 
+ static const enum AVPixelFormat pix_fmts[] = {
+-    AV_PIX_FMT_YUV420P,
++    AV_PIX_FMT_YUV420P10LE,
+     AV_PIX_FMT_NONE
+ };
+ 
+@@ -315,7 +363,7 @@
+ };
+ 
+ static const AVClass class = {
+-    .class_name = "libkvazaar",
++    .class_name = "libkvazaar10",
+     .item_name  = av_default_item_name,
+     .option     = options,
+     .version    = LIBAVUTIL_VERSION_INT,
+@@ -327,8 +375,8 @@
+ };
+ 
+ const FFCodec ff_libkvazaar_encoder = {
+-    .p.name           = "libkvazaar",
+-    CODEC_LONG_NAME("libkvazaar H.265 / HEVC"),
++    .p.name           = "libkvazaar10",
++    CODEC_LONG_NAME("libkvazaar10 H.265 / HEVC Main10 only"),
+     .p.type           = AVMEDIA_TYPE_VIDEO,
+     .p.id             = AV_CODEC_ID_HEVC,
+     .p.capabilities   = AV_CODEC_CAP_DR1 | AV_CODEC_CAP_DELAY |
+@@ -347,5 +395,5 @@
+     .caps_internal    = FF_CODEC_CAP_INIT_CLEANUP |
+                         FF_CODEC_CAP_AUTO_THREADS,
+ 
+-    .p.wrapper_name   = "libkvazaar",
++    .p.wrapper_name   = "libkvazaar10",
+ };
