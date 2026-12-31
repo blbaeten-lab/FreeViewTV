@@ -13,19 +13,21 @@ final class OriginalHevcIdrResidual {
   140,92,137,138,140,152,138,139,153,74,149,92,139,107,122,152,140,179,166,182,140,227,122,197,
   138,153,136,167,152,152,154,154};}
  static int[] decode(OriginalHevcContextBank b,int n,boolean luma,boolean signHiding)throws IOException{return decode(b,n,luma,signHiding,0);}
- static int[] decode(OriginalHevcContextBank b,int n,boolean luma,boolean signHiding,int offset)throws IOException{
+ static int[] decode(OriginalHevcContextBank b,int n,boolean luma,boolean signHiding,int offset)throws IOException{return decode(b,n,luma,signHiding,offset,0);}
+ static int[] decode(OriginalHevcContextBank b,int n,boolean luma,boolean signHiding,int offset,int scanIndex)throws IOException{
   int max=2*Integer.numberOfTrailingZeros(n)-1;
   int px=0,py=0;
   while(px<max&&b.decision(offset+X+OriginalHevcResidualContexts.lastPrefix(n,luma,px))==1)px++;
   while(py<max&&b.decision(offset+Y+OriginalHevcResidualContexts.lastPrefix(n,luma,py))==1)py++;
   int x=OriginalHevcCoefficientSyntax.lastCoordinate(n,px,b::bypass),y=OriginalHevcCoefficientSyntax.lastCoordinate(n,py,b::bypass);
+  if(scanIndex==2){int tmp=x;x=y;y=tmp;}
   return OriginalHevcGroupedResidual.decode(n,x,y,luma,new OriginalHevcGroupedResidual.Syntax(){
    public int group(int gx,int gy,boolean r,boolean d)throws IOException{return b.decision(offset+G+OriginalHevcResidualContexts.group(luma,r,d));}
-   public int significant(int i,boolean r,boolean d)throws IOException{return b.decision(offset+S+OriginalHevcResidualContexts.significant(n,luma,i,r,d));}
+   public int significant(int i,boolean r,boolean d)throws IOException{return b.decision(offset+S+OriginalHevcResidualContexts.significant(n,luma,i,r,d,scanIndex));}
    public int greaterOne(int i,int set,int c)throws IOException{return b.decision(offset+O+OriginalHevcResidualContexts.greaterOne(luma,set,c));}
    public int greaterTwo(int i,int set)throws IOException{return b.decision(offset+T+OriginalHevcResidualContexts.greaterTwo(luma,set));}
    public int bypass()throws IOException{return b.bypass();}
-  },signHiding);
+  },signHiding,scanIndex);
  }
  static int deltaQp(OriginalHevcContextBank b,int previous,int depth)throws IOException{
   int mag=0;while(mag<5&&b.decision(119+(mag==0?0:1))==1)mag++;

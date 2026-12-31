@@ -135,4 +135,4 @@ grep -F 'Status: ok' "$E/start-fullhd-multigop.txt"
 complete fullhd-multigop 1 'Live demo' 4 39936 1920x1080
 restart fullhd-multigop
 complete fullhd-multigop-replay 2 'Live demo' 4 39936 1920x1080
-echo 'Exact R97 Android original low-res, full-HD, and multi-GOP HLS picture/audio counts and replay passed; no actual provider or realtime acceptance.'
+echo 'Exact R98 Android original low-res, full-HD, and multi-GOP HLS picture/audio counts and replay passed; no actual provider or realtime acceptance.'

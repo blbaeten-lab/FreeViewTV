@@ -3,7 +3,7 @@ import java.io.IOException;
 /** Restricted original Main/Main10 IDR, CTU16/32/64 with bounded split intra coding and unsplit transforms. */
 public final class OriginalHevcFlatIdr {
  private OriginalHevcFlatIdr(){}
- public record Result(int[][] planes,int saoChanged,int deblockChanged,int splitNodes,int smallCu,int largeCu,int tinyCu){}
+ public record Result(int[][] planes,int saoChanged,int deblockChanged,int splitNodes,int smallCu,int largeCu,int tinyCu,int directionalTransforms,int horizontalTransforms,int verticalTransforms){}
  public static int[][] decode(byte[] sps,byte[] pps,byte[] nal)throws IOException{return decodeWithStats(sps,pps,nal).planes();}
  public static Result decodeWithStats(byte[] sps,byte[] pps,byte[] nal)throws IOException {
   var s=OriginalHevcIdrSlice.parse(sps,pps,nal);
@@ -16,7 +16,7 @@ public final class OriginalHevcFlatIdr {
   var planes=new OriginalHevcIntraPicture[]{new OriginalHevcIntraPicture(s.width,s.height,s.depth),new OriginalHevcIntraPicture(s.width/2,s.height/2,s.depth),new OriginalHevcIntraPicture(s.width/2,s.height/2,s.depth)};
   final int splitCtx=split;
   class Reader{
-   int qp=s.qp,splits,small,large,tiny;
+   int qp=s.qp,splits,small,large,tiny,directional,horizontal,vertical;
    int depth(int x,int y){return x<0||y<0||x>=cols||y>=rows?-1:depths[y*cols+x];}
    void node(int x,int y,int n,int d)throws IOException{
     if(x>=s.width||y>=s.height)return;
@@ -41,7 +41,7 @@ public final class OriginalHevcFlatIdr {
    void transformLeaf(int x,int y,int n,int mode,int chroma,boolean luma,boolean cb,boolean cr)throws IOException{
     if((cb||cr||luma)&&!s.residualAllowed)throw new IOException("unsupported residual configuration");
     int[][] coeff=new int[3][];boolean[] coded={luma,cb,cr};
-    for(int i=0;i<3;i++){int size=i==0?n:n/2;coeff[i]=coded[i]?OriginalHevcIdrResidual.decode(b,size,i==0,s.signHiding):new int[size*size];}
+    for(int i=0;i<3;i++){int size=i==0?n:n/2,scan=OriginalHevcCoefficientSyntax.intraScan(size,i==0,i==0?mode:chroma);if(coded[i]&&scan!=0){directional++;if(scan==1)horizontal++;else vertical++;}coeff[i]=coded[i]?OriginalHevcIdrResidual.decode(b,size,i==0,s.signHiding,0,scan):new int[size*size];}
     for(int i=0;i<3;i++){int scale=i==0?1:2,size=n/scale;planes[i].reconstruct(x/scale,y/scale,size,coeff[i],i==0?Math.max(0,qp+6*(s.depth-8)):OriginalHevcIdrResidual.chromaQp(qp,i==1?s.cbOffset:s.crOffset,s.depth),i==0?mode:chroma,i==0,false);}
    }
   }
@@ -59,6 +59,6 @@ public final class OriginalHevcFlatIdr {
    for(int p=0;p<3;p++)for(int i=0;i<picture[p].length;i++)if(picture[p][i]!=filtered[p][i])deblockChanged++;
    picture=filtered;
   }
-  return new Result(sao==null?picture:sao.filter(picture),sao==null?0:sao.changed(),deblockChanged,reader.splits,reader.small,reader.large,reader.tiny);
+  return new Result(sao==null?picture:sao.filter(picture),sao==null?0:sao.changed(),deblockChanged,reader.splits,reader.small,reader.large,reader.tiny,reader.directional,reader.horizontal,reader.vertical);
  }
 }
