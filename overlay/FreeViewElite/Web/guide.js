@@ -62,8 +62,30 @@ async function refresh(src,force=false){
  }finally{busy=false;const next=refreshAgain;refreshAgain=null;if(next&&ticket===epoch)refresh(next.src,next.force).catch(()=>{})}
 }
 try{for(const [k,v] of JSON.parse(localStorage.getItem('elite-epg-hints276')||'[]'))hints.set(k,v)}catch{}
-function date(s){const m=s.trim().match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\s*([+-])(\d{2})(\d{2})|\s*Z)?$/);if(!m)return NaN;return Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6])-(m[7]==='-'?-1:1)*(+(m[8]||0)*60+ +(m[9]||0))*60000;}
-function parse(xml){const doc=new DOMParser().parseFromString(xml,'application/xml');if(doc.querySelector('parsererror')||doc.documentElement.localName!=='tv')throw Error('Invalid XMLTV file');const c=new Map(),n=new Map(),p=new Map();const addName=(key,id)=>{if(!key)return;if(n.has(key)&&n.get(key)!==id)n.set(key,null);else n.set(key,id)};for(const ch of doc.querySelectorAll('channel')){const id=ch.getAttribute('id');if(!id)continue;c.set(id,ch.querySelector('display-name')?.textContent||id);for(const label of ch.querySelectorAll('display-name')){addName(norm(label.textContent),id);addName(loose(label.textContent),id);}}let count=0;for(const item of doc.querySelectorAll('programme')){const id=item.getAttribute('channel'),a=date(item.getAttribute('start')||''),b=date(item.getAttribute('stop')||'');if(!id||!Number.isFinite(a)||!Number.isFinite(b)||b<=a)continue;const v={a,b,title:item.querySelector('title')?.textContent||'Untitled program',desc:item.querySelector('desc')?.textContent||'',categories:Array.from(item.querySelectorAll('category'),x=>x.textContent)};if(!p.has(id))p.set(id,[]);p.get(id).push(v);count++;}if(!count)throw Error('No valid timed programs found');for(const list of p.values())list.sort((a,b)=>a.a-b.a);return {channels:c,names:n,programs:p,count};}
+function date(s){
+ // XMLTV compact (minute/second precision) and common ISO-like timestamps.
+ const value=String(s||'').trim().replace(/\u00a0/g,' ');
+ const m=value.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?\s*(?:([+-])(\d{2})(?::?(\d{2}))?|Z|UTC|GMT)?$/i)||value.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*(?:([+-])(\d{2})(?::?(\d{2}))?|Z|UTC|GMT)?$/i);
+ if(!m)return NaN;
+ const year=+m[1],month=+m[2],day=+m[3],hour=+m[4],minute=+m[5],second=+(m[6]||0),zh=+(m[8]||0),zm=+(m[9]||0);
+ if(year<1||month<1||month>12||day<1||day>31||hour>23||minute>59||second>59||zh>23||zm>59)return NaN;
+ const t=new Date(0);t.setUTCFullYear(year,month-1,day);t.setUTCHours(hour,minute,second,0);
+ if(t.getUTCFullYear()!==year||t.getUTCMonth()!==month-1||t.getUTCDate()!==day||t.getUTCHours()!==hour||t.getUTCMinutes()!==minute||t.getUTCSeconds()!==second)return NaN;
+ return t.getTime()-(m[7]==='-'?-1:1)*(zh*60+zm)*60000;
+}
+function parse(xml){const doc=new DOMParser().parseFromString(xml,'application/xml');if(doc.querySelector('parsererror')||doc.documentElement.localName!=='tv')throw Error('Invalid XMLTV file');const c=new Map(),n=new Map(),p=new Map();const addName=(key,id)=>{if(!key)return;if(n.has(key)&&n.get(key)!==id)n.set(key,null);else n.set(key,id)};for(const ch of doc.querySelectorAll('channel')){const id=ch.getAttribute('id');if(!id)continue;c.set(id,ch.querySelector('display-name')?.textContent||id);for(const label of ch.querySelectorAll('display-name')){addName(norm(label.textContent),id);addName(loose(label.textContent),id);}}let count=0;for(const item of doc.querySelectorAll('programme')){const id=item.getAttribute('channel'),a=date(item.getAttribute('start')||''),stop=(item.getAttribute('stop')||'').trim(),b=stop?date(stop):null;if(!id||!Number.isFinite(a)||(stop&&(!Number.isFinite(b)||b<=a)))continue;const v={a,b,title:item.querySelector('title')?.textContent||'Untitled program',desc:item.querySelector('desc')?.textContent||'',categories:Array.from(item.querySelectorAll('category'),x=>x.textContent)};if(!p.has(id))p.set(id,[]);p.get(id).push(v);}
+for(const [id,list] of p){
+ list.sort((a,b)=>a.a-b.a);
+ let last=null,next=null;
+ for(let i=list.length-1;i>=0;i--){
+  const row=list[i];if(last!==null&&row.a<last)next=last;last=row.a;
+  if(row.b===null&&next!==null&&next>row.a&&next-row.a<=86400000)row.b=next;
+ }
+ const valid=list.filter(row=>Number.isFinite(row.b)&&row.b>row.a);
+ if(valid.length){p.set(id,valid);count+=valid.length}else p.delete(id);
+}
+if(!count)throw Error('No valid timed programs found');
+return {channels:c,names:n,programs:p,count};}
 function loadManual(xml){manual={...parse(xml),xml,time:Date.now()};legacy=null;el('epgStatus202').textContent=`Loaded ${manual.count.toLocaleString()} manual guide programs.`;render();}
 function match(guide,e){if(!guide)return [];const id=(e.tvgId&&(guide.channels.has(e.tvgId)||guide.programs.has(e.tvgId)))?e.tvgId:(guide.names.get(norm(e.name))||guide.names.get(loose(e.name)));return guide.programs.get(id)||[];}
 function forEntry(e){const id=generationSource.get(e.generation),specific=scoped.get(id);const matched=match(specific,e);if(matched.length)return matched;const global=match(manual,e);if(global.length)return global;return match(legacy,e);}

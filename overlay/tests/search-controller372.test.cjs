@@ -34,6 +34,6 @@ const html=fs.readFileSync(base+'index.html','utf8');
 assert.ok(html.indexOf('search-controller372.js')<html.indexOf('app268.js'));
 assert.ok(html.includes('TV Series'));
 assert.ok(fs.readFileSync(base+'style.css','utf8').includes('body[data-screen="home"] #settings311{display:none!important}'));
-assert.ok(fs.readFileSync(base+'sw.js','utf8').includes('search-controller372.js?v=374'));
-assert.equal(JSON.parse(fs.readFileSync(base+'version.json','utf8')).version,374);
+assert.ok(fs.readFileSync(base+'sw.js','utf8').includes('search-controller372.js?v=375'));
+assert.equal(JSON.parse(fs.readFileSync(base+'version.json','utf8')).version,375);
 console.log('PASS: debounce, stale work cancellation, explicit submit, IME, navigation, and versioned UI wiring.');
