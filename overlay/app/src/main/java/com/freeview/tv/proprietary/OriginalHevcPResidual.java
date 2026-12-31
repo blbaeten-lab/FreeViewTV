@@ -18,7 +18,7 @@ final class OriginalHevcPResidual {
         int[] out=Arrays.copyOf(base,base.length+table.length+15);System.arraycopy(table,0,out,base.length,table.length);
         // P slice prev_intra_luma_pred_flag and intra_chroma_pred_mode (H.265 Tables 9-12/13).
         out[base.length+table.length]=154;out[base.length+table.length+1]=152;out[base.length+table.length+2]=153;out[base.length+table.length+3]=185;
-        out[BASE+123]=124;out[BASE+124]=138;out[BASE+125]=94;out[BASE+126]=107;out[BASE+127]=167;out[BASE+128]=153;out[BASE+129]=139;out[BASE+130]=154;out[BASE+131]=154;out[BASE+132]=153;out[BASE+133]=153;out=Arrays.copyOf(out,BASE+143);out[BASE+139]=out[BASE+140]=139;out[BASE+141]=out[BASE+142]=154;return out;
+        out[BASE+123]=124;out[BASE+124]=138;out[BASE+125]=94;out[BASE+126]=107;out[BASE+127]=167;out[BASE+128]=153;out[BASE+129]=139;out[BASE+130]=154;out[BASE+131]=154;out[BASE+132]=153;out[BASE+133]=153;out=Arrays.copyOf(out,BASE+144);out[BASE+139]=out[BASE+140]=139;out[BASE+141]=out[BASE+142]=out[BASE+143]=154;return out;
     }
     // B initialization: H.265 Table 9-12 through 9-29 values, arranged in the
     // same restricted syntax context layout as P. No transform skip or range extensions.
@@ -35,7 +35,7 @@ final class OriginalHevcPResidual {
         System.arraycopy(residual,0,out,BASE,residual.length);
         out[BASE+119]=183;out[BASE+120]=152;out[BASE+121]=153;out[BASE+122]=160;
         out[BASE+123]=224;out[BASE+124]=167;out[BASE+125]=122;out[BASE+126]=92;out[BASE+127]=167;out[BASE+128]=153;
-        out=Arrays.copyOf(out,BASE+143);out[BASE+139]=out[BASE+140]=139;out[BASE+141]=out[BASE+142]=154;int[] dir={95,79,63,31,31};System.arraycopy(dir,0,out,BASE+134,dir.length);return out;
+        out=Arrays.copyOf(out,BASE+144);out[BASE+139]=out[BASE+140]=139;out[BASE+141]=out[BASE+142]=out[BASE+143]=154;int[] dir={95,79,63,31,31};System.arraycopy(dir,0,out,BASE+134,dir.length);return out;
     }
     static final int INTRA_LUMA=BASE+119,INTRA_CHROMA=BASE+120,SAO_MERGE=BASE+121,SAO_TYPE=BASE+122;
     record IntraResult(java.util.List<OriginalHevcInterSequence.Block> blocks,int directional,int splits,int four,int fourChroma){}
@@ -96,18 +96,18 @@ final class OriginalHevcPResidual {
     static ResidualResult decode(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n)throws IOException{return decode(bank,p,h,n,false);}
     static ResidualResult decode(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n,boolean partitioned)throws IOException{return decode(bank,p,h,n,partitioned,new OriginalHevcQuantGroup(false,h.qp(),p.depth(),BASE+141));}
     static ResidualResult decode(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n,boolean partitioned,OriginalHevcQuantGroup qg)throws IOException{
-        if(n<8||n>32||n<p.minTransformSize()||p.maxTransformSize()<4||p.interTransformDepth()>3
+        if(n<8||n>64||n<p.minTransformSize()||p.maxTransformSize()<4||p.interTransformDepth()>3
                 ||p.scalingEnabled()||p.qpDelta()&&!qg.enabled()||p.chromaOffsets())throw new IOException("unsupported inter transform configuration");
         int[][] residual=new int[3][];int[] splits={0,0,0};var tus=new java.util.ArrayList<Tu>();
         interTree(bank,p,h,n,0,0,n,0,true,true,residual,splits,partitioned,tus,qg);
         return new ResidualResult(residual,splits[0],splits[1],splits[2],java.util.List.copyOf(tus));
     }
     private static void interTree(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int root,int x,int y,int n,int d,boolean parentCb,boolean parentCr,int[][] residual,int[] splits,boolean partitioned,java.util.List<Tu> tus,OriginalHevcQuantGroup qg)throws IOException{
-        if(n<8||d>2)throw new IOException("unsupported inter 4x4 transform");
+        if(n<8||d>3)throw new IOException("unsupported inter 4x4 transform");
         boolean split=n>p.maxTransformSize()||partitioned&&d==0&&p.interTransformDepth()==0;
         if(!split&&n>p.minTransformSize()&&d<p.interTransformDepth())split=bank.decision(BASE+123+5-Integer.numberOfTrailingZeros(n))!=0;
         
-        int ctx=d==0?14:BASE+125+d;
+        int ctx=d==0?14:d==3?BASE+143:BASE+125+d;
         boolean cb=parentCb&&bank.decision(ctx)==1,cr=parentCr&&bank.decision(ctx)==1;
         if(split){splits[0]++;
             if(n==8){
