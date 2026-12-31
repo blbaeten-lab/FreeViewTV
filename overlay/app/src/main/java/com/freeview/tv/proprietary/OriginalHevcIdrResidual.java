@@ -29,8 +29,9 @@ final class OriginalHevcIdrResidual {
    public int bypass()throws IOException{return b.bypass();}
   },signHiding,scanIndex);
  }
- static int deltaQp(OriginalHevcContextBank b,int previous,int depth)throws IOException{
-  int mag=0;while(mag<5&&b.decision(119+(mag==0?0:1))==1)mag++;
+ static int deltaQp(OriginalHevcContextBank b,int previous,int depth)throws IOException{return deltaQp(b,previous,depth,119);}
+ static int deltaQp(OriginalHevcContextBank b,int previous,int depth,int ctx)throws IOException{
+  int mag=0;while(mag<5&&b.decision(ctx+(mag==0?0:1))==1)mag++;
   if(mag==5){int k=0;while(b.bypass()==1){if(k>=6)throw new IOException("QP delta prefix");mag+=1<<k++;}int suffix=0;for(int i=0;i<k;i++)suffix=2*suffix+b.bypass();mag+=suffix;}
   int off=6*(depth-8);if(mag>26+off/2)throw new IOException("QP delta range");
   int delta=mag!=0&&b.bypass()==1?-mag:mag;if(delta>25+off/2)throw new IOException("QP delta range");return Math.floorMod(previous+delta+off,52+off)-off;

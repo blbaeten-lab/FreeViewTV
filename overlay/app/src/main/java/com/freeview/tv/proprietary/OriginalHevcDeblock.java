@@ -104,6 +104,10 @@ final class OriginalHevcDeblock {
     int k=j*cols+i;if(assigned[k])throw new IllegalArgumentException("overlapping P prediction");assigned[k]=true;intra[k]=isIntra;ref[k]=reference;mvx[k]=mx;mvy[k]=my;bi[k]=second;refB[k]=other;mvxB[k]=ox;mvyB[k]=oy;
    }
   }
+  void quantization(int x,int y,int width,int height,int qp){
+   if(x<0||y<0||width<4||height<4||x+width>w||y+height>h||(x|y|width|height)%4!=0||qp< -12||qp>51)throw new IllegalArgumentException("QP map bounds");
+   for(int j=y/4;j<(y+height)/4;j++)java.util.Arrays.fill(qps,j*cols+x/4,j*cols+(x+width)/4,qp);
+  }
   void transform(int x,int y,int size,boolean luma){
    boundary(x,y,size,size,tuV,tuH);
    if(luma)for(int j=y/4;j<(y+size)/4;j++)for(int i=x/4;i<(x+size)/4;i++)residual[j*cols+i]=true;

@@ -71,7 +71,7 @@ public final class OriginalHevcInterHeader {
             int extraBits, boolean cabacInit, int defaultL0, int defaultL1, int baseQp,
             boolean chromaOffsets, boolean weightedP, boolean weightedB, boolean listModification,
             boolean acrossSlices, boolean overrideDeblock, boolean deblockDisabled, boolean transquantBypass, boolean headerExtension,
-            int cropLeft,int cropTop,int displayWidth,int displayHeight,int intraTransformDepth,int betaOffset,int tcOffset,boolean strongSmoothing,boolean ampEnabled,int maxDpbPictures) {
+            int cropLeft,int cropTop,int displayWidth,int displayHeight,int intraTransformDepth,int betaOffset,int tcOffset,boolean strongSmoothing,boolean ampEnabled,int maxDpbPictures,int qpDeltaDepth) {
         public Parameters { rps = List.copyOf(rps); }
     }
 
@@ -125,7 +125,7 @@ public final class OriginalHevcInterHeader {
         int default0 = 1 + p.ue(15), default1 = 1 + p.ue(15);
         int base = 26 + p.se(-26, 25);
         p.bit(); boolean transformSkip=p.flag();
-        boolean qpDelta=p.flag();if(qpDelta)p.ue(6);
+        boolean qpDelta=p.flag();int qpDeltaDepth=qpDelta?p.ue(6):0;
         int cbOffset=p.se(-12,12),crOffset=p.se(-12,12);
         boolean chroma = p.flag();
         boolean weightedP = p.flag(), weightedB = p.flag();
@@ -146,7 +146,7 @@ public final class OriginalHevcInterHeader {
         p.requireZero("PPS extension");
         return new Parameters(sid, pid, width, height, depth, pocBits, 1 << minCbLog, 1 << ctuLog, profileIdc, parallelMergeLog2, 1<<minTransformLog,1<<maxTransformLog,interDepth,maxReorder,scalingEnabled,signHiding,transformSkip,qpDelta,cbOffset,crOffset,sets, temporal, sao,
                 output, extra, cabac, default0, default1, base, chroma, weightedP, weightedB,
-                modification, across, override, disabled, transquant, extension,cropLeft,cropTop,displayWidth,displayHeight,intraDepth,betaOffset,tcOffset,strongSmoothing,ampEnabled,maxDpbBuffering+1);
+                modification, across, override, disabled, transquant, extension,cropLeft,cropTop,displayWidth,displayHeight,intraDepth,betaOffset,tcOffset,strongSmoothing,ampEnabled,maxDpbBuffering+1,qpDeltaDepth);
     }
 
     public record Weight(boolean lumaPresent, int lumaDelta, int lumaOffset, boolean chromaPresent,
