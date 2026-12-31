@@ -1,0 +1,64 @@
+name: Elite Vision LibVLC ARMv7 and x86_64 alternative validation (artifact only)
+on:
+  push:
+    branches: ['dot/elite-libvlc-multi-abi-validation-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: elite-libvlc-multi-abi-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native-alt-l:
+    if: github.ref == 'refs/heads/dot/elite-libvlc-multi-abi-validation-20261231'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: armv7
+            image: registry.videolan.org/vlc-debian-android-3.0@sha256:f29ed632a96e3df06716e185aff3d7927036c6c526d0bef2feba3ee7dd2413b6
+            digest: sha256:f29ed632a96e3df06716e185aff3d7927036c6c526d0bef2feba3ee7dd2413b6
+          - target: x86_64
+            image: registry.videolan.org/vlc-debian-android@sha256:a4a15ef55059372cd546e71995988eda0e2be6aecbca7edd93dc02a246cb69e0
+            digest: sha256:a4a15ef55059372cd546e71995988eda0e2be6aecbca7edd93dc02a246cb69e0
+    name: Native alternative (${{ matrix.target }})
+    env:
+      IMAGE: ${{ matrix.image }}
+      EXPECTED_DIGEST: ${{ matrix.digest }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch verified upstream build image
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          printf '%s\n' 'Container pull not yet passed' > evidence/runner-gate.txt
+          df -h > evidence/runner-disk.txt
+          printf '%s\n' "$IMAGE" > evidence/container-requested.txt
+          docker pull "$IMAGE" 2>&1 | tee evidence/container-pull.log
+          docker image inspect --format '{{.Id}} {{json .RepoDigests}} {{.Os}} {{.Architecture}}' "$IMAGE" > evidence/container-identity.txt
+          grep -F "$EXPECTED_DIGEST" evidence/container-identity.txt
+          printf '%s\n' 'Container pull passed; native validation not yet passed' > evidence/runner-gate.txt
+      - name: Build isolated native alternative and validate matching AAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Mount only the validation files and evidence directory. No repository
+          # checkout, release credentials, secrets, or package publication access.
+          docker run --rm --platform linux/amd64 --user 0:0 \
+            --mount "type=bind,source=$PWD/tools/libvlc-alt,target=/validation,readonly" \
+            --mount "type=bind,source=$PWD/evidence,target=/evidence" \
+            --entrypoint /bin/bash "$IMAGE" /validation/build-native-alt-l.sh "$TARGET"
+      - name: Upload audited candidate-only artifact and failure evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LibVLC-3.6.5-${{ matrix.target }}-license-l-validation-only
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 14
