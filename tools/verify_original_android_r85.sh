@@ -168,4 +168,4 @@ for depth in 8 10; do
  restart "moving-hls-$depth"
  complete "moving-hls-$depth-replay" 2 'Live demo' 3 30720 64x64
 done
-echo 'Exact R114 Android original low-res/full-HD/multi-GOP and complex/actual moving P Main/Main10 finite and HLS counts, geometry, color and replay passed; no provider or realtime acceptance.'
+echo 'Exact R115 Android original low-res/full-HD/multi-GOP and complex/actual moving P Main/Main10 finite and HLS counts, geometry, color and replay passed; no provider or realtime acceptance.'
