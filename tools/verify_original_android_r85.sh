@@ -265,4 +265,4 @@ for depth in 8 10; do
  restart "b-reorder-mkv-$depth"
  complete "b-reorder-mkv-$depth-replay" 2 Playback 18 172800 64x64
 done
-echo 'Exact R136 Android original low-res/full-HD/multi-GOP and complex/actual moving, multi-reference, weighted, temporal and combined P / reordered B Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'
+echo 'Exact R137 Android original low-res/full-HD/multi-GOP and complex/actual moving, multi-reference, weighted, temporal and combined P / reordered B Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'

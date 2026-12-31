@@ -47,6 +47,15 @@ public final class OriginalHevcMotion {
   }
   public int[] bipredict(Plane other,int x,int y,int ax,int ay,int bx,int by,int w,int h,boolean chroma){
    if(other==null||other.depth!=depth)throw new IllegalArgumentException("reference depth mismatch");checkBlock(w,h);int[] out=new int[w*h];int scale=chroma?8:4,shift=15-depth;
+   // Integer-position bi prediction reduces to rounded sample averaging.
+   // Long coordinates preserve edge extension for extreme signed vectors.
+   if(Math.floorMod(ax,scale)==0&&Math.floorMod(ay,scale)==0&&Math.floorMod(bx,scale)==0&&Math.floorMod(by,scale)==0){
+    long sx=(long)x+ax/scale,sy=(long)y+ay/scale,tx=(long)x+bx/scale,ty=(long)y+by/scale;
+    if(sx>=0&&sy>=0&&sx+w<=width&&sy+h<=height&&tx>=0&&ty>=0&&tx+w<=other.width&&ty+h<=other.height){
+     for(int j=0;j<h;j++){int a=((int)sy+j)*width+(int)sx,b=((int)ty+j)*other.width+(int)tx;for(int i=0;i<w;i++)out[j*w+i]=(samples[a+i]+other.samples[b+i]+1)>>1;}
+    }else for(int j=0;j<h;j++)for(int i=0;i<w;i++)out[j*w+i]=(at(sx+i,sy+j)+other.at(tx+i,ty+j)+1)>>1;
+    return out;
+   }
    for(int j=0;j<h;j++)for(int i=0;i<w;i++){long qx=((long)x+i)*scale,qy=((long)y+j)*scale;int a=numerator(qx+ax,qy+ay,chroma)>>6,b=other.numerator(qx+bx,qy+by,chroma)>>6;out[j*w+i]=clip((a+b+(1<<(shift-1)))>>shift,depth);}return out;
   }
   /** Weighted prediction from resolved slice weights and offsets (8/10-bit, 4:2:0).
@@ -56,6 +65,20 @@ public final class OriginalHevcMotion {
    if(denom<0||denom>7||weightA<(1<<denom)-128||weightA>(1<<denom)+127||offsetA< -128||offsetA>127||other!=null&&(other.depth!=depth||other.width!=width||other.height!=height||weightB<(1<<denom)-128||weightB>(1<<denom)+127||offsetB< -128||offsetB>127))throw new IllegalArgumentException("weighted prediction parameters");
    int[] out=new int[w*h];int scale=chroma?8:4,shift=14-depth+denom+(other==null?0:1);
    long oa=(long)offsetA<<(depth-8),ob=(long)offsetB<<(depth-8),round=1L<<(shift-1);
+   // Integer-weighted motion uses the exact same intermediate scaling, but
+   // avoids per-sample fractional phase calculations and tap dispatch.
+   if(Math.floorMod(ax,scale)==0&&Math.floorMod(ay,scale)==0&&(other==null||Math.floorMod(bx,scale)==0&&Math.floorMod(by,scale)==0)){
+    long sx=(long)x+ax/scale,sy=(long)y+ay/scale,tx=(long)x+bx/scale,ty=(long)y+by/scale;
+    int precision=14-depth;
+    boolean inside=sx>=0&&sy>=0&&sx+w<=width&&sy+h<=height&&(other==null||tx>=0&&ty>=0&&tx+w<=other.width&&ty+h<=other.height);
+    for(int j=0;j<h;j++)for(int i=0;i<w;i++){
+     int sa=inside?samples[((int)sy+j)*width+(int)sx+i]:at(sx+i,sy+j);
+     long a=((long)sa<<precision)*weightA,v;
+     if(other==null)v=((a+round)>>shift)+oa;
+     else {int sb=inside?other.samples[((int)ty+j)*other.width+(int)tx+i]:other.at(tx+i,ty+j);v=(a+((long)sb<<precision)*weightB+(oa+ob+1)*round)>>shift;}
+     out[j*w+i]=(int)Math.max(0,Math.min((1<<depth)-1,v));
+    }return out;
+   }
    for(int j=0;j<h;j++)for(int i=0;i<w;i++){
     long qx=((long)x+i)*scale,qy=((long)y+j)*scale;
     long a=(numerator(qx+ax,qy+ay,chroma)>>6)*(long)weightA;
