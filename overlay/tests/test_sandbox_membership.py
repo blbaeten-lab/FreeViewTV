@@ -3,7 +3,7 @@ import json
 import unittest
 from pathlib import Path
 from sandbox_membership import (SandboxConfig, SandboxClient, HttpFailure, configured,
-                                hosted_destination, offers, membership_text)
+                                hosted_destination, checkout_destination, offers, membership_text)
 
 def catalog():
     return {"mode":"sandbox","offers":[
@@ -41,6 +41,14 @@ class SandboxMembershipTests(unittest.TestCase):
         self.assertEqual(hosted_destination("https://checkout.example:443/pay?id=1",self.cfg.checkout),"https://checkout.example:443/pay?id=1")
         for bad in ("https://checkout.example.evil/pay","http://checkout.example","https://a@checkout.example","https://checkout.example:99","https://checkout.example/#","https://checkout.example/\\evil","https://checkout.example/ a","https://checkout.example:"):
             with self.subTest(bad=bad),self.assertRaises(ValueError):hosted_destination(bad,self.cfg.checkout)
+    def test_stripe_test_checkout_fragment_exception(self):
+        stripe="https://checkout.stripe.com"
+        valid=stripe+"/c/pay/cs_test_ABC#opaque%2Ffragment"
+        self.assertEqual(checkout_destination(valid,stripe),valid)
+        with self.assertRaises(ValueError):hosted_destination(valid,stripe)
+        with self.assertRaises(ValueError):checkout_destination(valid,self.cfg.checkout)
+        for bad in (stripe+"/c/pay/cs_live_ABC#opaque",stripe+"/c/pay/cs_test_ABC",stripe+"/c/pay/cs_test_ABC#https://evil.example",stripe+"/c/pay/cs_test_ABC?query=bad#opaque",stripe+"/other#opaque",stripe+"/c/pay/cs_test_ABC#bad%XX","https://checkout.stripe.com.evil/c/pay/cs_test_ABC#opaque"):
+            with self.assertRaises(ValueError):checkout_destination(bad,stripe)
     def test_catalog_and_explicit_terms(self):
         month,year,lifetime=offers(catalog())
         self.assertIn("14 days free, then $1.99 USD every month until canceled",month.description)
@@ -128,6 +136,6 @@ class SandboxMembershipTests(unittest.TestCase):
         ui=(base/"sandbox_membership_ui.py").read_text()
         self.assertIn("consent.setChecked(False)",ui)
         self.assertIn("group.buttonToggled.connect(selection_changed)",ui)
-        self.assertIn("hosted_destination(bytes(qt_url.toEncoded()).decode",ui)
+        self.assertIn("validator(bytes(qt_url.toEncoded()).decode",ui)
 
 if __name__=="__main__":unittest.main()

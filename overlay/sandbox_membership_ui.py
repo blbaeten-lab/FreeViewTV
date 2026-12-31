@@ -4,7 +4,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QVBoxLayout, QLabel, QLineEdit,
                                QFormLayout, QCheckBox, QRadioButton, QButtonGroup,
                                QMessageBox)
-from sandbox_membership import SandboxClient, HttpFailure, hosted_destination
+from sandbox_membership import SandboxClient, HttpFailure, hosted_destination, checkout_destination
 
 
 def _label(text):
@@ -146,11 +146,12 @@ def _open(parent, url, trusted, managing):
     if box.exec() != QMessageBox.StandardButton.Yes:
         return
     try:
-        dest = hosted_destination(url, trusted)
+        validator = hosted_destination if managing else checkout_destination
+        dest = validator(url, trusted)
         qt_url = QUrl(dest, QUrl.ParsingMode.StrictMode)
         if not qt_url.isValid():
             raise ValueError("Invalid hosted URL")
-        hosted_destination(bytes(qt_url.toEncoded()).decode("ascii"), trusted)
+        validator(bytes(qt_url.toEncoded()).decode("ascii"), trusted)
         if not QDesktopServices.openUrl(qt_url):
             raise ValueError("Browser unavailable")
     except Exception:

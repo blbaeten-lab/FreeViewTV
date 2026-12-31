@@ -52,6 +52,17 @@ def hosted_destination(value, trusted):
     return value
 
 
+def checkout_destination(value, trusted):
+    # Stripe's actual hosted test URL includes an opaque fragment. Generic and portal links still reject fragments.
+    if trusted == "https://checkout.stripe.com":
+        if (not isinstance(value, str) or len(value) > 4096 or not re.fullmatch(
+                r"https://checkout\.stripe\.com/c/pay/cs_test_[A-Za-z0-9]{1,160}#[A-Za-z0-9_%+=.-]{1,3000}", value)
+                or re.search(r"%(?![0-9A-Fa-f]{2})", value)):
+            raise ValueError("Invalid Stripe test checkout destination")
+        return value
+    return hosted_destination(value, trusted)
+
+
 @dataclass(frozen=True)
 class SandboxConfig:
     account: str
@@ -236,7 +247,7 @@ class SandboxClient:
         # Recheck mode and current quoted terms. Reject rather than silently accepting changed offers.
         if offer not in self.catalog(token):
             raise ValueError("Offer changed")
-        return hosted_destination(self.post("checkout", offer.request(accepted), token).get("url"), self.config.checkout)
+        return checkout_destination(self.post("checkout", offer.request(accepted), token).get("url"), self.config.checkout)
 
     def manage(self, token):
         self.catalog(token)
