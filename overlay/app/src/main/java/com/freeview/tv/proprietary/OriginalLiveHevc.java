@@ -26,12 +26,12 @@ public final class OriginalLiveHevc implements Closeable {
     public synchronized void refresh(int slot)throws IOException{live.refresh(slot);}
     public synchronized Batch next(int slot)throws IOException{
         Batch[] decoded={null};
-        var raw=live.next(slot,batch->decoded[0]=decode(batch,last[slot]));
+        var raw=live.next(slot,batch->decoded[0]=decode(batch,last[slot],bytesLimit));
         if(raw==null)return null;
         Batch result=decoded[0];last[slot]=result.video().get(result.video().size()-1).ptsNs();
         return result;
     }
-    private Batch decode(OriginalLivePackets.Batch batch,long before)throws IOException{
+    static Batch decode(OriginalLivePackets.Batch batch,long before,int bytesLimit)throws IOException{
         var stream=new OriginalHevcMovingStream(bytesLimit,bytesLimit);
         var frames=new ArrayList<OriginalHevcDisplayQueue.Frame>();var times=new java.util.HashMap<Integer,Long>();
         byte[] sps=null,pps=null;OriginalHevcInterHeader.Parameters parameters=null;
