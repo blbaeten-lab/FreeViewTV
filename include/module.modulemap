@@ -1,0 +1,4 @@
+module EliteOriginalMath {
+  header "elite_original_math.h"
+  export *
+}
