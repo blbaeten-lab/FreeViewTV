@@ -71,7 +71,7 @@ public final class OriginalHevcInterHeader {
             int extraBits, boolean cabacInit, int defaultL0, int defaultL1, int baseQp,
             boolean chromaOffsets, boolean weightedP, boolean weightedB, boolean listModification,
             boolean acrossSlices, boolean overrideDeblock, boolean deblockDisabled, boolean transquantBypass, boolean headerExtension,
-            int cropLeft,int cropTop,int displayWidth,int displayHeight,int intraTransformDepth) {
+            int cropLeft,int cropTop,int displayWidth,int displayHeight,int intraTransformDepth,int betaOffset,int tcOffset) {
         public Parameters { rps = List.copyOf(rps); }
     }
 
@@ -133,11 +133,11 @@ public final class OriginalHevcInterHeader {
         p.requireZero("tiles");
         p.requireZero("wavefront entry points");
         boolean across = p.flag();
-        boolean override = false, disabled = false;
+        boolean override = false, disabled = false;int betaOffset=0,tcOffset=0;
         if (p.flag()) {
             override = p.flag();
             disabled = p.flag();
-            if (!disabled) { p.se(-6, 6); p.se(-6, 6); }
+            if (!disabled) { betaOffset=p.se(-6, 6); tcOffset=p.se(-6, 6); }
         }
         p.requireZero("PPS scaling list data");
         boolean modification = p.flag();
@@ -146,7 +146,7 @@ public final class OriginalHevcInterHeader {
         p.requireZero("PPS extension");
         return new Parameters(sid, pid, width, height, depth, pocBits, 1 << minCbLog, 1 << ctuLog, profileIdc, parallelMergeLog2, 1<<minTransformLog,1<<maxTransformLog,interDepth,maxReorder,scalingEnabled,signHiding,transformSkip,qpDelta,cbOffset,crOffset,sets, temporal, sao,
                 output, extra, cabac, default0, default1, base, chroma, weightedP, weightedB,
-                modification, across, override, disabled, transquant, extension,cropLeft,cropTop,displayWidth,displayHeight,intraDepth);
+                modification, across, override, disabled, transquant, extension,cropLeft,cropTop,displayWidth,displayHeight,intraDepth,betaOffset,tcOffset);
     }
 
     public record Weight(boolean lumaPresent, int lumaDelta, int lumaOffset, boolean chromaPresent,
@@ -189,7 +189,7 @@ public final class OriginalHevcInterHeader {
             int l0Count, int l1Count, List<Integer> l0Modification, List<Integer> l1Modification,
             boolean mvdL1Zero, boolean cabacInit, boolean collocatedL0, int collocatedIndex,
             WeightTable weights, int maxMergeCandidates, int qp, boolean acrossSlices,
-            int headerBytes, byte[] payload) {
+            int headerBytes, byte[] payload,boolean deblockDisabled,int betaOffset,int tcOffset) {
         public Header { l0Modification = List.copyOf(l0Modification); l1Modification = List.copyOf(l1Modification);payload = payload.clone(); }
         @Override public byte[] payload() { return payload.clone(); }
     }
@@ -238,10 +238,10 @@ public final class OriginalHevcInterHeader {
         int qp = p.baseQp() + b.se(-87, 77);
         if (qp < -6 * (p.depth() - 8) || qp > 51) throw bad("slice QP");
         if (p.chromaOffsets()) { b.se(-12,12); b.se(-12,12); }
-        boolean disabled = p.deblockDisabled();
+        boolean disabled = p.deblockDisabled();int betaOffset=p.betaOffset(),tcOffset=p.tcOffset();
         if (p.overrideDeblock() && b.flag()) {
             disabled = b.flag();
-            if (!disabled) { b.se(-6,6); b.se(-6,6); }
+            if (!disabled) { betaOffset=b.se(-6,6);tcOffset=b.se(-6,6); }
         }
         boolean across = p.acrossSlices() && (!disabled || saoLuma || saoChroma) && b.flag();
         if (p.headerExtension()) { int n = b.ue(65536); for (int i=0;i<n;i++) b.read(8); }
@@ -249,6 +249,6 @@ public final class OriginalHevcInterHeader {
         byte[] payload = Arrays.copyOfRange(b.data, bytes, b.data.length);
         if (payload.length < 2) throw bad("arithmetic payload absent");
         return new Header(type, sliceType, poc, references, output, temporal, saoLuma, saoChroma,
-                l0, l1, mod0, mod1, zero, cabac, collocated0, collocated, weights, merge, qp, across, bytes, payload);
+                l0, l1, mod0, mod1, zero, cabac, collocated0, collocated, weights, merge, qp, across, bytes, payload,disabled,betaOffset,tcOffset);
     }
 }
