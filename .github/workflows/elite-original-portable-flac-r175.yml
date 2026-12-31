@@ -1,8 +1,9 @@
 name: Original R175 portable flac (validation evidence only)
 on:
-  push:
-    branches: ['dot/elite-original-portable-flac-r175-20261231']
   workflow_dispatch:
+  push:
+    branches:
+      - dot/elite-original-portable-flac-r175-20261231
 permissions:
   contents: read
 jobs:
