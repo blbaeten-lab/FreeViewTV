@@ -54,6 +54,9 @@ final class OriginalHevcDeblock {
   * Deblocking is only performed at aligned 8-sample luma/chroma edges.
   * Caller establishes true TU/PU boundaries, disallowing fabricated grid edges. */
  static int[][] intraMapped(int[][] source,int w,int h,int depth,int[] qps,int betaOffset,int tcOffset,int cbOffset,int crOffset,boolean[] verticalEdges,boolean[] horizontalEdges){
+  return mapped(source,w,h,depth,qps,betaOffset,tcOffset,cbOffset,crOffset,verticalEdges,horizontalEdges,null);
+ }
+ private static int[][] mapped(int[][] source,int w,int h,int depth,int[] qps,int betaOffset,int tcOffset,int cbOffset,int crOffset,boolean[] verticalEdges,boolean[] horizontalEdges,MotionMap map){
   if(source==null||source.length!=3||w<16||h<16||w%8!=0||h%8!=0||(long)w*h>2100000||(depth!=8&&depth!=10)||qps==null||qps.length!=(w/4)*(h/4)||verticalEdges==null||horizontalEdges==null||verticalEdges.length!=qps.length||horizontalEdges.length!=qps.length||Math.abs(betaOffset)>6||Math.abs(tcOffset)>6||Math.abs(cbOffset)>12||Math.abs(crOffset)>12)throw new IllegalArgumentException("mapped deblock geometry");
   int cols=w/4,max=(1<<depth)-1,scale=1<<(depth-8);
   for(int q:qps)if(q< -6*(depth-8)||q>51)throw new IllegalArgumentException("mapped QP");
@@ -67,14 +70,52 @@ final class OriginalHevcDeblock {
     for(int edge=8;edge<(vertical?pw:ph);edge+=8)for(int pos=0;pos+4<=(vertical?ph:pw);pos+=4){
      int x=vertical?edge:pos,y=vertical?pos:edge,lx=x*subsample,ly=y*subsample;
      int qi=(ly/4)*cols+lx/4,pi=vertical?qi-1:qi-cols;
-     if(!edges[qi])continue;
+     int bs=map==null?(edges[qi]?2:0):map.strength(qi,pi,vertical);
+     if(bs==0||plane!=0&&bs!=2)continue;
+     if(plane==0&&map!=null){if(bs==1)map.strengthOne++;else map.strengthTwo++;}
      int avg=(qps[qi]+qps[pi]+1)>>1,at=y*pw+x,stride=vertical?1:pw,along=vertical?pw:1;
-     if(plane==0){int beta=BETA[clip(avg+2*betaOffset,0,51)]*scale,tc=TC[clip(avg+2+2*tcOffset,0,53)]*scale;lumaEdge(out[plane],at,stride,along,beta,tc,max);}
+     if(plane==0){int beta=BETA[clip(avg+2*betaOffset,0,51)]*scale,tc=TC[clip(avg+2*(bs-1)+2*tcOffset,0,53)]*scale;lumaEdge(out[plane],at,stride,along,beta,tc,max);}
      else{int cq=chromaQp(avg+(plane==1?cbOffset:crOffset)),tc=TC[clip(cq+2+2*tcOffset,0,53)]*scale;chromaEdge(out[plane],at,stride,along,tc,max);}
     }
    }
   }
   return out;
+ }
+ static final class MotionMap {
+  final int w,h,cols;final boolean[] intra,assigned,residual,tuV,tuH,puV,puH;
+  final int[] ref,mvx,mvy,qps;int strengthOne,strengthTwo;
+  MotionMap(int w,int h,int qp){
+   if(w<16||h<16||w%8!=0||h%8!=0||(long)w*h>2100000)throw new IllegalArgumentException("mapped P geometry");
+   this.w=w;this.h=h;cols=w/4;int n=cols*(h/4);
+   intra=new boolean[n];assigned=new boolean[n];residual=new boolean[n];tuV=new boolean[n];tuH=new boolean[n];puV=new boolean[n];puH=new boolean[n];
+   ref=new int[n];mvx=new int[n];mvy=new int[n];qps=new int[n];java.util.Arrays.fill(qps,qp);
+  }
+  void boundary(int x,int y,int width,int height,boolean[] v,boolean[] hmap){
+   if(x>0)for(int j=y;j<y+height;j+=4)v[(j/4)*cols+x/4]=true;
+   if(y>0)for(int i=x;i<x+width;i+=4)hmap[(y/4)*cols+i/4]=true;
+  }
+  void prediction(int x,int y,int width,int height,boolean isIntra,int reference,int mx,int my){
+   if(x<0||y<0||width<4||height<4||x+width>w||y+height>h||(x|y|width|height)%4!=0)throw new IllegalArgumentException("prediction geometry");
+   boundary(x,y,width,height,puV,puH);
+   for(int j=y/4;j<(y+height)/4;j++)for(int i=x/4;i<(x+width)/4;i++){
+    int k=j*cols+i;if(assigned[k])throw new IllegalArgumentException("overlapping P prediction");assigned[k]=true;intra[k]=isIntra;ref[k]=reference;mvx[k]=mx;mvy[k]=my;
+   }
+  }
+  void transform(int x,int y,int size,boolean luma){
+   boundary(x,y,size,size,tuV,tuH);
+   if(luma)for(int j=y/4;j<(y+size)/4;j++)for(int i=x/4;i<(x+size)/4;i++)residual[j*cols+i]=true;
+  }
+  int strength(int q,int p,boolean v){
+   boolean tu=(v?tuV:tuH)[q],pu=(v?puV:puH)[q];
+   if(!tu&&!pu)return 0;
+   if(intra[q]||intra[p])return 2;
+   if(tu&&(residual[q]||residual[p]))return 1;
+   return pu&&(ref[p]!=ref[q]||Math.abs((long)mvx[p]-mvx[q])>=4||Math.abs((long)mvy[p]-mvy[q])>=4)?1:0;
+  }
+  int[][] filter(int[][] picture,int depth,int beta,int tc,int cb,int cr){
+   for(boolean a:assigned)if(!a)throw new IllegalArgumentException("incomplete P prediction map");strengthOne=strengthTwo=0;
+   return mapped(picture,w,h,depth,qps,beta,tc,cb,cr,tuV,tuH,this);
+  }
  }
  static int[][] intra16(int[][] source,int w,int h,int depth,int[] qps,int betaOffset,int tcOffset,int cbOffset,int crOffset){
   return flat16(source,w,h,depth,qps,betaOffset,tcOffset,cbOffset,crOffset,null);

@@ -70,16 +70,17 @@ final class OriginalHevcPResidual {
         if(coded&&scan!=0)counts[0]++;
         blocks.add(OriginalHevcInterSequence.Block.intra(plane,x/scale,y/scale,size,levels,qp,mode,p.strongSmoothing()));
     }
-    record ResidualResult(int[][] residual,int splits,int four,int fourChroma){}
+    record Tu(int x,int y,int size,boolean luma){}
+    record ResidualResult(int[][] residual,int splits,int four,int fourChroma,java.util.List<Tu> tus){}
     static ResidualResult decode(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n)throws IOException{return decode(bank,p,h,n,false);}
     static ResidualResult decode(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n,boolean partitioned)throws IOException{
         if(n<8||n>32||n<p.minTransformSize()||p.maxTransformSize()<4||p.interTransformDepth()>3
                 ||p.scalingEnabled()||p.transformSkip()||p.qpDelta()||p.chromaOffsets())throw new IOException("unsupported inter transform configuration");
-        int[][] residual=new int[3][];int[] splits={0,0,0};
-        interTree(bank,p,h,n,0,0,n,0,true,true,residual,splits,partitioned);
-        return new ResidualResult(residual,splits[0],splits[1],splits[2]);
+        int[][] residual=new int[3][];int[] splits={0,0,0};var tus=new java.util.ArrayList<Tu>();
+        interTree(bank,p,h,n,0,0,n,0,true,true,residual,splits,partitioned,tus);
+        return new ResidualResult(residual,splits[0],splits[1],splits[2],java.util.List.copyOf(tus));
     }
-    private static void interTree(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int root,int x,int y,int n,int d,boolean parentCb,boolean parentCr,int[][] residual,int[] splits,boolean partitioned)throws IOException{
+    private static void interTree(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int root,int x,int y,int n,int d,boolean parentCb,boolean parentCr,int[][] residual,int[] splits,boolean partitioned,java.util.List<Tu> tus)throws IOException{
         if(n<8||d>2)throw new IOException("unsupported inter 4x4 transform");
         boolean split=n>p.maxTransformSize()||partitioned&&d==0&&p.interTransformDepth()==0;
         if(!split&&n>p.minTransformSize()&&d<p.interTransformDepth())split=bank.decision(BASE+123+5-Integer.numberOfTrailingZeros(n))!=0;
@@ -90,13 +91,15 @@ final class OriginalHevcPResidual {
             if(n==8){
                 for(int i=0;i<4;i++){
                     boolean luma=bank.decision(BASE+128)==1;
+                    tus.add(new Tu(x+(i&1)*4,y+(i>>1)*4,4,luma));
                     if(luma){writeResidual(bank,p,h,root,x+(i&1)*4,y+(i>>1)*4,4,0,residual);splits[1]++;}
                     if(i==3){if(cb){writeResidual(bank,p,h,root,x,y,4,1,residual);splits[2]++;}if(cr){writeResidual(bank,p,h,root,x,y,4,2,residual);splits[2]++;}}
                 }
-            }else{int half=n/2;for(int j=0;j<2;j++)for(int i=0;i<2;i++)interTree(bank,p,h,root,x+i*half,y+j*half,half,d+1,cb,cr,residual,splits,partitioned);}
+            }else{int half=n/2;for(int j=0;j<2;j++)for(int i=0;i<2;i++)interTree(bank,p,h,root,x+i*half,y+j*half,half,d+1,cb,cr,residual,splits,partitioned,tus);}
             return;
         }
         boolean luma=d==0&&!cb&&!cr||bank.decision(d==0?15:BASE+128)==1;
+        tus.add(new Tu(x,y,n,luma));
         boolean[] coded={luma,cb,cr};
         for(int plane=0;plane<3;plane++)if(coded[plane])writeResidual(bank,p,h,root,x,y,plane==0?n:n/2,plane,residual);
     }
