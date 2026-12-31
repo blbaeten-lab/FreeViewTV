@@ -4,8 +4,37 @@ const step=1800000,slots=48,span=slots*step;let start=Math.floor(Date.now()/step
 let manual=null,legacy=null,scoped=new Map(),generationSource=new Map(),sourceIds=new Set(),loadedCache=false,refreshAgain=null,sourceSignature='';
 const el=id=>document.getElementById(id), norm=s=>String(s||'').trim().toLowerCase(), loose=s=>norm(s).replace(/^(?:us|usa|uk|ca)\s*[:|]\s*/,'').replace(/\s+(?:hd|fhd|uhd|4k)$/,'').replace(/[^a-z0-9]/g,'');
 const hints=new Map();let busy=false,lastAttempt=0,epoch=0;const pending=new Map();let seq=0;
-function header(line,base){if(!/^#EXTM3U\b/i.test(line))return;const urls=[];for(const m of line.matchAll(/(?:url-tvg|x-tvg-url|tvg-url)\s*=\s*["']([^"']+)["']/gi)){for(const part of m[1].split(',')){try{const u=new URL(part.trim(),base);if(u.protocol==='https:')urls.push(u.href)}catch{}}}if(base&&urls.length){hints.set(base,urls);try{localStorage.setItem('elite-epg-hints276',JSON.stringify([...hints]))}catch{}}}
-function candidates(src){const out=[];for(const item of src){const base=item.sourceURL;if(!base)continue;try{const u=new URL(base);for(const h of hints.get(base)||[])out.push(h);if(u.protocol==='https:'&&/\/(?:get|player_api|xmltv)\.php$/i.test(u.pathname)&&u.searchParams.has('username')&&u.searchParams.has('password')){u.pathname=u.pathname.replace(/[^/]+$/,'xmltv.php');const q=new URLSearchParams();for(const k of ['username','password'])q.set(k,u.searchParams.get(k));u.search=q.toString();u.hash='';out.push(u.href)}}catch{}}return [...new Set(out)]}
+function guideUrl(value,base){
+ try{const u=new URL(String(value||'').trim(),base||undefined);if(u.protocol==='https:'&&!u.username&&!u.password&&!u.hash&&u.href.length<=4096)return u.href}catch{}
+ return '';
+}
+function header(line,base){
+ if(!/^#EXTM3U\b/i.test(line))return [];
+ const urls=[];
+ for(const m of line.matchAll(/(?:^|\s)(?:url-tvg|x-tvg-url|tvg-url|epg-url|tvg-epg-url|url-epg)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s]+))/gi)){
+  for(const part of (m[1]??m[2]??m[3]??'').split(/,(?=\s*(?:https?:\/\/|\/|\.{1,2}\/))/i)){
+   const url=guideUrl(part,base);if(url&&!urls.includes(url)&&urls.length<16)urls.push(url);
+  }
+ }
+ if(base&&urls.length){hints.set(base,urls);try{localStorage.setItem('elite-epg-hints276',JSON.stringify([...hints]))}catch{}}
+ return urls;
+}
+function candidates(src){
+ const out=[];
+ for(const item of src){
+  for(const h of Array.isArray(item.guideUrls)?item.guideUrls.slice(0,16):[]){const url=guideUrl(h);if(url)out.push(url)}
+  const base=item.sourceURL;if(!base)continue;
+  try{
+   const u=new URL(base);
+   for(const h of hints.get(base)||[]){const url=guideUrl(h);if(url)out.push(url)}
+   if(u.protocol==='https:'&&/\/(?:get|player_api|xmltv)\.php$/i.test(u.pathname)&&u.searchParams.has('username')&&u.searchParams.has('password')){
+    u.pathname=u.pathname.replace(/[^/]+$/,'xmltv.php');const q=new URLSearchParams();for(const k of ['username','password'])q.set(k,u.searchParams.get(k));u.search=q.toString();u.hash='';
+    const url=guideUrl(u.href);if(url)out.push(url);
+   }
+  }catch{}
+ }
+ return [...new Set(out)];
+}
 window.eliteGuideReply276=(id,xml,error)=>{const p=pending.get(id);if(!p)return;pending.delete(id);clearTimeout(p.timer);error?p.reject(Error(error)):p.resolve(xml)};
 async function download(url){const u=new URL(url);if(u.protocol!=='https:')throw Error('HTTPS required');const bridge=window.webkit?.messageHandlers?.eliteGuideFetch;if(bridge)return new Promise((resolve,reject)=>{const id=String(++seq),timer=setTimeout(()=>{pending.delete(id);reject(Error('Guide request timed out'))},95000);pending.set(id,{resolve,reject,timer});bridge.postMessage({id,url:u.href})});const r=await fetch(u,{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('HTTP '+r.status);return r.text()}
 function cacheDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open('elite-guide276',1);r.onupgradeneeded=()=>r.result.createObjectStore('guide');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
