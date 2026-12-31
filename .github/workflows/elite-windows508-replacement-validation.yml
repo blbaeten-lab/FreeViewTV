@@ -1,0 +1,33 @@
+name: Windows508 isolated DLL replacement proof (no release)
+on:
+  push:
+    branches: ['dot/elite-windows508-replacement-validation-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  runtime:
+    if: github.ref == 'refs/heads/dot/elite-windows508-replacement-validation-20261231'
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows508-main10-validation-candidate
+          run-id: '53027549012'
+          github-token: ${{ github.token }}
+          path: exact-native508
+      - name: Original and byte-different DLL runtime playback smoke
+        shell: pwsh
+        run: ./tools/qt-replacement-probe.ps1 -Artifact ./exact-native508 -Evidence "$env:RUNNER_TEMP/elite-replacement-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows508-DLL-replacement-evidence-only
+          path: ${{ runner.temp }}/elite-replacement-evidence
+          if-no-files-found: ignore
+          retention-days: 7
