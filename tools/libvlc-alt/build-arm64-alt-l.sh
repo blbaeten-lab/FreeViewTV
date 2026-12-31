@@ -93,14 +93,21 @@ test "$(git -C libvlcjni/vlc rev-list --count "$VLC_BASE"..HEAD)" = 20
 # Save generated build config and exact source downloads; inventory only (not a corresponding-source bundle).
 CONTRIB="$WORK/libvlcjni/vlc/contrib"
 # The pinned bootstrap emits these exact switches; verify the chosen l route.
-CONTRIB_CONFIG="$CONTRIB/contrib-android-aarch64-linux-android/config.mak"
+CONTRIB_DIR="$CONTRIB/contrib-android-aarch64-linux-android"
+CONTRIB_CONFIG="$CONTRIB_DIR/config.mak"
+CONTRIB_MAKE="$CONTRIB_DIR/Makefile"
 test -s "$CONTRIB_CONFIG"
+test -s "$CONTRIB_MAKE"
 cp "$CONTRIB_CONFIG" "$EVIDENCE/selected-contrib-config.mak"
-if grep -Eq '^GPL[[:space:]]*[:?+]?=' "$CONTRIB_CONFIG"; then
-  echo 'FAIL: GPL contrib switch defined in generated config.mak'; exit 1
+cp "$CONTRIB_MAKE" "$EVIDENCE/selected-contrib-Makefile"
+# Pinned bootstrap writes license flags to Makefile; config.mak contains toolchain overrides.
+# Verify both, never bypass positive native payload gate.
+if grep -Eq '^GPL[[:space:]]*[:?+]?=' "$CONTRIB_CONFIG" "$CONTRIB_MAKE"; then
+  echo 'FAIL: GPL contrib switch defined in generated Makefile/config.mak'; exit 1
 fi
-grep -Eq '^GNUV3[[:space:]]*:=[[:space:]]*1$' "$CONTRIB_CONFIG"
-grep -Eq '^AD_CLAUSES[[:space:]]*:=[[:space:]]*1$' "$CONTRIB_CONFIG"
+grep -Eq '^GNUV3[[:space:]]*:=[[:space:]]*1$' "$CONTRIB_MAKE"
+grep -Eq '^AD_CLAUSES[[:space:]]*:=[[:space:]]*1$' "$CONTRIB_MAKE"
+grep -F "Packages licensing...    Lesser GPL version 3, with advertisement clauses" "$EVIDENCE/build.log"
 (
   cd "$CONTRIB"
   find tarballs -type f -print0 | sort -z | xargs -0 -r sha256sum
