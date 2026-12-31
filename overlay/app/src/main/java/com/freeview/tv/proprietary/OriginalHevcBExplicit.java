@@ -24,7 +24,7 @@ final class OriginalHevcBExplicit {
    int mergeIndex()throws IOException{return OriginalHevcInterSyntax.mergeIndex(h.maxMergeCandidates(),new OriginalHevcInterSyntax.MergeBins(){public int first()throws IOException{return bank.decision(6);}public int bypass()throws IOException{return bank.bypass();}});}
    void append(int x,int y,int n,OriginalHevcInterSyntax.Prediction v,int[][] residual)throws IOException{
     grid.store(x,y,n,v);countSecondary(v);if(deblock!=null){deblock.quantization(x,y,n,n,qg.qp());markPrediction(x,y,n,n,v);if(residual==null)deblock.transform(x,y,n,false);}
-    for(int k=0;k<3;k++){int s=k==0?1:2;int[] weight=weight(v,k);countWeight(v,k,weight);blocks.add(v.block(k,x/s,y/s,n/s,n/s,residual==null?null:residual[k],weight));}qg.endCu(x,y,n);
+    for(int k=0;k<3;k++){int s=k==0?1:2;int[] weight=weight(v,k);countWeight(v,k,weight);blocks.add(v.decodedBlock(k,x/s,y/s,n/s,n/s,residual==null?null:residual[k],weight));}qg.endCu(x,y,n);
    }
    public void merge(int x,int y,int n)throws IOException{qg.beginCu(x,y,n);stat[0]++;append(x,y,n,grid.merge(x,y,n,h.maxMergeCandidates(),mergeIndex()),null);}
    int left(int x,int y){return x==0?1:modes[(y/4)*modeCols+x/4-1];}
@@ -73,7 +73,7 @@ final class OriginalHevcBExplicit {
     int[][] residual=null;if(bank.decision(13)!=0){var t=OriginalHevcPResidual.decode(bank,p,h,n,true,qg);residual=t.residual();if(deblock!=null)for(var leaf:t.tus())deblock.transform(x+leaf.x(),y+leaf.y(),leaf.size(),leaf.luma());stat[5]++;}else if(deblock!=null)deblock.transform(x,y,n,false);if(deblock!=null)deblock.quantization(x,y,n,n,qg.qp());
     for(int i=0;i<2;i++)for(int k=0;k<3;k++){int s=k==0?1:2,w=ws[i]/s,height=hs[i]/s,ox=xs[i]/s,oy=ys[i]/s,stride=n/s;int[] r=null;
      if(residual!=null&&residual[k]!=null){r=new int[w*height];for(int j=0;j<height;j++)System.arraycopy(residual[k],(oy+j)*stride+ox,r,j*w,w);}
-     int[] weight=weight(pred[i],k);countWeight(pred[i],k,weight);blocks.add(pred[i].block(k,x/s+ox,y/s+oy,w,height,r,weight));
+     int[] weight=weight(pred[i],k);countWeight(pred[i],k,weight);blocks.add(pred[i].decodedBlock(k,x/s+ox,y/s+oy,w,height,r,weight));
     }
     stat[horizontal?8:9]++;qg.endCu(x,y,n);
    }

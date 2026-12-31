@@ -44,7 +44,7 @@ public final class OriginalHevcNonResidualP {
             void append(int x,int y,int n,OriginalHevcMotionGrid.Vector mv,int[][] residual)throws IOException{
                 grid.store(x,y,n,mv);if(mv.temporal())stats[32]++;if(mv.ref()>0){stats[25]++;if(h.weights()!=null&&h.weights().l0().stream().anyMatch(w->w.lumaPresent()||w.chromaPresent()))stats[31]++;}if(deblock!=null){deblock.quantization(x,y,n,n,qg.qp());deblock.prediction(x,y,n,n,false,refs[mv.ref()],mv.x(),mv.y());if(residual==null)deblock.transform(x,y,n,false);}if(mv.x()!=0||mv.y()!=0)stats[1]++;
                 for(int plane=0;plane<3;plane++){
-                    int s=plane==0?1:2;countWeight(mv.ref(),plane,residual!=null&&residual[plane]!=null);blocks.add(new OriginalHevcInterSequence.Block(plane,x/s,y/s,n/s,n/s,mv.ref(),mv.x(),mv.y(),-1,0,0,residual==null?null:residual[plane],weights[mv.ref()][plane]));
+                    int s=plane==0?1:2;countWeight(mv.ref(),plane,residual!=null&&residual[plane]!=null);blocks.add(OriginalHevcInterSequence.Block.decoded(plane,x/s,y/s,n/s,n/s,mv.ref(),mv.x(),mv.y(),-1,0,0,residual==null?null:residual[plane],weights[mv.ref()][plane]));
                 }qg.endCu(x,y,n);
             }
             public void merge(int x,int y,int n)throws IOException{qg.beginCu(x,y,n);
@@ -129,7 +129,7 @@ public final class OriginalHevcNonResidualP {
                     for(int plane=0;plane<3;plane++){
                         int s=plane==0?1:2,pw=w/s,ph=height/s,stride=n/s;int[] data=null;
                         if(residual!=null&&residual[plane]!=null){data=new int[pw*ph];for(int j=0;j<ph;j++)System.arraycopy(residual[plane],(oy/s+j)*stride+ox/s,data,j*pw,pw);}
-                        countWeight(motion[i].ref(),plane,data!=null);blocks.add(new OriginalHevcInterSequence.Block(plane,(x+ox)/s,(y+oy)/s,pw,ph,motion[i].ref(),motion[i].x(),motion[i].y(),-1,0,0,data,weights[motion[i].ref()][plane]));
+                        countWeight(motion[i].ref(),plane,data!=null);blocks.add(OriginalHevcInterSequence.Block.decoded(plane,(x+ox)/s,(y+oy)/s,pw,ph,motion[i].ref(),motion[i].x(),motion[i].y(),-1,0,0,data,weights[motion[i].ref()][plane]));
                     }
                 }
                 stats[horizontal?18:19]++;if(!motion[0].equals(motion[1]))stats[20]++;qg.endCu(x,y,n);

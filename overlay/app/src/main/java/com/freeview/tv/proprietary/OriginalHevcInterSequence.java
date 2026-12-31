@@ -9,8 +9,16 @@ public final class OriginalHevcInterSequence {
   final int plane,x,y,w,h,a,ax,ay,b,bx,by,intraMode,intraQp; final int[] residual,weights; final boolean strong,transformSkip;final OriginalHevcScalingList scalingList;
   /** A or B may be -1 for single-list prediction; weights are denom,w0,o0,w1,o1. */
   public Block(int plane,int x,int y,int w,int h,int a,int ax,int ay,int b,int bx,int by,int[] residual,int[] weights){
+   this(plane,x,y,w,h,a,ax,ay,b,bx,by,residual,weights,false);
+  }
+  // Only the entropy decoder may transfer freshly allocated residuals.
+  // Public block construction still copies caller-owned arrays.
+  static Block decoded(int plane,int x,int y,int w,int h,int a,int ax,int ay,int b,int bx,int by,int[] residual,int[] weights){
+   return new Block(plane,x,y,w,h,a,ax,ay,b,bx,by,residual,weights,true);
+  }
+  private Block(int plane,int x,int y,int w,int h,int a,int ax,int ay,int b,int bx,int by,int[] residual,int[] weights,boolean ownedResidual){
    if(a< -1||b< -1||a==-1&&b==-1||weights!=null&&weights.length!=5)throw new IllegalArgumentException("block syntax");
-   this.intraMode=-1;this.intraQp=0;this.strong=false;this.transformSkip=false;this.scalingList=null;this.plane=plane;this.x=x;this.y=y;this.w=w;this.h=h;this.a=a;this.ax=ax;this.ay=ay;this.b=b;this.bx=bx;this.by=by;this.residual=residual==null?null:residual.clone();this.weights=weights==null?null:weights.clone();
+   this.intraMode=-1;this.intraQp=0;this.strong=false;this.transformSkip=false;this.scalingList=null;this.plane=plane;this.x=x;this.y=y;this.w=w;this.h=h;this.a=a;this.ax=ax;this.ay=ay;this.b=b;this.bx=bx;this.by=by;this.residual=residual==null||ownedResidual?residual:residual.clone();this.weights=weights==null?null:weights.clone();
   }
   private Block(int plane,int x,int y,int n,int[] levels,int qp,int mode,boolean strong,boolean transformSkip,OriginalHevcScalingList scalingList){
    if(plane<0||plane>2||n<4||n>32||levels==null||levels.length!=n*n||mode<0||mode>34)throw new IllegalArgumentException("intra block syntax");
