@@ -1,0 +1,11 @@
+name: Elite R59 Runner Check
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  runner-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Confirm runner starts
+        run: echo 'GitHub runner started successfully'
