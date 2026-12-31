@@ -9,8 +9,26 @@ public final class OriginalHevcReconstruction {
  private static final int[] COS={90,90,90,90,89,88,87,85,83,82,80,78,75,73,70,67,64,61,57,54,50,46,43,38,36,31,25,22,18,13,9,4,0};
  private static int[][] matrix(int n){int[][] t=new int[n][n];for(int k=0;k<n;k++)for(int x=0;x<n;x++){if(k==0){t[k][x]=64;continue;}int a=(k*(2*x+1)*(32/n))%128;if(a>64)a=128-a;t[k][x]=a<=32?COS[a]:-COS[64-a];}return t;}
  private static final int[][] T16=matrix(16),T32=matrix(32);
- /** Flat scaling-list inverse quantization; qp is the effective nonnegative component QP. */
- public static int[] dequantize(int[] levels,int n,int depth,int qp){check(n,depth);if(levels==null||levels.length!=n*n||qp<0||qp>51+6*(depth-8))throw new IllegalArgumentException("HEVC quantization");int[] out=new int[n*n];int[] scales={40,45,51,57,64,72};int shift=depth+Integer.numberOfTrailingZeros(n)-5;long factor=(long)scales[qp%6]*16L*(1L<<(qp/6));for(int i=0;i<out.length;i++){if(levels[i]<-32768||levels[i]>32767)throw new IllegalArgumentException("level range");out[i]=rounded(levels[i]*factor,shift);}return out;}
+ // H.265 default quantization matrix values; 4x4 is flat, 16/32
+ // use the normative 8x8 expansion and a separately inferred DC of 16.
+ private static final int[] DEFAULT_INTRA={
+  16,16,16,16,17,18,21,24,16,16,16,16,17,19,22,25,
+  16,16,17,18,20,22,25,29,16,16,18,21,24,27,31,36,
+  17,17,20,24,30,35,41,47,18,19,22,27,35,44,54,65,
+  21,22,25,31,41,54,70,88,24,25,29,36,47,65,88,115};
+ private static final int[] DEFAULT_INTER={
+  16,16,16,16,17,18,20,24,16,16,16,17,18,20,24,25,
+  16,16,17,18,20,24,25,28,16,17,18,20,24,25,28,33,
+  17,18,20,24,25,28,33,41,18,20,24,25,28,33,41,54,
+  20,24,25,28,33,41,54,71,24,25,28,33,41,54,71,91};
+ public static int[] dequantize(int[] levels,int n,int depth,int qp){return dequantize(levels,n,depth,qp,false,false);}
+ static int[] dequantize(int[] levels,int n,int depth,int qp,boolean defaultScaling,boolean intra){
+  check(n,depth);if(levels==null||levels.length!=n*n||qp<0||qp>51+6*(depth-8))throw new IllegalArgumentException("HEVC quantization");
+  int[] out=new int[n*n];int[] scales={40,45,51,57,64,72};int shift=depth+Integer.numberOfTrailingZeros(n)-5;long factor=(long)scales[qp%6]*(1L<<(qp/6));
+  int[] matrix=intra?DEFAULT_INTRA:DEFAULT_INTER;int expand=Integer.numberOfTrailingZeros(n)-3;
+  for(int i=0;i<out.length;i++){if(levels[i]<-32768||levels[i]>32767)throw new IllegalArgumentException("level range");int weight=16;if(defaultScaling&&n>=8&&i!=0)weight=matrix[((i/n)>>expand)*8+((i%n)>>expand)];out[i]=rounded(levels[i]*factor*weight,shift);}
+  return out;
+ }
  /** Reconstruct one already entropy-decoded intra transform block, with prepared references. */
  public static int[] reconstruct(int[] levels,int[] top,int[] left,int n,int depth,int qp,int mode,boolean dst){return add(predict(top,left,n,depth,mode),inverse(dequantize(levels,n,depth,qp),n,depth,dst),n,depth);}
  private static final int[][] DST={{29,55,74,84},{74,74,0,-74},{84,-29,-74,55},{55,-84,74,-29}};

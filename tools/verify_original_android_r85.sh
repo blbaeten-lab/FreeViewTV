@@ -318,4 +318,4 @@ for depth in 8 10; do
  restart "wavefront-hls-$depth"
  complete "wavefront-hls-$depth-replay" 2 'Live demo' 5 49152 256x192
 done
-echo 'Exact R159 Android original existing private routes and actual adaptive WPP Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'
+echo 'Exact R160 Android original existing private routes and actual adaptive WPP Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'

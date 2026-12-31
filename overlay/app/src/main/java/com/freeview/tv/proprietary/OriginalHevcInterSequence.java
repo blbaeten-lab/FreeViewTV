@@ -6,19 +6,20 @@ public final class OriginalHevcInterSequence {
  private final OriginalHevcDisplayQueue display; private final Map<Integer,OriginalHevcMotionGrid.Snapshot> motion=new HashMap<>(); private final Set<Integer> intraPocs=new HashSet<>(); private int strongFiltered,strongChanged;
  public OriginalHevcInterSequence(int w,int h,int depth,int capacity,int reorder,long displayBytes){refs=new OriginalHevcInterPicture(w,h,depth,capacity);display=new OriginalHevcDisplayQueue(w,h,depth,reorder,displayBytes);}
  public static final class Block {
-  final int plane,x,y,w,h,a,ax,ay,b,bx,by,intraMode,intraQp; final int[] residual,weights; final boolean strong,transformSkip;
+  final int plane,x,y,w,h,a,ax,ay,b,bx,by,intraMode,intraQp; final int[] residual,weights; final boolean strong,transformSkip,defaultScaling;
   /** A or B may be -1 for single-list prediction; weights are denom,w0,o0,w1,o1. */
   public Block(int plane,int x,int y,int w,int h,int a,int ax,int ay,int b,int bx,int by,int[] residual,int[] weights){
    if(a< -1||b< -1||a==-1&&b==-1||weights!=null&&weights.length!=5)throw new IllegalArgumentException("block syntax");
-   this.intraMode=-1;this.intraQp=0;this.strong=false;this.transformSkip=false;this.plane=plane;this.x=x;this.y=y;this.w=w;this.h=h;this.a=a;this.ax=ax;this.ay=ay;this.b=b;this.bx=bx;this.by=by;this.residual=residual==null?null:residual.clone();this.weights=weights==null?null:weights.clone();
+   this.intraMode=-1;this.intraQp=0;this.strong=false;this.transformSkip=false;this.defaultScaling=false;this.plane=plane;this.x=x;this.y=y;this.w=w;this.h=h;this.a=a;this.ax=ax;this.ay=ay;this.b=b;this.bx=bx;this.by=by;this.residual=residual==null?null:residual.clone();this.weights=weights==null?null:weights.clone();
   }
-  private Block(int plane,int x,int y,int n,int[] levels,int qp,int mode,boolean strong,boolean transformSkip){
+  private Block(int plane,int x,int y,int n,int[] levels,int qp,int mode,boolean strong,boolean transformSkip,boolean defaultScaling){
    if(plane<0||plane>2||n<4||n>32||levels==null||levels.length!=n*n||mode<0||mode>34)throw new IllegalArgumentException("intra block syntax");
-   this.plane=plane;this.x=x;this.y=y;this.w=n;this.h=n;a=b=-1;ax=ay=bx=by=0;residual=levels.clone();weights=null;intraMode=mode;intraQp=qp;this.strong=strong;this.transformSkip=transformSkip;
+   this.plane=plane;this.x=x;this.y=y;this.w=n;this.h=n;a=b=-1;ax=ay=bx=by=0;residual=levels.clone();weights=null;intraMode=mode;intraQp=qp;this.strong=strong;this.transformSkip=transformSkip;this.defaultScaling=defaultScaling;
   }
-  static Block intra(int plane,int x,int y,int n,int[] levels,int qp,int mode){return new Block(plane,x,y,n,levels,qp,mode,false,false);}
-  static Block intra(int plane,int x,int y,int n,int[] levels,int qp,int mode,boolean strong){return new Block(plane,x,y,n,levels,qp,mode,strong,false);}
-  static Block intra(int plane,int x,int y,int n,int[] levels,int qp,int mode,boolean strong,boolean skip){return new Block(plane,x,y,n,levels,qp,mode,strong,skip);}
+  static Block intra(int plane,int x,int y,int n,int[] levels,int qp,int mode){return new Block(plane,x,y,n,levels,qp,mode,false,false,false);}
+  static Block intra(int plane,int x,int y,int n,int[] levels,int qp,int mode,boolean strong){return new Block(plane,x,y,n,levels,qp,mode,strong,false,false);}
+  static Block intra(int plane,int x,int y,int n,int[] levels,int qp,int mode,boolean strong,boolean skip){return new Block(plane,x,y,n,levels,qp,mode,strong,skip,false);}
+  static Block intra(int plane,int x,int y,int n,int[] levels,int qp,int mode,boolean strong,boolean skip,boolean defaultScaling){return new Block(plane,x,y,n,levels,qp,mode,strong,skip,defaultScaling);}
  }
  /** Construct a prediction block from decoded MVD bins and caller-derived MVPs.
   * A null bin source denotes an explicitly inferred zero difference for an active list. */
@@ -38,7 +39,7 @@ public final class OriginalHevcInterSequence {
   int[] l0=count0==0?new int[0]:refs.referenceList(poc,rps,false,count0,mod0),l1=count1==0?new int[0]:refs.referenceList(poc,rps,true,count1,mod1);
   refs.begin();strongFiltered=strongChanged=0;try{
    for(Block t:blocks){if(t==null||t.a>=l0.length||t.b>=l1.length)throw new IllegalArgumentException("reference index");
-    if(t.intraMode>=0){int[] filterStats=refs.intraBlockWithStrong(t.plane,t.x,t.y,t.w,t.residual,t.intraQp,t.intraMode,t.strong,t.transformSkip);strongFiltered+=filterStats[0];strongChanged+=filterStats[1];continue;}
+    if(t.intraMode>=0){int[] filterStats=refs.intraBlockWithStrong(t.plane,t.x,t.y,t.w,t.residual,t.intraQp,t.intraMode,t.strong,t.transformSkip,t.defaultScaling);strongFiltered+=filterStats[0];strongChanged+=filterStats[1];continue;}
     boolean left=t.a>=0;int a=left?l0[t.a]:l1[t.b],ax=left?t.ax:t.bx,ay=left?t.ay:t.by;Integer b=left&&t.b>=0?l1[t.b]:null;
     if(t.weights==null)refs.block(t.plane,t.x,t.y,t.w,t.h,a,ax,ay,b,t.bx,t.by,t.residual);
     else {int[] v=t.weights;refs.weightedBlock(t.plane,t.x,t.y,t.w,t.h,a,ax,ay,b,t.bx,t.by,t.residual,v[0],v[left?1:3],v[left?2:4],v[3],v[4]);}

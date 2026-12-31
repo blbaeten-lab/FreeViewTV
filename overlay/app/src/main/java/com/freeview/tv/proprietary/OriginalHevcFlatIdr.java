@@ -92,7 +92,7 @@ public final class OriginalHevcFlatIdr {
     qg.resolve(b,coded);qp=qg.qp();
     boolean skipped=coded&&s.transformSkip&&size==4&&b.transformSkip(skipCtx+(i==0?0:1));
     int[] coeff=coded?OriginalHevcIdrResidual.decode(b,size,i==0,s.signHiding,0,scan):new int[size*size];
-    planes[i].reconstruct(x,y,size,coeff,i==0?Math.max(0,qp+6*(s.depth-8)):OriginalHevcIdrResidual.chromaQp(qp,i==1?s.cbOffset:s.crOffset,s.depth),mode,i==0,i==0&&size==4,strong,skipped);
+    planes[i].reconstruct(x,y,size,coeff,i==0?Math.max(0,qp+6*(s.depth-8)):OriginalHevcIdrResidual.chromaQp(qp,i==1?s.cbOffset:s.crOffset,s.depth),mode,i==0,i==0&&size==4,strong,skipped,parameters.scalingEnabled());
 
    }
   }
