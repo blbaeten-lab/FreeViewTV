@@ -70,6 +70,8 @@ complete(){
   temporal-10|temporal-10-replay|temporal-hls-10|temporal-hls-10-replay) expected=c24b293b56434db37c5ec756be88188d14cbae5ce1172be237e2787f184699de ;;
   combined-8|combined-8-replay|combined-hls-8|combined-hls-8-replay) expected=0911e6bcc499196e20063b68ed9f38b9d037d50a229f1676f9ac74a075e21372 ;;
   combined-10|combined-10-replay|combined-hls-10|combined-hls-10-replay) expected=8c8a7363c00335754203955ff0bb404e649eb0989e4aaf695781d3475b6842f8 ;;
+  b-reorder-hls-8|b-reorder-hls-8-replay) expected=63ad4741b1ca3ab9664a504b151dc0745f69a2cf03beedb0231e0095754d113b ;;
+  b-reorder-hls-10|b-reorder-hls-10-replay) expected=770d080601a4ff01af47613a80cb76b6dcacd4e4867467df2066638466a48a52 ;;
   *) expected="" ;;
  esac
  if [[ -n "$expected" ]];then grep -Fq "Bitmap SHA256 $expected" "$E/$label.xml";echo "Ordered actual bitmap readback matches independent reference: $label $expected";fi
@@ -243,4 +245,13 @@ for depth in 8 10; do
  restart "combined-hls-$depth"
  complete "combined-hls-$depth-replay" 2 'Live demo' 6 59392 64x64
 done
-echo 'Exact R132 Android original low-res/full-HD/multi-GOP and complex/actual moving, multi-reference, weighted, temporal and combined P Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'
+# Nine-frame filtered/reordered B pyramid HLS. Finite MKV reordering still separate.
+for depth in 8 10; do
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true --ei original_complex_demo "$depth" --ez original_moving_demo true --ez original_multiref_demo true --ez original_b_reorder_demo true | tee "$E/start-b-reorder-hls-$depth.txt"
+ grep -F 'Status: ok' "$E/start-b-reorder-hls-$depth.txt"
+ complete "b-reorder-hls-$depth" 1 'Live demo' 9 88064 64x64
+ restart "b-reorder-hls-$depth"
+ complete "b-reorder-hls-$depth-replay" 2 'Live demo' 9 88064 64x64
+done
+echo 'Exact R133 Android original low-res/full-HD/multi-GOP and complex/actual moving, multi-reference, weighted, temporal and combined P / reordered B Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'

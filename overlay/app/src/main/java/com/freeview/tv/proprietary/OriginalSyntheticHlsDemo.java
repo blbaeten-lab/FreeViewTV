@@ -19,6 +19,7 @@ final class OriginalSyntheticHlsDemo implements Closeable {
     private static final String WEIGHTED8="eb6a8e17e8281c61cf858875076ab5412dd4d03556194fdbc420474bb63eba1f",WEIGHTED10="fc1bc22da8fe8c67cadecdccdd8837e5a1c40264e291d2e2a6604bc9fbfbcaca";
     private static final String TEMPORAL8="ae35f36c149a589361afcda36aada5e69e1500eadc119191122abd0ca22d029d",TEMPORAL10="e24e5addf6f5e6e29d3c1780d38d36fde91cb1da5206c6b64b4f4d8003d0496c";
     private static final String COMBINED8="df8e141f81b2587216ce13b8c853e7708ab3321580a8484d9f124af5427b0188",COMBINED10="2ead1501f50ac3f510fa0893224ba77625b1c5c49427a581c621a40e36a60a91";
+    private static final String B_REORDER8="a5881aa1636ead3ad950398202ee4837fcccd78497929201dc1eb3856922e56a",B_REORDER10="d28a3cc59f11a27000d0bfc6447d16e1c556e094210007e8dc964cab1abbc7e3";
     private static final String BOOK="5517035d29cc2b88ecd94e3483049cf21896a3dfe32c56dfb3b153295e276c64";
     private static final byte[] PLAYLIST=("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:20\n#EXTINF:0.8,\na.ts\n#EXTINF:0.8,\nb.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII);
     private final byte[] a,b,playlist;
@@ -48,17 +49,21 @@ final class OriginalSyntheticHlsDemo implements Closeable {
         this(first,second,fullHD,multiGop,complexDepth,moving,multiRef,weighted,temporal,false);
     }
     OriginalSyntheticHlsDemo(InputStream first,InputStream second,boolean fullHD,boolean multiGop,int complexDepth,boolean moving,boolean multiRef,boolean weighted,boolean temporal,boolean combined)throws IOException{
+        this(first,second,fullHD,multiGop,complexDepth,moving,multiRef,weighted,temporal,combined,false);
+    }
+    OriginalSyntheticHlsDemo(InputStream first,InputStream second,boolean fullHD,boolean multiGop,int complexDepth,boolean moving,boolean multiRef,boolean weighted,boolean temporal,boolean combined,boolean bReorder)throws IOException{
+        if(bReorder&&(!multiRef||weighted||temporal||combined))throw new IOException("invalid B reorder demo profile");
         if(combined&&(!multiRef||weighted||temporal))throw new IOException("invalid combined demo profile");
         if(temporal&&(!multiRef||weighted))throw new IOException("invalid temporal demo profile");
         if(weighted&&!multiRef)throw new IOException("invalid weighted demo profile");
         if(multiRef&&!moving)throw new IOException("invalid multi-reference demo profile");
-        complexFrames=multiRef?6:3;
+        complexFrames=bReorder?9:multiRef?6:3;
         if(moving&&complexDepth==0)throw new IOException("invalid moving demo profile");
         if(complexDepth!=0&&(complexDepth!=8&&complexDepth!=10||fullHD||multiGop||second!=null))throw new IOException("invalid complex demo profile");
         this.complexDepth=complexDepth;
         if(multiGop&&(!fullHD||second!=null))throw new IOException("invalid multi-GOP demo profile");
-        this.fullHD=fullHD;this.multiGop=multiGop;a=verified(first,complexDepth==8?(combined?COMBINED8:temporal?TEMPORAL8:weighted?WEIGHTED8:multiRef?MULTIREF8:moving?MOVING8:COMPLEX8):complexDepth==10?(combined?COMBINED10:temporal?TEMPORAL10:weighted?WEIGHTED10:multiRef?MULTIREF10:moving?MOVING10:COMPLEX10):multiGop?HD_MULTI:fullHD?HD_A:A);b=multiGop||complexDepth!=0?null:verified(second,fullHD?HD_B:B);
-        playlist=multiRef?("#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:1.2,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):complexDepth!=0?("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:0.6,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):multiGop?("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:0.8,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):fullHD?new String(PLAYLIST,StandardCharsets.US_ASCII).replace("0.8","0.4").getBytes(StandardCharsets.US_ASCII):PLAYLIST;
+        this.fullHD=fullHD;this.multiGop=multiGop;a=verified(first,complexDepth==8?(bReorder?B_REORDER8:combined?COMBINED8:temporal?TEMPORAL8:weighted?WEIGHTED8:multiRef?MULTIREF8:moving?MOVING8:COMPLEX8):complexDepth==10?(bReorder?B_REORDER10:combined?COMBINED10:temporal?TEMPORAL10:weighted?WEIGHTED10:multiRef?MULTIREF10:moving?MOVING10:COMPLEX10):multiGop?HD_MULTI:fullHD?HD_A:A);b=multiGop||complexDepth!=0?null:verified(second,fullHD?HD_B:B);
+        playlist=bReorder?("#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:1.8,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):multiRef?("#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:1.2,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):complexDepth!=0?("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:0.6,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):multiGop?("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:0.8,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):fullHD?new String(PLAYLIST,StandardCharsets.US_ASCII).replace("0.8","0.4").getBytes(StandardCharsets.US_ASCII):PLAYLIST;
         server=new ServerSocket();server.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"),0),4);
         thread=new Thread(this::serve,"EliteOriginalDemoLoopback");thread.setDaemon(true);thread.start();
     }
