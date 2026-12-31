@@ -1,0 +1,34 @@
+{
+  "format": "ELM3",
+  "source_basis": "Exact user-owned R175 OriginalHevcSao and OriginalHevcDeblock edge arithmetic; independent generated integer-only Java reference",
+  "vector_sha256": "9e43d19ee6cbb4004e5a0f8e49560eb19881838fddb522216a9149932a157fc7",
+  "expected_records": 7742,
+  "expected_samples": 1267848,
+  "expected_changed": 154038,
+  "expected_modes": {
+    "plane": 592,
+    "grid": 400,
+    "luma": 5778,
+    "chroma": 972
+  },
+  "expected_output_fnv1a64": "395c59dc15925f45",
+  "files": {
+    "reference-java/OriginalAvcCabacCore.java": "80ff8208147175ca451527dde1d1fd91a6e7bc27a716bdc1218cf7aeb9af6cbe",
+    "reference-java/OriginalHevcContextBank.java": "3ffd9ed27e136b5f95ac39e0d523af5129130b7d493344247268fed4b8c47d14",
+    "reference-java/OriginalHevcDeblock.java": "e1b43d4f1815727b4ec263a27d6bc071b55ac3e873e6c2cd4124c91a9287fd15",
+    "reference-java/OriginalHevcIntraModes.java": "48bad0b5b6113023069c6c555564e6c5a8abab785c54688972d2f57faf9810cc",
+    "reference-java/OriginalHevcNativeMath.java": "bd0ba5fbc89eb04e18ca7c4db51a7434e3df76a3fc74f03990d7e8109679fee9",
+    "reference-java/OriginalHevcReconstruction.java": "62abfe6ef21a628244b548e67d932166d06b5ba419e73b99eb37672340701054",
+    "reference-java/OriginalHevcSao.java": "62345307d5030ee16169e02bfc2ecd1d993db663ace9472c50c24f3e2b9b1200",
+    "reference-java/OriginalHevcScalingList.java": "288b2c05435f5c084f1c1d5b0ee1187c8f657731bae343ec4a3d7bbfc796e6cf",
+    "include/elite_original_loopfilter.h": "19784465cdb7696979834896035d172632b5494ee40b75bb8bb0f51cde1c1310",
+    "include/module.modulemap": "7bb8c5365f0c78934818623f670b66a0608284e6460d58ea8b72642e68b4e168",
+    "src/elite_original_loopfilter.c": "a1eb2ec424a85f17e0e31c17126c12fc9d9569feb3ea28b4c3d3172c8e55998f",
+    "tests/FilterFixture.java": "79c8ab3d20e527238dd9dfea00ee3f2f70ddc2de44d98505bd7cef23750eb790",
+    "tests/GenerateLoopFilterVectors.java": "2a1ced482398d324e5e3ae47728152ba81cc9906f25597003a682078da5fab86",
+    "tests/reference_runner.c": "eed3a534ba207434fff4d8ec997300bf33b23acc7c30d971c0964f6f09cd5ff6",
+    "swift/SwiftLoopfilterReference.swift": "ddb13ffcdc7e3a20c92ac7b9c6f413182af63be427fdd9a7150258fa1e1f55f8",
+    "tools/verify-pins.py": "f6318df4b2021964db5034165fbdb5561601863bc727e660a84370d0c7e0f6ed",
+    "tools/local-proof.sh": "519e67715b6152e174050f4ffe12f525231f7241e9e81e64266cab86b555468a"
+  }
+}

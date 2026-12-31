@@ -1,5 +1,0 @@
-Original synthetic silent alternating 64x64 8-bit planar pictures, six frames at 5 fps. No provider media.
-Flat fixture even frames Y/Cb/Cr 48/92/160; odd frames 160/152/92.
-Pattern fixture alternating even Y=40+((floor(x/8)+floor(y/8)) mod 2)*35, Cb=90, Cr=147; odd Y=145+((floor(x/8)+floor(y/8)) mod 2)*45, Cb=150, Cr=92.
-FFmpeg libx265 medium ctu=32:min-cu-size=8:tu-intra-depth=1:tu-inter-depth=1:bframes=0:ref=2:keyint=20:min-keyint=20:scenecut=0:weightp=0:weightb=0:temporal-mvp=0:max-merge=5:sao=0:no-deblock=1:repeat-headers=1:wpp=0:pools=1:frame-threads=1:info=0:qp=20
-Reference FFmpeg raw yuv420p independent decode. Initial IDR and first non-skip P anchors supplied; four real flat P pictures and one patterned P picture decoded from original compressed skip syntax, exercise secondary reference 1 and nonzero merge_idx. Pattern next non-skip P fails without mutating reference state. Spatial same parallel-merge region and overlap checks separately exercised. General non-skip motion/residual still unsupported.
