@@ -1,34 +1,37 @@
 #!/usr/bin/env bash
 set -euo pipefail
-E="$RUNNER_TEMP/emulator-evidence"
-mkdir -p "$E"
+E="$RUNNER_TEMP/emulator-evidence";mkdir -p "$E"
 exec > >(tee "$E/upgrade.txt") 2>&1
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-M="$SDK/cmdline-tools/latest/bin/sdkmanager"
-if [[ ! -x "$M" ]];then M=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1);fi
+M="$SDK/cmdline-tools/latest/bin/sdkmanager";if [[ ! -x "$M" ]];then M=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1);fi
 A="$(dirname "$M")/avdmanager"
 export PATH="$SDK/platform-tools:$SDK/emulator:$PATH"
-test -e /dev/kvm || { echo 'KVM unavailable; exact APK emulator acceptance not established'; exit 1; }
-sudo chmod a+rw /dev/kvm
-"$M" --sdk_root="$SDK" 'emulator' 'platform-tools' 'system-images;android-30;google_apis;x86_64'
-echo no | "$A" create avd --force --name elite4366 --package 'system-images;android-30;google_apis;x86_64'
-emulator -avd elite4366 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data > "$E/emulator.log" 2>&1 &
+export ANDROID_USER_HOME="$RUNNER_TEMP/firestick-ui-user" ANDROID_EMULATOR_HOME="$RUNNER_TEMP/firestick-ui-user" ANDROID_AVD_HOME="$RUNNER_TEMP/firestick-ui-user/avd"
+mkdir -p "$ANDROID_AVD_HOME";test -e /dev/kvm;sudo chmod a+rw /dev/kvm
+"$M" --sdk_root="$SDK" 'emulator' 'platform-tools' 'build-tools;35.0.0' 'system-images;android-30;google_apis;x86_64'
+printf 'no\n' | timeout 90 "$A" create avd --force --name firestickproof --path "$ANDROID_AVD_HOME/firestickproof.avd" --package 'system-images;android-30;google_apis;x86_64'
+test -s "$ANDROID_AVD_HOME/firestickproof.ini"
+emulator -list-avds | tee "$E/avds.txt"
+grep -Fx firestickproof "$E/avds.txt"
+emulator -avd firestickproof -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data >"$E/emulator.log" 2>&1 &
 EMU=$!
-python3 "$GITHUB_WORKSPACE/tools/synthetic-art-server.py" > "$E/art-server.log" 2>&1 &
-ART=$!
-cleanup(){ adb logcat -d -t 1500 > "$E/logcat.txt" 2>/dev/null || true; kill "$EMU" "$ART" 2>/dev/null || true; }
+cleanup(){ timeout 15 adb logcat -d -t 2000 >"$E/logcat.txt" 2>/dev/null || true; kill "$EMU" 2>/dev/null || true; if [[ -n "${ART:-}" ]];then kill "$ART" 2>/dev/null || true;fi; }
 trap cleanup EXIT
-timeout 240 adb wait-for-device
-for n in $(seq 1 120);do
- [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] && break
+adb start-server
+for n in $(seq 1 100);do
+ kill -0 "$EMU" 2>/dev/null || { cat "$E/emulator.log";exit 1; }
+ [[ "$(timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]] && break
  sleep 2
 done
-[[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { echo 'Emulator boot failed';exit 1; }
+[[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
+echo "Proven emulator boot completed"
+python3 "$GITHUB_WORKSPACE/tools/synthetic-art-server.py" > "$E/art-server.log" 2>&1 &
+ART=$!
 adb shell getprop ro.product.cpu.abilist | tee "$E/abis.txt"
 grep -Eq 'arm64-v8a|armeabi-v7a' "$E/abis.txt" || { echo 'Emulator has no ARM application support; do not claim exact package acceptance';exit 1; }
 adb root
 timeout 45 adb wait-for-device
-adb shell test "$(adb shell id -u | tr -d '\r')" = 0
+[[ "$(adb shell id -u | tr -d '\r')" == 0 ]]
 adb shell input keyevent 82
 cd "$RUNNER_TEMP/verified"
 sha256sum -c EliteVision-4366.apk.sha256
