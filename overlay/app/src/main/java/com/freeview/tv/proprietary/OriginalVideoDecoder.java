@@ -20,7 +20,9 @@ public final class OriginalVideoDecoder {
         int n=pixels(w,h),cw=(w+1)/2,cs=cw*((h+1)/2);
         if((depth!=8&&depth!=10)||planes==null||planes.length!=3)throw new IllegalArgumentException("invalid I420 int planes");
         int max=(1<<depth)-1;
-        for(int i=0;i<3;i++){if(planes[i]==null||planes[i].length!=(i==0?n:cs))throw new IllegalArgumentException("invalid I420 int plane size");for(int v:planes[i])if(v<0||v>max)throw new IllegalArgumentException("invalid I420 int sample");}
+        for(int i=0;i<3;i++)if(planes[i]==null||planes[i].length!=(i==0?n:cs))throw new IllegalArgumentException("invalid I420 int plane size");
+        if(OriginalHevcNativeMath.colorActive())return OriginalHevcNativeMath.color(planes,w,h,depth,bt709);
+        for(int[] plane:planes)for(int v:plane)if(v<0||v>max)throw new IllegalArgumentException("invalid I420 int sample");
         int[] out=new int[n],y=planes[0],u=planes[1],v=planes[2];int rv=bt709?459:409,gu=bt709?55:100,gv=bt709?136:208,bu=bt709?541:516;
         int scale=1<<(depth-8),center=128*scale,offset=16*scale,round=128*scale;
         for(int row=0;row<h;row+=2)for(int col=0;col<w;col+=2){

@@ -6,7 +6,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/classes"
 cc -std=c11 -O3 -Wall -Wextra -Werror -fPIC -shared -I"$J/include" -I"$J/include/linux" tools/native-original/elite_original_math.c -o "$work/libeliteoriginalmath.so"
-javac -d "$work/classes" -sourcepath app/src/main/java:tests tests/OriginalHevc4364R173Test.java tests/OriginalHevc4364R174Test.java tests/OriginalHevc4364R{146,154,161,163,164}Test.java tools/native-original/tests/OriginalHevcNativeMediaProof.java
+javac -d "$work/classes" -sourcepath app/src/main/java:tests tests/OriginalHevc4364R173Test.java tests/OriginalHevc4364R174Test.java tests/OriginalHevc4364R176Test.java tests/OriginalHevc4364R{146,154,161,163,164}Test.java tools/native-original/tests/OriginalHevcNativeMediaProof.java
 java -ea -cp "$work/classes" com.freeview.tv.proprietary.OriginalHevc4364R173Test
 java -ea -Djava.library.path="$work" -cp "$work/classes" com.freeview.tv.proprietary.OriginalHevc4364R173Test native
 java -ea -Djava.library.path="$work" -cp "$work/classes" com.freeview.tv.proprietary.OriginalHevcNativeMediaProof
@@ -14,4 +14,11 @@ java -ea -Djava.library.path="$work" -cp "$work/classes" com.freeview.tv.proprie
 if [[ "${ELITE_NATIVE_BENCH:-0}" == 1 ]];then
   javac -d "$work/classes" -sourcepath app/src/main/java tools/native-original/tests/OriginalHevcNativeBenchmark.java
   java -Xmx512m -Djava.library.path="$work" -cp "$work/classes" com.freeview.tv.proprietary.OriginalHevcNativeBenchmark
+fi
+java -ea -Djava.library.path="$work" -cp "$work/classes" com.freeview.tv.proprietary.OriginalHevc4364R176Test native
+
+java -ea -Djava.library.path="$work" -cp "$work/classes" com.freeview.tv.proprietary.OriginalHevcNativeMediaProof color
+if [[ "${ELITE_NATIVE_BENCH:-0}" == 1 ]];then
+  javac -d "$work/classes" -sourcepath app/src/main/java tools/native-original/tests/OriginalNativeColorBenchmark.java
+  java -Xmx768m -Djava.library.path="$work" -cp "$work/classes" com.freeview.tv.proprietary.OriginalNativeColorBenchmark
 fi

@@ -119,8 +119,7 @@ print('Rendered image has',len(colors),'distinct colors')
 PY
  rm -f "$E/$label.raw"
 }
-complete first 1
-# Tap the actual UI restart control from its measured accessibility bounds.
+ # Tap the actual UI restart control from its measured accessibility bounds.
 restart(){
  local label="$1" X Y
  read -r X Y < <(python3 - "$E/$label.xml" <<'PY2'
@@ -135,6 +134,8 @@ PY2
  adb shell input tap "$X" "$Y"
  sleep 2
 }
+if [[ "${ELITE_ORIGINAL_FOCUS:-0}" != 1 ]]; then
+complete first 1
 restart first
 complete replay 2
 adb shell am force-stop com.freeview.tv
@@ -335,6 +336,11 @@ for depth in 8 10; do
  restart "temporal-layers-hls-$depth"
  complete "temporal-layers-hls-$depth-replay" 2 'Live demo' 9 88064 64x64
 done
+else
+ adb shell am force-stop com.freeview.tv
+ adb shell wm size 640x1280
+ adb shell wm density 240
+fi
 # Actual private 5.1 FLAC downmixed to stereo AudioTrack.
 adb shell am force-stop com.freeview.tv
 adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_flac_downmix true | tee "$E/start-surround-downmix.txt"
@@ -353,24 +359,24 @@ grep -Eq '5\.1 sink|Stereo downmix' "$E/surround-prefer-native.xml"
 restart "surround-prefer-native"
 complete "surround-prefer-native-replay" 2 Playback 4 38400 64x64
 grep -Eq '5\.1 sink|Stereo downmix' "$E/surround-prefer-native-replay.xml"
-echo 'Exact R172 Android existing private video routes, explicit FLAC stereo fallback and preferred 5.1 sink first/replay passed; actual selected sink labeled in evidence; no provider or realtime acceptance.'
+echo 'Explicit FLAC stereo fallback and preferred 5.1 sink first/replay passed; actual selected sink labeled in evidence; no provider or realtime acceptance.'
 # Explicit native transform route. No native selection for any other activity.
 for depth in 8 10;do
  adb shell am force-stop com.freeview.tv
- adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hevc_trial true --ei original_wavefront_depth "$depth" --ez original_native_math true | tee "$E/start-native-wavefront-mkv-$depth.txt"
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hevc_trial true --ei original_wavefront_depth "$depth" --ez original_native_math true --ez original_native_color true | tee "$E/start-native-wavefront-mkv-$depth.txt"
  grep -F 'Status: ok' "$E/start-native-wavefront-mkv-$depth.txt"
  complete "native-wavefront-mkv-$depth" 1 Playback 5 48000 256x192
- grep -Eq 'Native math [1-9][0-9]* transforms' "$E/native-wavefront-mkv-$depth.xml"
+ grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames' "$E/native-wavefront-mkv-$depth.xml"
  restart "native-wavefront-mkv-$depth"
  complete "native-wavefront-mkv-$depth-replay" 2 Playback 5 48000 256x192
- grep -Eq 'Native math [1-9][0-9]* transforms' "$E/native-wavefront-mkv-$depth-replay.xml"
+ grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames' "$E/native-wavefront-mkv-$depth-replay.xml"
  adb shell am force-stop com.freeview.tv
- adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true --ei original_wavefront_depth "$depth" --ez original_native_math true | tee "$E/start-native-wavefront-hls-$depth.txt"
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true --ei original_wavefront_depth "$depth" --ez original_native_math true --ez original_native_color true | tee "$E/start-native-wavefront-hls-$depth.txt"
  grep -F 'Status: ok' "$E/start-native-wavefront-hls-$depth.txt"
  complete "native-wavefront-hls-$depth" 1 'Live demo' 5 49152 256x192
- grep -Eq 'Native math [1-9][0-9]* transforms' "$E/native-wavefront-hls-$depth.xml"
+ grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames' "$E/native-wavefront-hls-$depth.xml"
  restart "native-wavefront-hls-$depth"
  complete "native-wavefront-hls-$depth-replay" 2 'Live demo' 5 49152 256x192
- grep -Eq 'Native math [1-9][0-9]* transforms' "$E/native-wavefront-hls-$depth-replay.xml"
+ grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames' "$E/native-wavefront-hls-$depth-replay.xml"
 done
-echo 'R174 native kernel actually invoked, exact displayed independent bitmap digests and audio-frame counts verified on private Main/Main10 MKV/HLS first/replays.'
+echo 'Native transform and separately opted-in color kernels actually invoked, exact displayed independent bitmap digests and audio-frame counts verified on private Main/Main10 MKV/HLS first/replays.'
