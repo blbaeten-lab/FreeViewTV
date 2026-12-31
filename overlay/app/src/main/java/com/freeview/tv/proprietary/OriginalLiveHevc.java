@@ -45,6 +45,7 @@ public final class OriginalLiveHevc implements Closeable {
         final ArrayList<OriginalHevcDisplayQueue.Frame> frames=new ArrayList<>();
         final java.util.HashMap<Integer,Long> times=new java.util.HashMap<>();
         final OriginalHevcMovingStream.Sink sink;
+        int lastAnchor;
         Gop(OriginalHevcInterHeader.Parameters parameters,int limit,long[] memory,int[] count){
             this.parameters=parameters;stream=new OriginalHevcMovingStream(limit,limit);
             sink=frame->{
@@ -54,8 +55,14 @@ public final class OriginalLiveHevc implements Closeable {
             };
         }
         void push(OriginalLivePackets.Packet packet,OriginalHevcPackets.Nal vcl)throws IOException{
-            int poc=vcl.type==19||vcl.type==20?0:OriginalHevcInterHeader.parse(parameters,vcl.bytes).pocLsb();
-            if(times.putIfAbsent(poc,packet.ptsNs)!=null)throw new IOException("duplicate POC or segment wrap");
+            int poc=0;
+            if(vcl.type!=19&&vcl.type!=20){
+                var h=OriginalHevcInterHeader.parse(parameters,vcl.bytes);boolean b=h.sliceType()==0;
+                if(!h.output()||b&&parameters.maxReorder()==0)throw new IOException("unsupported segment picture order");
+                poc=OriginalHevcPoc.resolve(h.pocLsb(),parameters.pocBits(),lastAnchor,b);
+                if(!b)lastAnchor=poc;
+            }
+            if(times.putIfAbsent(poc,packet.ptsNs)!=null)throw new IOException("duplicate absolute segment POC");
             stream.push(packet.payload,0,packet.payload.length,sink);
         }
         long finish(List<TimedFrame> out,long prior)throws IOException{
