@@ -1,0 +1,13 @@
+{
+  "sourceZip": "dcd8859108667dcaed847b20e938fa14900261fa44369559e8cb89638effc79d",
+  "mainBaseline": "6a49c60f2cc12595787dee60e221c21463299df0400e82cfe2f56371d833ca7e",
+  "overlay": {
+    "app/src/main/java/com/freeview/tv/MainActivity.java": "2b698aa08952486331f9ae86f791c41092a2c60bea355814d01ed57f98c1da9c",
+    "app/src/main/java/com/freeview/tv/MovieCredits4367.java": "dc768cc5cbb8709a7f55d07138f13c5a0f455a02ede82d0552611e32e1571164",
+    "tests/MovieCredits4367Test.java": "02ca6c6eb3b899ce7212a9b5b3e75a8c1886892f747b90e3d0f1476f1a6fe2fa",
+    "tests/movie_credits4367.py": "330eabe332eb5f0a863783e44dbab94e227746b51abe7d9de90852885ea1dcbd"
+  },
+  "patch": "e087f4fe4390427229df4ef5b1204d370675e2b2b1ef4363db2ae1a4a74bd4af",
+  "proof": "82851c5aba770b5fc7c28ef6920e8e1e72a1a04d868469f3ac9fa100d040a838",
+  "providerRequestsUnchanged": true
+}
