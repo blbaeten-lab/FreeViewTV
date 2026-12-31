@@ -7,6 +7,9 @@ public final class OriginalHevcDisplayQueue {
   public final int poc,width,height,depth; private final int[][] planes;
   private Frame(int poc,int width,int height,int depth,int[][] planes){this.poc=poc;this.width=width;this.height=height;this.depth=depth;this.planes=planes;}
   public int[][] planes(){return copy(planes);}
+  /** Internal presentation only: immutable private snapshots are read directly;
+   * callers receive a newly allocated ARGB array, never the reference planes. */
+  OriginalMjpeg.Frame displayArgb(boolean bt709){return new OriginalMjpeg.Frame(width,height,OriginalVideoDecoder.i420IntPlanes(planes,width,height,depth,bt709));}
   /** Presentation crop only; original coded reference planes remain untouched. */
   public Frame cropped(int x,int y,int w,int h){
    if(x<0||y<0||w<=0||h<=0||(x&1)!=0||(y&1)!=0||(w&1)!=0||(h&1)!=0||x>width-w||y>height-h)throw new IllegalArgumentException("conformance crop");

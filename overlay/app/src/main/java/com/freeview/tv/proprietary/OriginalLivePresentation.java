@@ -102,8 +102,7 @@ public final class OriginalLivePresentation {
                 Event e=queue.peek();
                 if(e.type==0)sink.discontinuity(e.pts);
                 else if(e.type==1){
-                    var f=e.video;int[][] planes=f.planes();
-                    sink.video(e.pts,new OriginalMjpeg.Frame(f.width,f.height,OriginalVideoDecoder.i420IntPlanes(planes,f.width,f.height,f.depth,bt709)));
+                    sink.video(e.pts,e.video.displayArgb(bt709));
                 }else sink.audio(e.pts,e.audio.sampleRate(),e.audio.channels(),e.audio.pcm());
                 queue.remove();bytes-=e.bytes;lastEmitted=e.pts;n++;
             }
