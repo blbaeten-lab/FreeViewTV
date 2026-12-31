@@ -9,6 +9,7 @@ import java.util.List;
 public final class OriginalHevcSkipTree {
     public interface Bins {
         default void beginCtu(int x,int y)throws IOException{}
+        default void endCtu(int x,int y,boolean finalPicture)throws IOException{}
         int split(int context) throws IOException;
         int skip(int context) throws IOException;
         int terminate() throws IOException;
@@ -67,7 +68,7 @@ public final class OriginalHevcSkipTree {
         for(int y=0;y<height;y+=ctu)for(int x=0;x<width;x+=ctu) {
             bins.beginCtu(x,y);tree.node(x,y,ctu,0);
             int expected=x+ctu>=width&&y+ctu>=height?1:0;
-            if(bit(bins.terminate())!=expected)throw new IOException("unexpected inter slice termination");
+            if(bit(bins.terminate())!=expected)throw new IOException("unexpected inter slice termination");bins.endCtu(x,y,expected==1);
         }
         for(int d:tree.depths)if(d<0)throw new IOException("incomplete coding tree");
         return new Result(tree.leaves,tree.splits,tree.boundaries);

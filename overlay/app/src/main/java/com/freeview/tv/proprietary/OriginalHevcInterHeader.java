@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * Restricted single-layer HEVC P/B slice-header reader. Reads real NAL/RBSP
  * syntax and exposes the arithmetic payload boundary; does not decode CTUs.
- * Parameter sets with tiles, WPP, long-term references or PPS extensions fail closed.
+ * Parameter sets with tiles, long-term references or PPS extensions fail closed; WPP rows are explicitly bounded.
  */
 public final class OriginalHevcInterHeader {
     private OriginalHevcInterHeader() {}
@@ -71,7 +71,7 @@ public final class OriginalHevcInterHeader {
             int extraBits, boolean cabacInit, int defaultL0, int defaultL1, int baseQp,
             boolean chromaOffsets, boolean weightedP, boolean weightedB, boolean listModification,
             boolean acrossSlices, boolean overrideDeblock, boolean deblockDisabled, boolean transquantBypass, boolean headerExtension,
-            int cropLeft,int cropTop,int displayWidth,int displayHeight,int intraTransformDepth,int betaOffset,int tcOffset,boolean strongSmoothing,boolean ampEnabled,int maxDpbPictures,int qpDeltaDepth) {
+            int cropLeft,int cropTop,int displayWidth,int displayHeight,int intraTransformDepth,int betaOffset,int tcOffset,boolean strongSmoothing,boolean ampEnabled,int maxDpbPictures,int qpDeltaDepth,boolean wavefront) {
         public Parameters { rps = List.copyOf(rps); }
     }
 
@@ -131,7 +131,7 @@ public final class OriginalHevcInterHeader {
         boolean weightedP = p.flag(), weightedB = p.flag();
         boolean transquant = p.flag();
         p.requireZero("tiles");
-        p.requireZero("wavefront entry points");
+        boolean wavefront=p.flag();
         boolean across = p.flag();
         boolean override = false, disabled = false;int betaOffset=0,tcOffset=0;
         if (p.flag()) {
@@ -146,7 +146,7 @@ public final class OriginalHevcInterHeader {
         p.requireZero("PPS extension");
         return new Parameters(sid, pid, width, height, depth, pocBits, 1 << minCbLog, 1 << ctuLog, profileIdc, parallelMergeLog2, 1<<minTransformLog,1<<maxTransformLog,interDepth,maxReorder,scalingEnabled,signHiding,transformSkip,qpDelta,cbOffset,crOffset,sets, temporal, sao,
                 output, extra, cabac, default0, default1, base, chroma, weightedP, weightedB,
-                modification, across, override, disabled, transquant, extension,cropLeft,cropTop,displayWidth,displayHeight,intraDepth,betaOffset,tcOffset,strongSmoothing,ampEnabled,maxDpbBuffering+1,qpDeltaDepth);
+                modification, across, override, disabled, transquant, extension,cropLeft,cropTop,displayWidth,displayHeight,intraDepth,betaOffset,tcOffset,strongSmoothing,ampEnabled,maxDpbBuffering+1,qpDeltaDepth,wavefront);
     }
 
     public record Weight(boolean lumaPresent, int lumaDelta, int lumaOffset, boolean chromaPresent,
@@ -189,9 +189,10 @@ public final class OriginalHevcInterHeader {
             int l0Count, int l1Count, List<Integer> l0Modification, List<Integer> l1Modification,
             boolean mvdL1Zero, boolean cabacInit, boolean collocatedL0, int collocatedIndex,
             WeightTable weights, int maxMergeCandidates, int qp, boolean acrossSlices,
-            int headerBytes, byte[] payload,boolean deblockDisabled,int betaOffset,int tcOffset) {
-        public Header { l0Modification = List.copyOf(l0Modification); l1Modification = List.copyOf(l1Modification);payload = payload.clone(); }
+            int headerBytes, byte[] payload,boolean deblockDisabled,int betaOffset,int tcOffset,List<byte[]> rows) {
+        public Header { l0Modification = List.copyOf(l0Modification); l1Modification = List.copyOf(l1Modification);payload = payload.clone();rows=rows.isEmpty()?List.of():rows.stream().map(byte[]::clone).toList(); }
         @Override public byte[] payload() { return payload.clone(); }
+        @Override public List<byte[]> rows(){return rows.isEmpty()?List.of(payload.clone()):rows.stream().map(byte[]::clone).toList();}
     }
 
     /** Parse TRAIL_N/TRAIL_R, first independent P/B slice, with short-term references. */
@@ -244,11 +245,14 @@ public final class OriginalHevcInterHeader {
             if (!disabled) { betaOffset=b.se(-6,6);tcOffset=b.se(-6,6); }
         }
         boolean across = p.acrossSlices() && (!disabled || saoLuma || saoChroma) && b.flag();
+        List<Integer> entries=new ArrayList<>();
+        if(p.wavefront()){int count=b.ue(4095);if(count>0){int size=1+b.ue(29);for(int i=0;i<count;i++)entries.add(b.read(size)+1);}}
         if (p.headerExtension()) { int n = b.ue(65536); for (int i=0;i<n;i++) b.read(8); }
         int bytes = b.align();
         byte[] payload = Arrays.copyOfRange(b.data, bytes, b.data.length);
         if (payload.length < 2) throw bad("arithmetic payload absent");
+        List<byte[]> rows=p.wavefront()?OriginalHevcWavefrontRows.split(nal,b.data,bytes,entries,(p.height()+p.ctuSize()-1)/p.ctuSize()):List.of();
         return new Header(type, sliceType, poc, references, output, temporal, saoLuma, saoChroma,
-                l0, l1, mod0, mod1, zero, cabac, collocated0, collocated, weights, merge, qp, across, bytes, payload,disabled,betaOffset,tcOffset);
+                l0, l1, mod0, mod1, zero, cabac, collocated0, collocated, weights, merge, qp, across, bytes, payload,disabled,betaOffset,tcOffset,rows);
     }
 }

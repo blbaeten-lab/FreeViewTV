@@ -9,9 +9,9 @@ public final class OriginalHevcFlatIdr {
   var s=OriginalHevcIdrSlice.parse(sps,pps,nal);
   if(!s.singleFlatCu&&!s.variableCuAllowed)throw new IOException("unsupported flat IDR format");
   var parameters=OriginalHevcInterHeader.parameters(sps,pps);if(parameters.qpDelta()&&!OriginalHevcQuantGroup.supported(parameters.qpDeltaDepth(),parameters.ctuSize(),parameters.minCbSize()))throw new IOException("unsupported intra QG depth");
-  boolean strong=parameters.strongSmoothing();
+  boolean strong=parameters.strongSmoothing();if(parameters.wavefront()&&parameters.qpDelta())throw new IOException("WPP adaptive QP not supported");
   int[] init=OriginalHevcIdrResidual.init();int merge=init.length,type=merge+1,split=merge+2,transformCtx=split+3,cbDepth1=transformCtx+3,lumaDepth1=cbDepth1+3;int skipCtx=init.length+12;init=java.util.Arrays.copyOf(init,init.length+14);init[skipCtx]=init[skipCtx+1]=139;init[merge]=153;init[type]=200;init[split]=139;init[split+1]=141;init[split+2]=157;init[transformCtx]=153;init[transformCtx+1]=138;init[transformCtx+2]=138;init[cbDepth1]=138;init[cbDepth1+1]=182;init[cbDepth1+2]=154;init[lumaDepth1]=111;
-  var b=new OriginalHevcContextBank(s.arithmetic(),init,s.qp);
+  var b=new OriginalHevcContextBank(s.arithmetic(),init,s.qp);var wave=new OriginalHevcWavefrontControl(b,s.rows(),s.width,s.ctuSize);
   OriginalHevcSaoPicture sao=s.saoLuma||s.saoChroma?new OriginalHevcSaoPicture(s.width,s.height,s.ctuSize,s.depth,s.saoLuma,s.saoChroma,b,merge,type):null;
   int min=s.minCuSize,cols=s.width/min,rows=s.height/min;int modeCols=s.width/4;boolean[] verticalEdges=new boolean[modeCols*(s.height/4)],horizontalEdges=new boolean[verticalEdges.length];int[] modes=new int[modeCols*(s.height/4)],qps=new int[cols*rows],depths=new int[cols*rows];java.util.Arrays.fill(depths,-1);java.util.Arrays.fill(modes,1);
   var planes=new OriginalHevcIntraPicture[]{new OriginalHevcIntraPicture(s.width,s.height,s.depth),new OriginalHevcIntraPicture(s.width/2,s.height/2,s.depth),new OriginalHevcIntraPicture(s.width/2,s.height/2,s.depth)};
@@ -98,9 +98,9 @@ public final class OriginalHevcFlatIdr {
   }
   Reader reader=new Reader();
   for(int y=0;y<s.height;y+=s.ctuSize)for(int x=0;x<s.width;x+=s.ctuSize){
-   qg.begin();reader.qp=qg.qp();if(sao!=null)sao.ctu(x,y);
+   wave.begin(x,y);qg.begin();reader.qp=qg.qp();if(sao!=null)sao.ctu(x,y);
    reader.node(x,y,s.ctuSize,0);
-   if(b.terminate()!=((x+s.ctuSize>=s.width&&y+s.ctuSize>=s.height)?1:0))throw new IOException("unexpected end of slice");
+   boolean last=x+s.ctuSize>=s.width&&y+s.ctuSize>=s.height;if(b.terminate()!=(last?1:0))throw new IOException("unexpected end of slice");wave.end(x,y,last);
   }
   for(int d:depths)if(d<0)throw new IOException("incomplete IDR CU grid");
   int[][] picture={planes[0].picture(),planes[1].picture(),planes[2].picture()};

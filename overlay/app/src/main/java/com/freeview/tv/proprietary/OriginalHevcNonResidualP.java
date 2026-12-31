@@ -29,7 +29,8 @@ public final class OriginalHevcNonResidualP {
         var collocated=h.temporal()?sequence.collocated(refs[h.collocatedIndex()]):null;
         var grid=new OriginalHevcMotionGrid(p.width(),p.height(),p.minCbSize(),p.parallelMergeLog2(),true,poc,refs,p.ctuSize(),collocated);
         // P CABAC: split (3), skip (3), merge_idx, pred_mode, part_mode first, merge_flag, MVD0/1, MVP, root CBF.
-        var bank=new OriginalHevcContextBank(new OriginalAvcCabacCore(h.payload()),OriginalHevcPResidual.init(new int[]{107,139,126,197,185,201,122,149,154,110,140,198,168,79,149,111}),h.qp());
+        var bank=new OriginalHevcContextBank(new OriginalAvcCabacCore(h.rows().get(0)),OriginalHevcPResidual.init(new int[]{107,139,126,197,185,201,122,149,154,110,140,198,168,79,149,111}),h.qp());
+        var wave=new OriginalHevcWavefrontControl(bank,h.rows(),p.width(),p.ctuSize());if(p.wavefront()&&p.qpDelta())throw new IOException("WPP adaptive QP not supported");
         OriginalHevcSaoPicture sao=h.saoLuma()||h.saoChroma()?new OriginalHevcSaoPicture(p.width(),p.height(),p.ctuSize(),p.depth(),h.saoLuma(),h.saoChroma(),bank,OriginalHevcPResidual.SAO_MERGE,OriginalHevcPResidual.SAO_TYPE):null;
         var qg=new OriginalHevcQuantGroup(p.qpDelta(),h.qp(),p.depth(),OriginalHevcPResidual.BASE+141,p.qpDeltaDepth(),p.ctuSize(),p.minCbSize(),p.width(),p.height());
         var blocks=new ArrayList<OriginalHevcInterSequence.Block>();int[] stats=new int[34];
@@ -37,7 +38,7 @@ public final class OriginalHevcNonResidualP {
         OriginalHevcDeblock.MotionMap deblock=h.deblockDisabled()?null:new OriginalHevcDeblock.MotionMap(p.width(),p.height(),h.qp());
         java.util.Arrays.fill(intraModes,1);
         OriginalHevcSkipTree.read(p.width(),p.height(),p.minCbSize(),p.ctuSize(),new OriginalHevcSkipTree.Bins(){
-            public void beginCtu(int x,int y)throws IOException{qg.begin();if(sao!=null)sao.ctu(x,y);}
+            public void beginCtu(int x,int y)throws IOException{wave.begin(x,y);qg.begin();if(sao!=null)sao.ctu(x,y);}
             public int split(int context)throws IOException{return bank.decision(context);}
             public int skip(int context)throws IOException{return bank.decision(3+context);}
             void append(int x,int y,int n,OriginalHevcMotionGrid.Vector mv,int[][] residual)throws IOException{
@@ -139,6 +140,7 @@ public final class OriginalHevcNonResidualP {
             void fill(int x,int y,int n,int mode){for(int j=y/4;j<(y+n)/4;j++)for(int i=x/4;i<(x+n)/4;i++)intraModes[j*modeCols+i]=mode;}
             int chroma(int mode)throws IOException{int c=mode;if(bank.decision(OriginalHevcPResidual.INTRA_CHROMA)!=0){int[] modes={0,26,10,1};c=modes[2*bank.bypass()+bank.bypass()];if(c==mode)c=34;}return c;}
             public int terminate()throws IOException{return bank.terminate();}
+            public void endCtu(int x,int y,boolean last)throws IOException{wave.end(x,y,last);}
         });
         try{
          int[] changed={0,0,0};OriginalHevcInterSequence.PictureFilter filter=deblock==null&&sao==null?null:picture->{
