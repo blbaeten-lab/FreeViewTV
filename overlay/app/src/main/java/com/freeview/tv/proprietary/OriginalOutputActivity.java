@@ -14,8 +14,8 @@ import java.io.*;
 /** Explicit local-file or range-capable HTTP experiment. Platform APIs are output sinks only, not decoders. */
 public final class OriginalOutputActivity extends Activity {
  private static final long LIMIT=64L*1024*1024;
- public static final String EXPERIMENT_HEVC="original_hevc_trial",EXPERIMENT_HLS_DEMO="original_hls_demo",EXPERIMENT_FULL_HD_DEMO="original_fullhd_demo",EXPERIMENT_MULTI_GOP_DEMO="original_multigop_demo";
- private boolean hevc,hlsDemo,fullHdDemo,multiGopDemo;
+ public static final String EXPERIMENT_HEVC="original_hevc_trial",EXPERIMENT_HLS_DEMO="original_hls_demo",EXPERIMENT_FULL_HD_DEMO="original_fullhd_demo",EXPERIMENT_MULTI_GOP_DEMO="original_multigop_demo",EXPERIMENT_COMPLEX_DEMO="original_complex_demo";
+ private boolean hevc,hlsDemo,fullHdDemo,multiGopDemo; private int complexDepth;
  private volatile java.util.concurrent.atomic.AtomicLong rendered=new java.util.concurrent.atomic.AtomicLong();
  private volatile boolean stop,paused;
  private volatile MediaInput activeInput;
@@ -30,6 +30,7 @@ public final class OriginalOutputActivity extends Activity {
  @Override public void onCreate(Bundle state){super.onCreate(state);
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   hevc=getIntent().getBooleanExtra(EXPERIMENT_HEVC,false);hlsDemo=getIntent().getBooleanExtra(EXPERIMENT_HLS_DEMO,false);fullHdDemo=getIntent().getBooleanExtra(EXPERIMENT_FULL_HD_DEMO,false)&&getIntent().getData()==null;multiGopDemo=hlsDemo&&fullHdDemo&&getIntent().getBooleanExtra(EXPERIMENT_MULTI_GOP_DEMO,false);
+  int requestedDepth=getIntent().getIntExtra(EXPERIMENT_COMPLEX_DEMO,0);complexDepth=hevc&&!hlsDemo&&!fullHdDemo&&getIntent().getData()==null&&(requestedDepth==8||requestedDepth==10)?requestedDepth:0;
   LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xff000000);
   status=new TextView(this);status.setTextColor(0xffffffff);status.setText(hlsDemo?"Original HLS synthetic HEVC / AAC demonstration":hevc?"Original HEVC / FLAC experiment":"Original player • MJPEG / limited AVC + FLAC or PCM");root.addView(status);
   picture=new ImageView(this);picture.setScaleType(ImageView.ScaleType.FIT_CENTER);root.addView(picture,new LinearLayout.LayoutParams(-1,0,1));
@@ -51,7 +52,7 @@ public final class OriginalOutputActivity extends Activity {
   boolean remote=source!=null&&("https".equalsIgnoreCase(source.getScheme())||"http".equalsIgnoreCase(source.getScheme()));
   if(!remote){
   temp=File.createTempFile("elite-original-",".mkv",getCacheDir());
-  try(InputStream in=getIntent().getData()==null?getAssets().open(hevc?(fullHdDemo?"original-hevc-fullhd-demo.mkv":"original-hevc-demo.mkv"):"original-demo.mkv"):getContentResolver().openInputStream(getIntent().getData());OutputStream out=new FileOutputStream(temp)){
+  try(InputStream in=getIntent().getData()==null?getAssets().open(hevc?(complexDepth!=0?"original-hevc-complex"+complexDepth+"-demo.mkv":fullHdDemo?"original-hevc-fullhd-demo.mkv":"original-hevc-demo.mkv"):"original-demo.mkv"):getContentResolver().openInputStream(getIntent().getData());OutputStream out=new FileOutputStream(temp)){
    if(in==null)throw new IOException("No input");byte[] buf=new byte[65536];long total=0;int n;while(!stop&&(n=in.read(buf))!=-1){total+=n;if(total>LIMIT)throw new IOException("File limit 64 MiB");out.write(buf,0,n);}}
   }
   if(stop)return;
@@ -85,7 +86,7 @@ public final class OriginalOutputActivity extends Activity {
   }
  }catch(Exception e){message("Original player: "+(e instanceof IOException?"unsupported or unreadable media":"output unavailable"));}finally{activeInput=null;if(track[0]!=null){try{track[0].release();}catch(RuntimeException ignored){}}if(temp!=null)temp.delete();}}
  private String geometryLabel(){
-  long geometry=displayedGeometry;return fullHdDemo?" • "+(geometry>>>32)+"x"+(geometry&0xffffffffL):"";
+  long geometry=displayedGeometry;return (fullHdDemo||complexDepth!=0)?" • "+(geometry>>>32)+"x"+(geometry&0xffffffffL):"";
  }
  private void presentVideo(OriginalMjpeg.Frame frame){
   if(stop)return;

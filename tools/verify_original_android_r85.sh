@@ -135,4 +135,13 @@ grep -F 'Status: ok' "$E/start-fullhd-multigop.txt"
 complete fullhd-multigop 1 'Live demo' 4 39936 1920x1080
 restart fullhd-multigop
 complete fullhd-multigop-replay 2 'Live demo' 4 39936 1920x1080
-echo 'Exact R102 Android original low-res, full-HD, and multi-GOP HLS picture/audio counts and replay passed; no actual provider or realtime acceptance.'
+# Main8 and Main10 files with actual NxN, 4x4 luma and shared chroma.
+for depth in 8 10; do
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hevc_trial true --ei original_complex_demo "$depth" | tee "$E/start-complex-$depth.txt"
+ grep -F 'Status: ok' "$E/start-complex-$depth.txt"
+ complete "complex-$depth" 1 Playback 3 28800 64x64
+ restart "complex-$depth"
+ complete "complex-$depth-replay" 2 Playback 3 28800 64x64
+done
+echo 'Exact R103 Android original low-res/full-HD/multi-GOP HLS and complex Main/Main10 local file count, geometry, color and replay passed; no actual provider or realtime acceptance.' 
