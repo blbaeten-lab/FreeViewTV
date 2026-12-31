@@ -9,7 +9,7 @@ public final class OriginalHevc4364R85Test {
   var manifest=Files.readString(Path.of("app/src/main/AndroidManifest.xml"));
   if(!manifest.contains("android:name=\".proprietary.OriginalOutputActivity\" android:exported=\"false\""))throw new AssertionError("experimental activity not private");
   String main=Files.readString(Path.of("app/src/main/java/com/freeview/tv/MainActivity.java"));
-  if(!main.contains("Original HEVC/FLAC demo")||!main.contains("if(i>=4)trial.putExtra(com.freeview.tv.proprietary.OriginalOutputActivity.EXPERIMENT_HEVC,true)"))throw new AssertionError("explicit experiment gate");
+  if(!main.contains("Original HEVC/FLAC demo")||!main.contains("if(i==4||i==5)trial.putExtra(com.freeview.tv.proprietary.OriginalOutputActivity.EXPERIMENT_HEVC,true)"))throw new AssertionError("explicit experiment gate");
   var path=Path.of("app/src/main/assets/original-hevc-demo.mkv");
   try(var in=MediaInput.file(path.toFile())){
    MatroskaDemuxer demux=new MatroskaDemuxer(in);

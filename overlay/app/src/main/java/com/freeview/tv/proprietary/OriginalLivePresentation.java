@@ -41,6 +41,7 @@ public final class OriginalLivePresentation {
         long correction=Math.max(-10000,Math.min(10000,error/4));
         long next=Math.min(end,Math.max(0,current+correction));clock.audioAnchor(next,now);return next;
     }
+    public long bufferedEndUs(){return end;}
     public long queuedBytes(){return bytes;}
     public int queuedEvents(){return queue.size();}
     public boolean ended(long now){return finished&&queue.isEmpty()&&positionUs(now)>=end;}

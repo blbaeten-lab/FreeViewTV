@@ -1,0 +1,74 @@
+package com.freeview.tv.proprietary;
+
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.List;
+
+/** Local demonstration only. Pinned synthetic zero-spectrum AAC and moving HEVC test
+ * assets; does not accept provider URLs or expose synthetic books to general playback. */
+final class OriginalSyntheticHlsDemo implements Closeable {
+    private static final String A="9cf3198b715914ef074295c2fa37c08b0a1e397f2e988ca4c78f135e01ee226e";
+    private static final String B="9ef88119b9b6a62004eaa99984c5429caace77f9d38a31028b7cb7e2c96ce6fa";
+    private static final String BOOK="5517035d29cc2b88ecd94e3483049cf21896a3dfe32c56dfb3b153295e276c64";
+    private static final byte[] PLAYLIST=("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:20\n#EXTINF:0.8,\na.ts\n#EXTINF:0.8,\nb.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII);
+    private final byte[] a,b;
+    private final ServerSocket server;
+    private final Thread thread;
+    private volatile boolean closed;
+    private volatile Socket active;
+    OriginalSyntheticHlsDemo(InputStream first,InputStream second)throws IOException{
+        a=verified(first,A);b=verified(second,B);
+        server=new ServerSocket();server.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"),0),4);
+        thread=new Thread(this::serve,"EliteOriginalDemoLoopback");thread.setDaemon(true);thread.start();
+    }
+    private static byte[] hex(String s){byte[] b=new byte[s.length()/2];for(int i=0;i<b.length;i++)b[i]=(byte)Integer.parseInt(s.substring(i*2,i*2+2),16);return b;}
+    private static byte[] verified(InputStream in,String digest)throws IOException{
+        try(InputStream input=in;ByteArrayOutputStream output=new ByteArrayOutputStream()){
+            if(input==null)throw new IOException("Missing demo");
+            byte[] buf=new byte[4096];for(int n;(n=input.read(buf))!=-1;){if(n>65536-output.size())throw new IOException("Demo size");output.write(buf,0,n);}
+            byte[] data=output.toByteArray();if(!MessageDigest.isEqual(MessageDigest.getInstance("SHA-256").digest(data),hex(digest)))throw new IOException("Synthetic demo SHA mismatch");
+            return data;
+        }catch(java.security.GeneralSecurityException e){throw new IOException("Demo digest unavailable",e);}
+    }
+    private static OriginalAacBookSet zeroSpectrumBooks()throws IOException{
+        // These arbitrary prefix codes are a synthetic test fixture, not AAC standard books.
+        int[] counts={121,81,81,81,81,81,81,64,64,169,169,289};
+        StringBuilder s=new StringBuilder("ELITE-AAC-BOOKS-1\n");
+        for(int i=0;i<counts.length;i++){
+            int n=counts[i],d=31-Integer.numberOfLeadingZeros(n),k=(1<<(d+1))-n;
+            for(int j=0;j<n;j++)s.append(i).append(' ').append(i==0?j-60:j).append(' ').append(j<k?d:d+1).append(' ').append(Integer.toHexString(j<k?j:j+k)).append('\n');
+        }
+        return OriginalAacBookSet.load(s.toString().getBytes(StandardCharsets.US_ASCII),hex(BOOK));
+    }
+    List<OriginalLiveHevcAv.Batch> decode(long now)throws IOException{
+        if(closed)throw new IOException("Demo closed");
+        try(var source=OriginalLiveHevcAv.checkpointed(1,65536,now,zeroSpectrumBooks())){
+            source.source(0,URI.create("http://127.0.0.1:"+server.getLocalPort()+"/playlist"),now);source.refresh(0);
+            var x=source.next(0);var y=source.next(0);
+            if(x==null||y==null||source.next(0)!=null||x.video().video().size()!=4||y.video().video().size()!=4)throw new IOException("Unexpected synthetic demo stream");
+            return List.of(x,y);
+        }
+    }
+    private static String line(InputStream in,int[] budget)throws IOException{
+        ByteArrayOutputStream out=new ByteArrayOutputStream();while(true){if(--budget[0]<0)throw new IOException("Request header bound");int c=in.read();if(c<0)throw new EOFException();if(c=='\n')break;if(c!='\r')out.write(c);}
+        return out.toString("US-ASCII");
+    }
+    private void serve(){
+        while(!closed){
+            try(Socket client=server.accept()){
+                active=client;client.setSoTimeout(3000);
+                var in=new BufferedInputStream(client.getInputStream());int[] budget={8192};String req=line(in,budget);
+                while(!line(in,budget).isEmpty()){}
+                String[] fields=req.split(" ");byte[] data=null;String type="application/octet-stream";
+                if(fields.length==3&&fields[0].equals("GET")){
+                    switch(fields[1]){case "/playlist":data=PLAYLIST;type="application/vnd.apple.mpegurl";break;case "/a.ts":data=a;type="video/mp2t";break;case "/b.ts":data=b;type="video/mp2t";break;default:break;}
+                }
+                if(data==null)data=new byte[0];String code=data.length==0?"404 Not Found":"200 OK";
+                OutputStream out=client.getOutputStream();out.write(("HTTP/1.1 "+code+"\r\nContent-Type: "+type+"\r\nContent-Length: "+data.length+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));out.write(data);out.flush();
+            }catch(IOException ignored){/* isolated invalid local request or close */}finally{active=null;}
+        }
+    }
+    @Override public void close(){closed=true;try{server.close();}catch(IOException ignored){}Socket c=active;if(c!=null)try{c.close();}catch(IOException ignored){}try{thread.join(1000);}catch(InterruptedException e){Thread.currentThread().interrupt();}}
+}

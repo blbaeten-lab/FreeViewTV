@@ -49,14 +49,14 @@ adb install "$RUNNER_TEMP/original-test.apk"
 adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hevc_trial true | tee "$E/start.txt"
 grep -F 'Status: ok' "$E/start.txt"
 complete(){
- local label="$1" run="$2"
+ local label="$1" run="$2" kind="${3:-Playback}" pics="${4:-4}" frames="${5:-38400}"
  for n in $(seq 1 12);do
   adb shell uiautomator dump /sdcard/original.xml >/dev/null 2>&1 || true
   adb pull /sdcard/original.xml "$E/$label.xml" >/dev/null 2>&1 || true
-  if grep -Fq "Playback complete • 4 pictures • 38400 audio frames • Run $run" "$E/$label.xml";then break;fi
+  if grep -Fq "$kind complete • $pics pictures • $frames audio frames • Run $run" "$E/$label.xml";then break;fi
   sleep 1
  done
- grep -Fq "Playback complete • 4 pictures • 38400 audio frames • Run $run" "$E/$label.xml"
+ grep -Fq "$kind complete • $pics pictures • $frames audio frames • Run $run" "$E/$label.xml"
  adb exec-out screencap -p > "$E/$label.png"
  adb exec-out screencap > "$E/$label.raw"
  python3 - "$E/$label.raw" <<'PY'
@@ -78,17 +78,27 @@ PY
  rm -f "$E/$label.raw"
 }
 complete first 1
-# Tap the actual UI restart control.
-read -r X Y < <(python3 - "$E/first.xml" <<'PY'
+# Tap the actual UI restart control from its measured accessibility bounds.
+restart(){
+ local label="$1" X Y
+ read -r X Y < <(python3 - "$E/$label.xml" <<'PY2'
 import re,sys,xml.etree.ElementTree as ET
 for node in ET.parse(sys.argv[1]).iter('node'):
  if (node.get('text') or '').casefold()=='restart':
   x1,y1,x2,y2=map(int,re.findall(r'\d+',node.get('bounds')))
   print((x1+x2)//2,(y1+y2)//2);break
 else:raise SystemExit('Restart button missing')
-PY
-)
-adb shell input tap "$X" "$Y"
-sleep 2
+PY2
+ )
+ adb shell input tap "$X" "$Y"
+ sleep 2
+}
+restart first
 complete replay 2
-echo 'Exact experimental R86 Android original HEVC/FLAC demo rendered 4 pictures and reported 38400 audio frames on first and replay passes; no physical device or provider acceptance.'
+adb shell am force-stop com.freeview.tv
+adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true | tee "$E/start-hls.txt"
+grep -F 'Status: ok' "$E/start-hls.txt"
+complete hls 1 'Live demo' 8 77824
+restart hls
+complete hls-replay 2 'Live demo' 8 77824
+echo 'Exact R87 Android original finite HEVC/FLAC and pinned synthetic HLS HEVC/AAC demo render and audio head counts passed, including replay; no physical device or provider acceptance.'
