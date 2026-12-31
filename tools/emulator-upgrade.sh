@@ -53,6 +53,15 @@ adb shell am force-stop "$PKG"
 mkdir -p "$RUNNER_TEMP/seed"
 if adb shell test -f "$DIR/shared_prefs/MainActivity.xml";then adb pull "$DIR/shared_prefs/MainActivity.xml" "$RUNNER_TEMP/seed/original-prefs.xml";fi
 python3 "$GITHUB_WORKSPACE/tools/seed-synthetic.py" "$RUNNER_TEMP/seed"
+python3 - "$RUNNER_TEMP/seed/MainActivity.xml" <<'PY'
+import sys,xml.etree.ElementTree as ET
+path=sys.argv[1]; tree=ET.parse(path); root=tree.getroot()
+for node in list(root):
+ if node.get('name')=='favorites':root.remove(node)
+favorites=ET.SubElement(root,'set',name='favorites')
+ET.SubElement(favorites,'string').text='http://10.0.2.2:18082/movie/synthetic.mp4'
+tree.write(path,encoding='utf-8',xml_declaration=True)
+PY
 OWNER=$(adb shell stat -c '%u:%g' "$DIR" | tr -d '\r')
 adb shell mkdir -p "$DIR/files" "$DIR/shared_prefs"
 for f in xtream74-4365.sqlite synthetic-offline-marker.txt;do adb push "$RUNNER_TEMP/seed/$f" "$DIR/files/$f";adb shell chown "$OWNER" "$DIR/files/$f";done
@@ -79,3 +88,55 @@ grep -q 'versionCode=4367' "$E/package-after.txt"
 echo "Launch 4367 upgrade"
 start_app 4367-upgraded
 echo 'Exact 4365-to-4367 same-signing APK install without uninstall; encrypted playlist preferences, SQLite database and offline marker hashes byte-identical immediately after install; updated app launched.'
+
+# Verify contents remain readable after the app itself launches, not just installer hash equality.
+adb shell am force-stop "$PKG"
+mkdir -p "$RUNNER_TEMP/postlaunch"
+adb pull "$DIR/shared_prefs/MainActivity.xml" "$RUNNER_TEMP/postlaunch/after-launch-prefs.xml"
+adb pull "$DIR/files/xtream74-4365.sqlite" "$RUNNER_TEMP/postlaunch/after-launch-catalog.sqlite"
+python3 - "$RUNNER_TEMP/postlaunch" <<'PY'
+import sys,xml.etree.ElementTree as ET,sqlite3
+from pathlib import Path
+e=Path(sys.argv[1]); root=ET.parse(e/'after-launch-prefs.xml').getroot()
+fv=root.find("./set[@name='favorites']")
+assert fv is not None and any(n.text=='http://10.0.2.2:18082/movie/synthetic.mp4' for n in fv), 'Synthetic favorite missing after app launch'
+p=root.find("./string[@name='playlists58']")
+assert p is not None and 'evvault1:' in (p.text or ''), 'Encrypted playlist missing after launch'
+db=sqlite3.connect(e/'after-launch-catalog.sqlite')
+assert db.execute('pragma quick_check').fetchone()==('ok',)
+assert db.execute("select name from items where kind='vod'").fetchone()==('Synthetic Poster Movie',)
+assert db.execute("select name from items where kind='series'").fetchone()==('Synthetic Series S01E01',)
+db.close()
+print('Post-launch verified: synthetic favorite, encrypted playlist, readable movie and series database')
+PY
+# UI automation from the exact installed signed release, without test-only app instrumentation.
+start_app 4367-post-upgrade
+for n in $(seq 1 8);do
+ timeout 10 adb shell uiautomator dump /sdcard/elite-window.xml >/dev/null 2>&1 || true
+ timeout 5 adb pull /sdcard/elite-window.xml "$E/ui.xml" >/dev/null 2>&1 || true
+ if python3 - "$E/ui.xml" <<'PY'
+import re,subprocess,sys,xml.etree.ElementTree as ET
+try:root=ET.parse(sys.argv[1]).getroot()
+except (OSError,ET.ParseError):sys.exit(1)
+for node in root.iter('node'):
+ if any((node.get(k) or '').strip().lower() in ('movies','free movies') for k in ('text','content-desc')):
+  b=re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]',node.get('bounds',''))
+  if b:
+   x1,y1,x2,y2=map(int,b.groups())
+   if x2>x1 and y2>y1:
+    subprocess.run(['adb','shell','input','tap',str((x1+x2)//2),str((y1+y2)//2)],timeout=8,check=True)
+    sys.exit(0)
+sys.exit(1)
+PY
+ then break;fi
+ sleep 1
+done
+for n in $(seq 1 10);do
+ timeout 10 adb shell uiautomator dump /sdcard/elite-window.xml >/dev/null 2>&1 || true
+ timeout 5 adb pull /sdcard/elite-window.xml "$E/ui-after.xml" >/dev/null 2>&1 || true
+ if grep -qF 'Synthetic Poster Movie' "$E/ui-after.xml";then break;fi
+ sleep 1
+done
+adb exec-out screencap -p > "$E/screen-synthetic-movie.png"
+grep -qF 'Synthetic Poster Movie' "$E/ui-after.xml"
+echo 'Existing synthetic movie is visible in exact signed app after upgrade.'
