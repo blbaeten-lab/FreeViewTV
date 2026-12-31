@@ -1,0 +1,98 @@
+name: Original R175 portable flac (validation evidence only)
+on:
+  push:
+    branches: ['dot/elite-original-portable-flac-r175-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-msvc:
+    if: github.ref == 'refs/heads/dot/elite-original-portable-flac-r175-20261231'
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          architecture: x64
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact source and regenerate independent Java reference
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          New-Item -ItemType Directory -Path work,work/classes,work/evidence -Force | Out-Null
+          python tools/verify-pins.py
+          if ($LASTEXITCODE -ne 0) { throw 'Source pin mismatch' }
+          $Sources=@(Get-ChildItem reference-java -Filter '*.java' | ForEach-Object FullName)
+          javac -d work/classes $Sources tests/GenerateFlacVectors.java
+          if ($LASTEXITCODE -ne 0) { throw 'Original Java oracle compile failed' }
+          java -Xmx512m -ea -cp work/classes com.freeview.tv.proprietary.GenerateFlacVectors work/vectors.elm | Tee-Object work/evidence/java-oracle.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Java reference failed' }
+          python tools/verify-pins.py work/vectors.elm | Tee-Object work/evidence/vector-sha.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Java vector SHA mismatch' }
+      - name: MSVC compile and run pure-C API against exact Java output
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%i"
+          if not defined VSROOT exit /b 1
+          call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          where cl > work\evidence\msvc-version.txt 2>&1 || exit /b 1
+          cl /Bv /nologo /TC /std:c11 /O2 /W4 /WX /Iinclude src\elite_original_flac.c tests\reference_runner.c /Fe:work\reference_runner.exe > work\evidence\msvc-build.txt 2>&1
+          if errorlevel 1 (type work\evidence\msvc-build.txt & exit /b 1)
+          work\reference_runner.exe work\vectors.elm > work\evidence\c-reference.txt 2>&1
+          if errorlevel 1 (type work\evidence\c-reference.txt & exit /b 1)
+          type work\evidence\c-reference.txt
+          findstr /C:"output FNV1a64=b0987bf290d9c976" work\evidence\c-reference.txt > nul || exit /b 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: R175-original-flac-Windows-MSVC-evidence
+          path: work/evidence/
+          if-no-files-found: ignore
+          retention-days: 7
+  apple-swift-abi:
+    if: github.ref == 'refs/heads/dot/elite-original-portable-flac-r175-20261231'
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Original Java vector and native Clang/Swift C ABI validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p work/classes work/evidence
+          python tools/verify-pins.py
+          javac -d work/classes reference-java/*.java tests/GenerateFlacVectors.java
+          java -Xmx512m -ea -cp work/classes com.freeview.tv.proprietary.GenerateFlacVectors work/vectors.elm | tee work/evidence/java-oracle.txt
+          python tools/verify-pins.py work/vectors.elm | tee work/evidence/vector-sha.txt
+          clang --version > work/evidence/clang-version.txt
+          swift --version > work/evidence/swift-version.txt
+          clang -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iinclude -c src/elite_original_flac.c -o work/core.o
+          clang -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iinclude tests/reference_runner.c work/core.o -o work/reference_runner
+          work/reference_runner work/vectors.elm | tee work/evidence/c-reference.txt
+          swiftc -O -I include swift/SwiftFlacReference.swift work/core.o -o work/swift_reference
+          work/swift_reference work/vectors.elm | tee work/evidence/swift-reference.txt
+          grep -F "output FNV1a64=b0987bf290d9c976" work/evidence/swift-reference.txt
+          grep -F "output FNV1a64=b0987bf290d9c976" work/evidence/c-reference.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: R175-original-flac-Apple-Swift-ABI-evidence
+          path: work/evidence/
+          if-no-files-found: ignore
+          retention-days: 7
