@@ -1,0 +1,76 @@
+name: Firestick 4366 exact compiled candidate Android UI proof retry
+on:
+  push:
+    branches: ['dot/elite-firestick4366-ui-proof-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  actual-android-guide-return-and-popup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-4366-Firestick-validation-only
+          path: ${{ runner.temp }}/candidate
+          run-id: 53048222277
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+      - name: Verify exact previously compiled source and APK for UI re-test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run view 53048222277 --repo blbaeten-lab/FreeViewTV --json headSha | python3 -c 'import json,sys;assert json.load(sys.stdin)["headSha"]=="43e473c5929742abb65bd2e65f8d148ea8f691e7"'
+          gh api repos/blbaeten-lab/FreeViewTV/actions/jobs/164263938185 --jq '.conclusion' | grep -Fx success
+          echo "dcd8859108667dcaed847b20e938fa14900261fa44369559e8cb89638effc79d  $RUNNER_TEMP/candidate/EliteVision-4366-Firestick-Validation.zip" | sha256sum -c -
+          echo "00e9ca11caabc2f51d63b9aed5065c062a03e6aab4c0f2e45e6e773aebe75ad6  $RUNNER_TEMP/candidate/elite-source/app/build/outputs/apk/release/app-release-unsigned.apk" | sha256sum -c -
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK and construct disposable debug instrumentation
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$MANAGER" ]];then MANAGER=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1);fi
+          "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
+          SOURCE="$RUNNER_TEMP/firestick-ui-source"
+          mkdir -p "$SOURCE"
+          unzip -q "$RUNNER_TEMP/candidate/EliteVision-4366-Firestick-Validation.zip" -d "$SOURCE"
+          mkdir -p "$SOURCE/app/src/androidTest/java/com/freeview/tv" "$SOURCE/app/src/androidTest/assets"
+          cp tools/firestick-ui/GuideReturnR192Instrumentation.java "$SOURCE/app/src/androidTest/java/com/freeview/tv/"
+          echo "e7dbbdf1a0c3c364cc28a10ea21c321ee272cb9ee881e5962fc6ceedfc67c027  $SOURCE/tests/fixtures/avc4297-gray.mp4" | sha256sum -c -
+          cp "$SOURCE/tests/fixtures/avc4297-gray.mp4" "$SOURCE/app/src/androidTest/assets/guide-gray.mp4"
+          # Test dependency and runner changes are extracted debug tree only.
+          python3 - "$SOURCE/app/build.gradle" <<'PYTEST'
+          import sys,pathlib
+          p=pathlib.Path(sys.argv[1]);s=p.read_text()
+          old="        versionName '4366.0'"
+          assert s.count(old)==1
+          s=s.replace(old,old+"\n        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'")
+          old="dependencies {"
+          assert s.count(old)==1
+          s=s.replace(old,old+"\n    androidTestImplementation 'androidx.test:core:1.6.1'\n    androidTestImplementation 'androidx.test:runner:1.6.2'\n    androidTestImplementation 'androidx.test.ext:junit:1.2.1'")
+          p.write_text(s)
+          PYTEST
+          mkdir -p "$RUNNER_TEMP/firestick-ui-evidence"
+          gradle -p "$SOURCE" :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/firestick-ui-evidence/debug-compile.txt"
+      - name: Verify actual repeated local-video fullscreen Back and TV-styled popup
+        run: bash tools/firestick-ui/run-guide-instrumentation.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Firestick-4366-Android-emulator-retry-evidence-only
+          path: ${{ runner.temp }}/firestick-ui-evidence/
+          if-no-files-found: ignore
+          retention-days: 7

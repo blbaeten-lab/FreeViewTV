@@ -1,3 +1,0 @@
-# Private Firestick 4366 validation
-This isolated source validation applies only the frozen Firestick usability corrections to the exact existing 4365 source baseline, preserving the previous 4365 poster-origin fixes and existing normal/offline player routes. Version 4366 is for validation only; no signed production release, stable update manifest or store publication.
-The synthetic Android UI test uses the already existing video-only gray reference in a disposable debug instrumentation APK, never uploads that test APK or media. Actual Android compile, regression, and local playback/guide/popup/search evidence are separate from physical Fire TV and provider acceptance.
