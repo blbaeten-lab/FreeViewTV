@@ -171,3 +171,44 @@ JNIEXPORT jintArray JNICALL Java_com_freeview_tv_proprietary_OriginalHevcNativeM
     jintArray output=(*env)->NewIntArray(env,outputs);if(output==NULL)return NULL;
     (*env)->SetIntArrayRegion(env,output,0,outputs,out);return output;
 }
+
+// Private bounded finite Matroska index bridge. Payload stays in the original
+// MediaInput; only exact offsets and metadata are copied to Java.
+#include "elite_original_matroska.h"
+static void write32(uint8_t **p,uint32_t v){for(int i=0;i<4;i++){*(*p)++=(uint8_t)(v&255U);v>>=8;}}
+static void write64(uint8_t **p,uint64_t v){for(int i=0;i<8;i++){*(*p)++=(uint8_t)(v&255U);v>>=8;}}
+JNIEXPORT jbyteArray JNICALL Java_com_freeview_tv_proprietary_OriginalHevcNativeMath_demuxNative
+ (JNIEnv *env,jclass cls,jbyteArray media){
+    (void)cls;
+    if(media==NULL){invalid(env,"native Matroska media");return NULL;}
+    jsize n=(*env)->GetArrayLength(env,media);
+    if(n<1||n>8*1024*1024){invalid(env,"native Matroska size");return NULL;}
+    const size_t tcap=64,pcap=100000;
+    elite_mkv_track *t=calloc(tcap,sizeof(*t));elite_mkv_packet *p=calloc(pcap,sizeof(*p));
+    jbyte *bytes=NULL;uint8_t *encoded=NULL;jbyteArray result=NULL;bool bad=false,oom=false;
+    if(t==NULL||p==NULL){oom=true;goto cleanup;}
+    bytes=(*env)->GetByteArrayElements(env,media,NULL);if(bytes==NULL)goto cleanup;
+    size_t nt=0,np=0;int rc=elite_mkv_index((const uint8_t *)bytes,(size_t)n,t,tcap,p,pcap,&nt,&np);
+    (*env)->ReleaseByteArrayElements(env,media,bytes,JNI_ABORT);bytes=NULL;
+    if(rc!=ELITE_MKV_OK||nt==0||nt>tcap||np>pcap){bad=true;goto cleanup;}
+    size_t size=12+np*28;
+    for(size_t i=0;i<nt;i++){if(t[i].codec_size==0||t[i].codec_size>384){bad=true;goto cleanup;}size+=56+t[i].codec_size;}
+    encoded=malloc(size);if(encoded==NULL){oom=true;goto cleanup;}
+    uint8_t *at=encoded;
+    write32(&at,0x314b564dU);write32(&at,(uint32_t)nt);write32(&at,(uint32_t)np);
+    for(size_t i=0;i<nt;i++){
+        write64(&at,t[i].id);write64(&at,t[i].type);write64(&at,t[i].default_duration_ns);write64(&at,t[i].private_offset);
+        write32(&at,t[i].private_size);write32(&at,t[i].sample_rate);write32(&at,t[i].channels);write32(&at,t[i].bit_depth);
+        write32(&at,t[i].codec_size);write32(&at,t[i].packet_count);memcpy(at,t[i].codec_utf8,t[i].codec_size);at+=t[i].codec_size;
+    }
+    for(size_t i=0;i<np;i++){write64(&at,p[i].offset);write64(&at,(uint64_t)p[i].pts_ns);write32(&at,p[i].size);write32(&at,p[i].track_index);write32(&at,p[i].key);}
+    if((size_t)(at-encoded)!=size){bad=true;goto cleanup;}
+    result=(*env)->NewByteArray(env,(jsize)size);
+    if(result!=NULL)(*env)->SetByteArrayRegion(env,result,0,(jsize)size,(const jbyte *)encoded);
+cleanup:
+    if(bytes!=NULL)(*env)->ReleaseByteArrayElements(env,media,bytes,JNI_ABORT);
+    free(encoded);free(p);free(t);
+    if(oom){jclass c=(*env)->FindClass(env,"java/lang/OutOfMemoryError");if(c!=NULL)(*env)->ThrowNew(env,c,"native Matroska index");return NULL;}
+    if(bad){invalid(env,"native Matroska bounds");return NULL;}
+    return result;
+}

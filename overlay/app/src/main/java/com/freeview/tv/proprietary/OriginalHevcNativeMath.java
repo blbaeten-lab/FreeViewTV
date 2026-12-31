@@ -13,7 +13,7 @@ final class OriginalHevcNativeMath{
     int[] c=new int[n*n];c[0]=137;c[n*n-1]=-89;
     if(!Arrays.equals(OriginalHevcReconstruction.inverseJava(c,n,d,false),inverseNative(c,n,d,false)))return false;
    }
-   enabled.set(new long[9]);return true;
+   enabled.set(new long[11]);return true;
   }catch(LinkageError|RuntimeException e){return false;}
  }
  static void disable(){enabled.remove();}
@@ -68,6 +68,13 @@ final class OriginalHevcNativeMath{
   int[] out=motionNative(a,b,tw,th,depth,w,h,chroma,ax,ay,bx,by,op,denom,wa,oa,wb,ob);c[7]++;return out;
  }
  private static native int[] motionNative(short[] a,short[] b,int tw,int th,int depth,int w,int h,boolean chroma,int ax,int ay,int bx,int by,int op,int denom,int wa,int oa,int wb,int ob);
+ static boolean demuxActive(){long[] c=enabled.get();return c!=null&&c[10]==1;}
+ static long demuxCalls(){long[] c=enabled.get();return c==null?0:c[9];}
+ static boolean enableDemuxForPrivateTest(){long[] c=enabled.get();if(c==null)return false;c[10]=0;
+  try{demuxNative(new byte[1]);return false;}catch(IllegalArgumentException expected){c[10]=1;return true;}catch(LinkageError|RuntimeException e){return false;}
+ }
+ static byte[] demux(byte[] media){long[] c=enabled.get();if(c==null||c[10]!=1)throw new IllegalStateException("native demux not enabled");byte[] result=demuxNative(media);c[9]++;return result;}
+ private static native byte[] demuxNative(byte[] media);
  private static native int[] colorNative(int[] y,int[] u,int[] v,int w,int h,int depth,boolean bt709);
  private static native int[] inverseNative(int[] input,int n,int depth,boolean dst);
 }
