@@ -1,7 +1,7 @@
-name: Elite Vision disabled synthetic account request intake validation
+name: Elite Vision synthetic Google Play purchase review validation
 on:
   push:
-    branches: ['dot/elite-account-request-preview-validation-20261231']
+    branches: ['dot/elite-google-play-purchase-preview-20261231']
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,7 +36,8 @@ jobs:
           python3 tools/apply_stripe_lifecycle.py "$RUNNER_TEMP/EliteVision-financial.zip" "$RUNNER_TEMP/EliteVision-lifecycle.zip"
           python3 tools/apply_entitlement_parity.py "$RUNNER_TEMP/EliteVision-lifecycle.zip" "$RUNNER_TEMP/EliteVision-parity.zip"
           python3 tools/apply_disclosure_cancel.py "$RUNNER_TEMP/EliteVision-parity.zip" "$RUNNER_TEMP/EliteVision-disclosure.zip"
-          python3 tools/apply_account_delete.py "$RUNNER_TEMP/EliteVision-disclosure.zip" "$RUNNER_TEMP/EliteVision-trial-sandbox-source.zip"
+          python3 tools/apply_account_delete.py "$RUNNER_TEMP/EliteVision-disclosure.zip" "$RUNNER_TEMP/EliteVision-account-preview.zip"
+          python3 tools/apply_google_play_preview.py "$RUNNER_TEMP/EliteVision-account-preview.zip" "$RUNNER_TEMP/EliteVision-trial-sandbox-source.zip"
           unzip -q "$RUNNER_TEMP/EliteVision-trial-sandbox-source.zip" -d "$RUNNER_TEMP/elite-source"
           cd "$RUNNER_TEMP/elite-source"
           node --test licensing-server/*.test.mjs 2>&1 | tee "$RUNNER_TEMP/elite-trial-sandbox-tests.txt"
