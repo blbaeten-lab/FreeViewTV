@@ -67,7 +67,7 @@ jobs:
           python -m pip freeze | Set-Content (Join-Path $Evidence 'dependency-freeze.txt')
       - uses: actions/checkout@v4
         with:
-          ref: 1d9d10afada4f0cbfa34c0a09a178c7c348dafcd
+          ref: e2e1719bd6a6d1d5194798fe4fd1764a844a8bf1
           path: original-engine-v3
           persist-credentials: false
       - name: Compile exact pinned shared engine DLL and native reference suites
