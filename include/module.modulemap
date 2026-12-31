@@ -1,0 +1,4 @@
+module EliteOriginalMotion {
+  header "elite_original_motion.h"
+  export *
+}
