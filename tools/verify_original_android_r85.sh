@@ -335,4 +335,4 @@ for depth in 8 10; do
  restart "temporal-layers-hls-$depth"
  complete "temporal-layers-hls-$depth-replay" 2 'Live demo' 9 88064 64x64
 done
-echo 'Exact R168 Android original existing private routes, adaptive WPP and two temporal sublayers Main/Main10 finite/HLS bitmap and audio counts, first and replay passed; no provider or realtime acceptance.'
+echo 'Exact R169 Android original existing private routes, adaptive WPP and two temporal sublayers Main/Main10 finite/HLS bitmap and audio counts, first and replay passed; no provider or realtime acceptance.'
