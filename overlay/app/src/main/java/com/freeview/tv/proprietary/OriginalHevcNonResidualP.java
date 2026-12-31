@@ -7,7 +7,7 @@ import java.util.List;
 /** Opt-in original P slice: square explicit inter, skip, restricted intra and residual; short-term P temporal MVP in monotonic reference sequences. */
 public final class OriginalHevcNonResidualP {
     private OriginalHevcNonResidualP(){}
-    public record Result(List<OriginalHevcDisplayQueue.Frame> frames,int explicitLeaves,int movingLeaves,int skipLeaves,int nonzeroMvdLeaves,int residualLeaves,int intraLeaves,int saoChanged,int deblockChanged,int intra8,int intra16,int intra32,int intraDirectional,int strongFiltered,int strongChanged,int intraTransformSplits,int interTransformSplits,int interFour,int interFourChroma,int intraFour,int intraFourChroma,int intraNxn,int intraNxnDiverse,int partitionH,int partitionV,int partitionDistinct,int ampHorizontal,int ampVertical,int ampSmallFirst,int ampLargeFirst,int secondaryReferences,int explicitSecondary,int scaledPredictors,int weightedLumaBlocks,int weightedChromaBlocks,int weightedResidualBlocks,int secondaryOnWeightedSlice,int temporalMerge,int temporalMvp,int deblockStrength1,int deblockStrength2,int deblockLumaChanged,int deblockChromaChanged,int transformSkips,int qpGroups,int qpChanges){
+    public record Result(List<OriginalHevcDisplayQueue.Frame> frames,int explicitLeaves,int movingLeaves,int skipLeaves,int nonzeroMvdLeaves,int residualLeaves,int intraLeaves,int saoChanged,int deblockChanged,int intra8,int intra16,int intra32,int intraDirectional,int strongFiltered,int strongChanged,int intraTransformSplits,int interTransformSplits,int interFour,int interFourChroma,int intraFour,int intraFourChroma,int intraNxn,int intraNxnDiverse,int partitionH,int partitionV,int partitionDistinct,int ampHorizontal,int ampVertical,int ampSmallFirst,int ampLargeFirst,int secondaryReferences,int explicitSecondary,int scaledPredictors,int weightedLumaBlocks,int weightedChromaBlocks,int weightedResidualBlocks,int secondaryOnWeightedSlice,int temporalMerge,int temporalMvp,int deblockStrength1,int deblockStrength2,int deblockLumaChanged,int deblockChromaChanged,int transformSkips,int qpGroups,int qpChanges,int rect64,int amp64){
         public Result {frames=List.copyOf(frames);}
     }
     public static Result decode(OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int poc,OriginalHevcInterSequence sequence)throws IOException{
@@ -33,7 +33,7 @@ public final class OriginalHevcNonResidualP {
         var wave=new OriginalHevcWavefrontControl(bank,h.rows(),p.width(),p.ctuSize());
         OriginalHevcSaoPicture sao=h.saoLuma()||h.saoChroma()?new OriginalHevcSaoPicture(p.width(),p.height(),p.ctuSize(),p.depth(),h.saoLuma(),h.saoChroma(),bank,OriginalHevcPResidual.SAO_MERGE,OriginalHevcPResidual.SAO_TYPE):null;
         var qg=new OriginalHevcQuantGroup(p.qpDelta(),h.qp(),p.depth(),OriginalHevcPResidual.BASE+141,p.qpDeltaDepth(),p.ctuSize(),p.minCbSize(),p.width(),p.height());
-        var blocks=new ArrayList<OriginalHevcInterSequence.Block>();int[] stats=new int[34];
+        var blocks=new ArrayList<OriginalHevcInterSequence.Block>();int[] stats=new int[36];
         int columns=p.width()/p.minCbSize(),modeCols=p.width()/4;int[] intraModes=new int[modeCols*(p.height()/4)];
         OriginalHevcDeblock.MotionMap deblock=h.deblockDisabled()?null:new OriginalHevcDeblock.MotionMap(p.width(),p.height(),h.qp());
         java.util.Arrays.fill(intraModes,1);
@@ -99,12 +99,13 @@ public final class OriginalHevcNonResidualP {
                 append(x,y,n,vector,residual);
             }
             void decodeRect(int x,int y,int n)throws IOException{
-                if(!allowResidual||n<8||n>32||p.parallelMergeLog2()>2)throw new IOException("unsupported rectangular P configuration");
+                if(n==64)stats[34]++;
+                if(!allowResidual||n<8||n>64||p.parallelMergeLog2()>2)throw new IOException("unsupported rectangular P configuration");
                 boolean horizontal=bank.decision(OriginalHevcPResidual.BASE+129)==1;
                 if(n==p.minCbSize()&&n>8&&!horizontal&&bank.decision(OriginalHevcPResidual.BASE+130)!=1)throw new IOException("unsupported P NxN inter partition");
                 int first=n/2;
                 boolean asymmetric=n>p.minCbSize()&&p.ampEnabled()&&bank.decision(OriginalHevcPResidual.BASE+131)==0;
-                if(asymmetric){first=bank.bypass()==0?n/4:3*n/4;stats[horizontal?21:22]++;stats[first==n/4?23:24]++;}
+                if(asymmetric){if(n==64)stats[35]++;first=bank.bypass()==0?n/4:3*n/4;stats[horizontal?21:22]++;stats[first==n/4?23:24]++;}
                 int[] widths={horizontal?n:first,horizontal?n:n-first},heights={horizontal?first:n,horizontal?n-first:n};
                 int[] xs={0,horizontal?0:first},ys={0,horizontal?first:0};
                 OriginalHevcMotionGrid.Vector[] motion=new OriginalHevcMotionGrid.Vector[2];
@@ -153,7 +154,7 @@ public final class OriginalHevcNonResidualP {
          };
          var frames=sequence.inter(poc,h.references(),h.nalType()==1,h.output(),h.l0Count(),modification,0,null,blocks,filter);
          if(p.temporal())sequence.recordMotion(poc,grid.snapshot());
-         return new Result(frames,stats[0],stats[1],stats[2],stats[3],stats[4],stats[5],sao==null?0:sao.changed(),changed[0],stats[6],stats[7],stats[8],stats[9],sequence.strongFiltered(),sequence.strongChanged(),stats[10],stats[11],stats[12],stats[13],stats[14],stats[15],stats[16],stats[17],stats[18],stats[19],stats[20],stats[21],stats[22],stats[23],stats[24],stats[25],stats[26],stats[27],stats[28],stats[29],stats[30],stats[31],stats[32],stats[33],deblock==null?0:deblock.strengthOne,deblock==null?0:deblock.strengthTwo,changed[1],changed[2],bank.transformSkips(),qg.coded(),qg.changed());
+         return new Result(frames,stats[0],stats[1],stats[2],stats[3],stats[4],stats[5],sao==null?0:sao.changed(),changed[0],stats[6],stats[7],stats[8],stats[9],sequence.strongFiltered(),sequence.strongChanged(),stats[10],stats[11],stats[12],stats[13],stats[14],stats[15],stats[16],stats[17],stats[18],stats[19],stats[20],stats[21],stats[22],stats[23],stats[24],stats[25],stats[26],stats[27],stats[28],stats[29],stats[30],stats[31],stats[32],stats[33],deblock==null?0:deblock.strengthOne,deblock==null?0:deblock.strengthTwo,changed[1],changed[2],bank.transformSkips(),qg.coded(),qg.changed(),stats[34],stats[35]);
         }
         catch(IllegalArgumentException|IllegalStateException e){throw new IOException("invalid explicit P reference state",e);}
     }
