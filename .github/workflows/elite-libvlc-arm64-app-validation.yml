@@ -1,0 +1,97 @@
+name: Elite Vision Android ARM64 alternate integration (artifact only)
+on:
+  push:
+    branches: ['dot/elite-libvlc-arm64-app-validation-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: elite-libvlc-arm64-app-validation-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/dot/elite-libvlc-arm64-app-validation-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble exact 4365 candidate from verified public 4363
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 --silent --show-error 'https://raw.githubusercontent.com/blbaeten-lab/FreeViewTV/674a7f3e662bec29f42b6326799adcbf81458787/EliteVision-4363-Android-Project.zip' -o "$RUNNER_TEMP/4363.zip"
+          python3 tools/assemble_commercial4365.py "$RUNNER_TEMP/4363.zip" "$RUNNER_TEMP/EliteVision-4365-Android-Project.zip"
+          unzip -q "$RUNNER_TEMP/EliteVision-4365-Android-Project.zip" -d "$RUNNER_TEMP/elite-source"
+      - name: Retrieve exact independently audited ARM64 AAR
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53013692458
+          repository: blbaeten-lab/FreeViewTV
+          name: LibVLC-3.6.5-arm64-license-l-validation-only
+          path: ${{ runner.temp }}/validated-libvlc
+      - name: Verify source gate and substitute only ARM64 candidate
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/validated-libvlc"
+          grep -Fx 'exit=0' "$D/native-gate.txt"
+          grep -Fx 'gate=artifact-only-build-passed-physical-and-legal-review-outstanding' "$D/native-gate.txt"
+          python3 tools/prepare-arm64-alt.py prepare "$RUNNER_TEMP/elite-source" "$D/LibVLC-3.6.5-arm64-license-l-VALIDATION-CANDIDATE.aar"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install required Android SDK
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK"
+          if [[ ! -f "$SDK/platforms/android-35/android.jar" || ! -x "$SDK/build-tools/35.0.0/aapt" ]]; then
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            if [[ ! -x "$MANAGER" ]]; then MANAGER=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1); fi
+            test -x "$MANAGER"
+            "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
+          fi
+          test -f "$SDK/platforms/android-35/android.jar"
+          test -x "$SDK/build-tools/35.0.0/aapt"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+      - name: Compile unsigned APK
+        run: |
+          set -euo pipefail
+          gradle -p "$RUNNER_TEMP/elite-source" :app:assembleRelease --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/elite-compile.txt"
+      - name: Verify unsigned APK metadata
+        run: |
+          set -euo pipefail
+          APK="$RUNNER_TEMP/elite-source/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/elite-badging.txt"
+          python3 "$RUNNER_TEMP/elite-source/tools/verify-apk.py" "$RUNNER_TEMP/elite-badging.txt" 4365
+      - name: Prove exact APK payload matches separately audited AAR
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/validated-libvlc"
+          APK="$RUNNER_TEMP/elite-source/app/build/outputs/apk/release/app-release-unsigned.apk"
+          python3 tools/prepare-arm64-alt.py audit "$D/LibVLC-3.6.5-arm64-license-l-VALIDATION-CANDIDATE.aar" "$APK" "$RUNNER_TEMP/elite-arm64-native-evidence.txt"
+      - name: Run complete standalone regression
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/elite-source"
+          bash tools/run-regression.sh 2>&1 | tee "$RUNNER_TEMP/elite-regression.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Elite-4365-arm64-alternate-unsigned-validation-only
+          path: |
+            ${{ runner.temp }}/elite-source/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Elite-4365-arm64-alternate-validation-logs
+          path: ${{ runner.temp }}/elite-*.txt
+          if-no-files-found: ignore
