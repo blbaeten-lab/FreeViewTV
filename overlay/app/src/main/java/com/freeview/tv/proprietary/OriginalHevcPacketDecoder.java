@@ -59,7 +59,7 @@ final class OriginalHevcPacketDecoder {
                 var h=OriginalHevcInterHeader.parse(parameters,vcl.bytes);
                 if(h.sliceType()!=1||h.pocLsb()<=lastPoc)throw new IOException("reordered HEVC or POC wrap unsupported");
                 int poc=h.pocLsb();
-                output=(h.weights()!=null)?OriginalHevcSkipP.decode(parameters,h,poc,sequence):OriginalHevcNonResidualP.decodeWithResidual(parameters,h,poc,sequence).frames();
+                output=OriginalHevcNonResidualP.decodeWithResidual(parameters,h,poc,sequence).frames();
                 lastPoc=poc;
             }else throw new IOException("unsupported HEVC picture type");
             if(output.size()!=1)throw new IOException("exactly one HEVC presentation picture required");

@@ -22,10 +22,14 @@ public final class OriginalHevcSliceWeights {
     }
     /** Input is the parsed table with exactly one active ref per applicable list. */
     public static int[] resolve(OriginalHevcInterHeader.WeightTable t,int plane,boolean b)throws IOException{
+        if(t==null||t.l0().size()!=1)throw new IOException("unsupported slice weight table");
+        return resolve(t,plane,b,0);
+    }
+    public static int[] resolve(OriginalHevcInterHeader.WeightTable t,int plane,boolean b,int reference)throws IOException{
         if(t==null||plane<0||plane>2||t.lumaDenom()<0||t.lumaDenom()>7||t.chromaDenom()<0||t.chromaDenom()>7
-                ||t.l0().size()!=1||t.l1().size()!=(b?1:0))throw new IOException("unsupported slice weight table");
+                ||t.l0().isEmpty()||t.l0().size()>16||reference<0||reference>=t.l0().size()||(b&&(reference!=0||t.l0().size()!=1))||t.l1().size()!=(b?1:0))throw new IOException("unsupported slice weight table");
         int denom=plane==0?t.lumaDenom():t.chromaDenom();
-        int[] a=component(t.l0().get(0),plane,denom),other=b?component(t.l1().get(0),plane,denom):new int[]{1<<denom,0};
+        int[] a=component(t.l0().get(reference),plane,denom),other=b?component(t.l1().get(0),plane,denom):new int[]{1<<denom,0};
         return new int[]{denom,a[0],a[1],other[0],other[1]};
     }
 }
