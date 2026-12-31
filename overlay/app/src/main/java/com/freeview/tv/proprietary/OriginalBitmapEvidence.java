@@ -5,7 +5,7 @@ import java.security.NoSuchAlgorithmException;
 final class OriginalBitmapEvidence {
  private final byte[][] hashes;
  OriginalBitmapEvidence(){this(3);}
- OriginalBitmapEvidence(int frames){if(frames!=3&&frames!=6&&frames!=9)throw new IllegalArgumentException("invalid evidence count");hashes=new byte[frames][];}
+ OriginalBitmapEvidence(int frames){if(frames!=3&&frames!=6&&frames!=9&&frames!=18)throw new IllegalArgumentException("invalid evidence count");hashes=new byte[frames][];}
  private int count;
  private static MessageDigest sha(){try{return MessageDigest.getInstance("SHA-256");}catch(NoSuchAlgorithmException e){throw new IllegalStateException("Missing SHA-256",e);}}
  synchronized void append(int[] argb){

@@ -31,7 +31,7 @@ public final class OriginalOutputActivity extends Activity {
  @Override public void onCreate(Bundle state){super.onCreate(state);
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   hevc=getIntent().getBooleanExtra(EXPERIMENT_HEVC,false);hlsDemo=getIntent().getBooleanExtra(EXPERIMENT_HLS_DEMO,false);fullHdDemo=getIntent().getBooleanExtra(EXPERIMENT_FULL_HD_DEMO,false)&&getIntent().getData()==null;multiGopDemo=hlsDemo&&fullHdDemo&&getIntent().getBooleanExtra(EXPERIMENT_MULTI_GOP_DEMO,false);
-  int requestedDepth=getIntent().getIntExtra(EXPERIMENT_COMPLEX_DEMO,0);complexDepth=(hevc||hlsDemo)&&!fullHdDemo&&getIntent().getData()==null&&(requestedDepth==8||requestedDepth==10)?requestedDepth:0;movingDemo=complexDepth!=0&&getIntent().getBooleanExtra(EXPERIMENT_MOVING_DEMO,false);multiRefDemo=movingDemo&&getIntent().getBooleanExtra(EXPERIMENT_MULTIREF_DEMO,false);weightedDemo=multiRefDemo&&getIntent().getBooleanExtra(EXPERIMENT_WEIGHTED_DEMO,false);temporalDemo=multiRefDemo&&!weightedDemo&&getIntent().getBooleanExtra(EXPERIMENT_TEMPORAL_DEMO,false);combinedDemo=multiRefDemo&&!weightedDemo&&!temporalDemo&&getIntent().getBooleanExtra(EXPERIMENT_COMBINED_DEMO,false);bReorderDemo=hlsDemo&&multiRefDemo&&!weightedDemo&&!temporalDemo&&!combinedDemo&&getIntent().getBooleanExtra(EXPERIMENT_B_REORDER_DEMO,false);bitmapEvidence=newEvidence();
+  int requestedDepth=getIntent().getIntExtra(EXPERIMENT_COMPLEX_DEMO,0);complexDepth=(hevc||hlsDemo)&&!fullHdDemo&&getIntent().getData()==null&&(requestedDepth==8||requestedDepth==10)?requestedDepth:0;movingDemo=complexDepth!=0&&getIntent().getBooleanExtra(EXPERIMENT_MOVING_DEMO,false);multiRefDemo=movingDemo&&getIntent().getBooleanExtra(EXPERIMENT_MULTIREF_DEMO,false);weightedDemo=multiRefDemo&&getIntent().getBooleanExtra(EXPERIMENT_WEIGHTED_DEMO,false);temporalDemo=multiRefDemo&&!weightedDemo&&getIntent().getBooleanExtra(EXPERIMENT_TEMPORAL_DEMO,false);combinedDemo=multiRefDemo&&!weightedDemo&&!temporalDemo&&getIntent().getBooleanExtra(EXPERIMENT_COMBINED_DEMO,false);bReorderDemo=(hevc||hlsDemo)&&multiRefDemo&&!weightedDemo&&!temporalDemo&&!combinedDemo&&getIntent().getBooleanExtra(EXPERIMENT_B_REORDER_DEMO,false);bitmapEvidence=newEvidence();
   LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xff000000);
   status=new TextView(this);status.setTextColor(0xffffffff);status.setText(hlsDemo?"Original HLS synthetic HEVC / AAC demonstration":hevc?"Original HEVC / FLAC experiment":"Original player • MJPEG / limited AVC + FLAC or PCM");root.addView(status);
   picture=new ImageView(this);picture.setScaleType(ImageView.ScaleType.FIT_CENTER);root.addView(picture,new LinearLayout.LayoutParams(-1,0,1));
@@ -70,7 +70,7 @@ public final class OriginalOutputActivity extends Activity {
    final String decoding=(hevc?"Original HEVC / FLAC decoding":"Original decoding")+(remote?" • remote MKV":" • local MKV");
    pipeline.play(now());message(decoding);boolean wasPaused=false;
    boolean completed=false;long drainSince=-1,lastSync=-1;
-   while(!stop){long target=seekTarget.getAndSet(-1);if(target>=0){generation++;rendered=new java.util.concurrent.atomic.AtomicLong();displayedGeometry=0;bitmapEvidence=newEvidence();if(track[0]!=null){track[0].release();track[0]=null;}submitted[0]=0;lastSync=-1;positionUs=pipeline.seekUs(target,now());completed=false;drainSince=-1;message(decoding);}if(paused!=wasPaused){if(paused){pipeline.pause(now());if(track[0]!=null)track[0].pause();}else{if(track[0]!=null)track[0].play();pipeline.play(now());}wasPaused=paused;}if(!paused&&!pipeline.ended()){long tick=now();
+   while(!stop){long target=seekTarget.getAndSet(-1);if(target>=0){generation++;rendered=new java.util.concurrent.atomic.AtomicLong();displayedGeometry=0;bitmapEvidence=newEvidence();if(track[0]!=null){track[0].release();track[0]=null;}submitted[0]=0;lastSync=-1;positionUs=pipeline.seekUs(target,now());bitmapEvidence=newEvidence();completed=false;drainSince=-1;message(decoding);}if(paused!=wasPaused){if(paused){pipeline.pause(now());if(track[0]!=null)track[0].pause();}else{if(track[0]!=null)track[0].play();pipeline.play(now());}wasPaused=paused;}if(!paused&&!pipeline.ended()){long tick=now();
      if(track[0]!=null&&(lastSync<0||tick-lastSync>=100000)){
       long played=Integer.toUnsignedLong(track[0].getPlaybackHeadPosition());
       if(played>0&&played<=submitted[0]/config[1])pipeline.synchronizeAudio(audioOriginUs[0]+played*1000000L/config[0],tick);
@@ -89,7 +89,7 @@ public final class OriginalOutputActivity extends Activity {
  private String geometryLabel(){
   long geometry=displayedGeometry;return (fullHdDemo||complexDepth!=0)?" • "+(geometry>>>32)+"x"+(geometry&0xffffffffL):"";
  }
- private OriginalBitmapEvidence newEvidence(){return new OriginalBitmapEvidence(bReorderDemo?9:multiRefDemo?6:3);}
+ private OriginalBitmapEvidence newEvidence(){return new OriginalBitmapEvidence(bReorderDemo?(hlsDemo?9:(positionUs>=1800000L?9:18)):multiRefDemo?6:3);}
  private String evidenceLabel(){return movingDemo?" • Bitmap SHA256 "+bitmapEvidence.digest():"";}
  private void presentVideo(OriginalMjpeg.Frame frame){
   if(stop)return;
