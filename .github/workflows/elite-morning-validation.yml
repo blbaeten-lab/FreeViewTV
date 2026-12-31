@@ -1,0 +1,75 @@
+name: Elite Vision isolated morning validation
+on:
+  push:
+    branches: ['dot/elite-morning-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: elite-morning-validation-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble exact R68 source from verified R67 and overlay
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 --silent --show-error 'https://raw.githubusercontent.com/blbaeten-lab/FreeViewTV/674a7f3e662bec29f42b6326799adcbf81458787/experimental/EliteVision-4364-R67-Android-Project.zip' -o "$RUNNER_TEMP/R67.zip"
+          python3 tools/assemble_candidate.py "$RUNNER_TEMP/R67.zip" "$RUNNER_TEMP/EliteVision-4364-R68-Android-Project.zip"
+          unzip -q "$RUNNER_TEMP/EliteVision-4364-R68-Android-Project.zip" -d "$RUNNER_TEMP/elite-source"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install required Android SDK
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK"
+          if [[ ! -f "$SDK/platforms/android-35/android.jar" || ! -x "$SDK/build-tools/35.0.0/aapt" ]]; then
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            if [[ ! -x "$MANAGER" ]]; then MANAGER=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1); fi
+            test -x "$MANAGER"
+            "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
+          fi
+          test -f "$SDK/platforms/android-35/android.jar"
+          test -x "$SDK/build-tools/35.0.0/aapt"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+      - name: Compile unsigned APK
+        run: |
+          set -euo pipefail
+          gradle -p "$RUNNER_TEMP/elite-source" :app:assembleRelease --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/elite-compile.txt"
+      - name: Verify unsigned APK metadata
+        run: |
+          set -euo pipefail
+          APK="$RUNNER_TEMP/elite-source/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/elite-badging.txt"
+          python3 "$RUNNER_TEMP/elite-source/tools/verify-apk.py" "$RUNNER_TEMP/elite-badging.txt" 4364
+      - name: Run complete standalone regression
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/elite-source"
+          bash tools/run-regression.sh 2>&1 | tee "$RUNNER_TEMP/elite-regression.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Elite-4364-R68-validation-only
+          path: |
+            ${{ runner.temp }}/EliteVision-4364-R68-Android-Project.zip
+            ${{ runner.temp }}/elite-source/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Elite-4364-R68-validation-logs
+          path: ${{ runner.temp }}/elite-*.txt
+          if-no-files-found: ignore

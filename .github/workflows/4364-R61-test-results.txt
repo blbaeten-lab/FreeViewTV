@@ -1,7 +1,0 @@
-R61: regression invocation correction only; Android production code unchanged.
-Observed on R60 GitHub: APK compiled; 945 passed, four reference utilities failed due to missing arguments.
-R61 local: Python syntax passed; dispatch simulation passed (945 standalone, four external reference utilities, strict mode fails if deferred).
-Actual local Java regression: first 363 programs passed, no failure observed before execution timeout; full suite not completed.
-External reference lane requires independently reviewed AAC manifest, trusted SHA256 and FFmpeg; actual reference comparisons not run.
-Default standalone validation reports four DEFERRED, not PASS. Set ELITE_REQUIRE_REFERENCE=1 for mandatory reference acceptance.
-GitHub R61 Android compilation and full regression pending.
