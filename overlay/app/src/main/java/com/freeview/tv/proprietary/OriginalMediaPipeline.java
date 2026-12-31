@@ -39,6 +39,7 @@ public final class OriginalMediaPipeline {
   video=OriginalPacketStream.mkv(d,vt,8*1024*1024,4);audio=OriginalPacketStream.mkv(d,at,4*1024*1024,4);clock=new OriginalPlaybackClock(nowUs);
  }
  String audioCodec(){return audioTrack.codec;}
+ boolean knownSurround51(){return OriginalPacketAudio.knownSurround51(audioTrack);}
  private static boolean jpeg(MatroskaDemuxer.Track t){if(t.codec.equals("V_MJPEG"))return true;byte[] p=t.codecPrivate;return t.codec.equals("V_MS/VFW/FOURCC")&&p.length>=40&&Arrays.equals(Arrays.copyOfRange(p,16,20),new byte[]{'M','J','P','G'});}
  public void play(long nowUs){clock.play(nowUs);} public void pause(long nowUs){clock.pause(nowUs);}
  public long positionUs(long nowUs){return clock.position(nowUs);}

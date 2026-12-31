@@ -360,6 +360,23 @@ restart "surround-prefer-native"
 complete "surround-prefer-native-replay" 2 Playback 4 38400 64x64
 grep -Eq '5\.1 sink|Stereo downmix' "$E/surround-prefer-native-replay.xml"
 echo 'Explicit FLAC stereo fallback and preferred 5.1 sink first/replay passed; actual selected sink labeled in evidence; no provider or realtime acceptance.'
+# Explicit WAVE speaker-mask 0x3f known PCM 5.1 sink and authorized fallback.
+adb shell am force-stop com.freeview.tv
+adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_pcm_surround_demo true --ez original_flac_downmix true | tee "$E/start-pcm-surround-downmix.txt"
+grep -F 'Status: ok' "$E/start-pcm-surround-downmix.txt"
+complete "pcm-surround-downmix" 1 Playback 4 38400 64x64
+grep -Fq 'Stereo downmix' "$E/pcm-surround-downmix.xml"
+restart "pcm-surround-downmix"
+complete "pcm-surround-downmix-replay" 2 Playback 4 38400 64x64
+grep -Fq 'Stereo downmix' "$E/pcm-surround-downmix-replay.xml"
+adb shell am force-stop com.freeview.tv
+adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_pcm_surround_demo true --ez original_flac_surround true --ez original_flac_downmix true | tee "$E/start-pcm-surround-prefer-native.txt"
+grep -F 'Status: ok' "$E/start-pcm-surround-prefer-native.txt"
+complete "pcm-surround-prefer-native" 1 Playback 4 38400 64x64
+grep -Eq '5\.1 sink|Stereo downmix' "$E/pcm-surround-prefer-native.xml"
+restart "pcm-surround-prefer-native"
+complete "pcm-surround-prefer-native-replay" 2 Playback 4 38400 64x64
+grep -Eq '5\.1 sink|Stereo downmix' "$E/pcm-surround-prefer-native-replay.xml"
 # Explicit native transform route. No native selection for any other activity.
 for depth in 8 10;do
  adb shell am force-stop com.freeview.tv

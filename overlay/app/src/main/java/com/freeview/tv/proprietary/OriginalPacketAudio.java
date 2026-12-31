@@ -21,9 +21,9 @@ public final class OriginalPacketAudio {
   if(ch!=t.channels||rate!=t.sampleRate||bits!=t.bitDepth||data.length!=18+extra||align<1||bytes<1)return null;
   if(tag==65534){
    // WAVEFORMATEXTENSIBLE: no ambiguous padding, masks or subformats.
-   if(extra!=22||ch<1||ch>2||b.getShort()!=bits)return null;
+   if(extra!=22||(ch!=1&&ch!=2&&ch!=6)||b.getShort()!=bits)return null;
    long mask=b.getInt()&0xffffffffL;
-   if(mask!=(ch==1?4:3))return null;
+   if(mask!=(ch==1?4:ch==2?3:63))return null;
    long subtype=b.getInt()&0xffffffffL;
    if((subtype!=1&&subtype!=3)||b.getShort()!=0||b.getShort()!=16)return null;
    byte[] tail=new byte[8];b.get(tail);
@@ -31,7 +31,7 @@ public final class OriginalPacketAudio {
    tag=(int)subtype;
   }else if((tag==1||tag==3)&&extra!=0)return null;
   if(tag==1||tag==3){
-   if(ch<1||ch>2||(tag==1?bits!=8&&bits!=16&&bits!=24&&bits!=32:bits!=32&&bits!=64))return null;
+   if(ch<1||ch>2&&(ch!=6||extra!=22)||(tag==1?bits!=8&&bits!=16&&bits!=24&&bits!=32:bits!=32&&bits!=64))return null;
    return align==ch*(bits/8)&&bytes==rate*align?new Acm(tag,align,1,null):null;
   }
   if(tag==6||tag==7)return bits==8&&align==ch&&extra==0&&bytes==rate*ch?new Acm(tag,align,1,null):null;
@@ -42,6 +42,14 @@ public final class OriginalPacketAudio {
   int count=b.getShort()&65535;if(count<1||count>256||extra!=4+4*count)return null;
   int[][] coeff=new int[count][2];for(int i=0;i<count;i++){coeff[i][0]=b.getShort();coeff[i][1]=b.getShort();}
   return new Acm(tag,align,frames,coeff);
+ }
+ /** Six channels are meaningful only with the FLAC order or verified explicit 0x3f WAVE speaker mask. */
+ static boolean knownSurround51(MatroskaDemuxer.Track t){
+  if(t==null||t.channels!=6)return false;
+  if(t.codec.equals("A_FLAC"))return true;
+  if(!t.codec.equals("A_MS/ACM")||t.codecPrivate==null||t.codecPrivate.length!=40)return false;
+  var format=acm(t);
+  return format!=null&&(format.tag==1||format.tag==3)&&(t.codecPrivate[0]&255)==254&&(t.codecPrivate[1]&255)==255;
  }
  private static OriginalFlac.Audio pcm16(MatroskaDemuxer.Track t,short[] pcm){
   int[] out=new int[pcm.length];for(int i=0;i<out.length;i++)out[i]=pcm[i];

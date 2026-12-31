@@ -4,8 +4,11 @@ final class OriginalAudioOutputPolicy{
  enum Mode{MONO,STEREO,FLAC_51,FLAC_DOWNMIX}
  private OriginalAudioOutputPolicy(){}
  static Mode select(String codec,int channels,boolean surround,boolean downmix){
+  return select("A_FLAC".equals(codec),channels,surround,downmix);
+ }
+ static Mode select(boolean known51,int channels,boolean surround,boolean downmix){
   if(channels==1)return Mode.MONO;if(channels==2)return Mode.STEREO;
-  if(channels==6&&"A_FLAC".equals(codec)){
+  if(channels==6&&known51){
    if(surround)return Mode.FLAC_51;if(downmix)return Mode.FLAC_DOWNMIX;
   }
   throw new IllegalArgumentException("Unsupported output channel layout");
