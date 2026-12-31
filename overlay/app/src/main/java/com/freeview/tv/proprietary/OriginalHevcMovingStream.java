@@ -46,13 +46,13 @@ public final class OriginalHevcMovingStream {
     }
     private void picture(OriginalHevcAccessStream.Picture p,Sink sink)throws IOException{
         if(p.slices!=1||p.temporalId!=0||(p.type!=19&&p.type!=20&&p.type!=0&&p.type!=1))throw new IOException("unsupported moving-stream access unit");
-        byte[] nextSps=sps,nextPps=pps,slice=null;
+        byte[] nextSps=sps,nextPps=pps,slice=null;boolean gotSps=false,gotPps=false;
         var units=new ArrayList<OriginalHevcPackets.Nal>();
         var parser=new OriginalHevcByteStream(nalLimit);
         byte[] annex=p.annexB();parser.push(annex,0,annex.length,units::add);parser.finish(units::add);
         for(var n:units){
-            if(n.type==33)nextSps=n.bytes.clone();
-            else if(n.type==34)nextPps=n.bytes.clone();
+            if(n.type==33){if(gotSps&&!OriginalHevcPackets.sameParameterSet(nextSps,n.bytes))throw new IOException("conflicting duplicate SPS");nextSps=n.bytes.clone();gotSps=true;}
+            else if(n.type==34){if(gotPps&&!OriginalHevcPackets.sameParameterSet(nextPps,n.bytes))throw new IOException("conflicting duplicate PPS");nextPps=n.bytes.clone();gotPps=true;}
             else if(n.type<32){if(slice!=null||n.type!=p.type)throw new IOException("unexpected slice");slice=n.bytes;}
         }
         if(nextSps==null||nextPps==null||slice==null)throw new IOException("missing parameter sets or slice");
@@ -70,7 +70,7 @@ public final class OriginalHevcMovingStream {
             for(var frame:output)sink.frame(visible(frame));
             return;
         }
-        if(sequence==null||!Arrays.equals(sps,nextSps)||!Arrays.equals(pps,nextPps))throw new IOException("P picture before IDR or changed parameter sets");
+        if(sequence==null||!OriginalHevcPackets.sameParameterSet(sps,nextSps)||!OriginalHevcPackets.sameParameterSet(pps,nextPps))throw new IOException("P picture before IDR or changed parameter sets");
         var h=OriginalHevcInterHeader.parse(parameters,slice);
         boolean b=h.sliceType()==0;
         if(b&&parameters.maxReorder()==0)throw new IOException("B picture without reorder capacity");

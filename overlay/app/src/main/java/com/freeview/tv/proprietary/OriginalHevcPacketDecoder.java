@@ -88,8 +88,7 @@ final class OriginalHevcPacketDecoder {
     // discarded from its in-band copy. Permit only zero padding differences;
     // never silently accept changed parameter-set syntax.
     static boolean sameParameterSet(byte[] a,byte[] b){
-        int x=a.length,y=b.length;while(x>2&&a[x-1]==0)x--;while(y>2&&b[y-1]==0)y--;
-        if(x!=y||x<=2)return false;for(int i=0;i<x;i++)if(a[i]!=b[i])return false;return true;
+        return OriginalHevcPackets.sameParameterSet(a,b);
     }
     private void remember(int poc,long pts)throws IOException{if(pendingPts.putIfAbsent(poc,pts)!=null||pts<=lastOutputNs)throw new IOException("duplicate or stale HEVC presentation timestamp");}
     private void append(List<OriginalHevcDisplayQueue.Frame> decoded,List<Timed> ready)throws IOException{

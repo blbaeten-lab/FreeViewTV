@@ -87,8 +87,8 @@ public final class OriginalLiveHevc implements Closeable {
             parser.push(packet.payload,0,packet.payload.length,units::add);parser.finish(units::add);
             OriginalHevcPackets.Nal vcl=null;byte[] sps=null,pps=null;
             for(var n:units){
-                if(n.type==33){if(sps!=null)throw new IOException("duplicate SPS");sps=n.bytes;}
-                else if(n.type==34){if(pps!=null)throw new IOException("duplicate PPS");pps=n.bytes;}
+                if(n.type==33){if(sps!=null&&!OriginalHevcPackets.sameParameterSet(sps,n.bytes))throw new IOException("conflicting duplicate SPS");if(sps==null)sps=n.bytes;}
+                else if(n.type==34){if(pps!=null&&!OriginalHevcPackets.sameParameterSet(pps,n.bytes))throw new IOException("conflicting duplicate PPS");if(pps==null)pps=n.bytes;}
                 else if(n.picture()){if(vcl!=null)throw new IOException("multiple pictures per PES");vcl=n;}
             }
             if(vcl==null)throw new IOException("missing picture in PES");
