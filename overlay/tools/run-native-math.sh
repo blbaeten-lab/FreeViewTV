@@ -11,3 +11,7 @@ java -ea -cp "$work/classes" com.freeview.tv.proprietary.OriginalHevc4364R173Tes
 java -ea -Djava.library.path="$work" -cp "$work/classes" com.freeview.tv.proprietary.OriginalHevc4364R173Test native
 java -ea -Djava.library.path="$work" -cp "$work/classes" com.freeview.tv.proprietary.OriginalHevcNativeMediaProof
 java -ea -Djava.library.path="$work" -cp "$work/classes" com.freeview.tv.proprietary.OriginalHevc4364R174Test native
+if [[ "${ELITE_NATIVE_BENCH:-0}" == 1 ]];then
+  javac -d "$work/classes" -sourcepath app/src/main/java tools/native-original/tests/OriginalHevcNativeBenchmark.java
+  java -Xmx512m -Djava.library.path="$work" -cp "$work/classes" com.freeview.tv.proprietary.OriginalHevcNativeBenchmark
+fi
