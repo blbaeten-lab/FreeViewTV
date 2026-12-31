@@ -39,7 +39,11 @@ public final class OriginalHevcDisplayQueue {
   if(refs==null||ended||!refs.matches(width,height,depth))throw new IllegalArgumentException("display state or reference configuration");
   if(!output)validatePlanes(planes);
   Frame f=output?validate(poc,planes):null;
-  refs.commit(poc,rps,reference,planes);if(f==null)return List.of();pending.put(poc,f);return pending.size()>reorder?List.of(pop()):List.of();
+  // A displayed reference picture already owns a validated private copy.
+  // Both readers may share it without exposing mutable caller-owned planes.
+  if(f!=null&&reference)refs.commitSharedSnapshot(poc,rps,true,f.planes);
+  else refs.commit(poc,rps,reference,planes);
+  if(f==null)return List.of();pending.put(poc,f);return pending.size()>reorder?List.of(pop()):List.of();
  }
  public List<Frame> finish(){if(ended)throw new IllegalStateException("already finished");List<Frame> frames=new ArrayList<>();while(!pending.isEmpty())frames.add(pop());ended=true;return Collections.unmodifiableList(frames);}
  public int pending(){return pending.size();}
