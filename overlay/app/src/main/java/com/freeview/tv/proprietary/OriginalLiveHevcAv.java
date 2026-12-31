@@ -17,6 +17,7 @@ public final class OriginalLiveHevcAv implements Closeable {
     public record Audio(long ptsUs,int sampleRate,int channels,short[] pcm){
         public Audio{pcm=pcm.clone();}
         @Override public short[] pcm(){return pcm.clone();}
+        public int sampleCount(){return pcm.length;}
     }
     public record Batch(OriginalLiveHevc.Batch video,List<Audio> audio){
         public Batch{audio=List.copyOf(audio);}

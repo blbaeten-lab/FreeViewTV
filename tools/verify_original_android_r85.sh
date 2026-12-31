@@ -82,7 +82,7 @@ complete first 1
 read -r X Y < <(python3 - "$E/first.xml" <<'PY'
 import re,sys,xml.etree.ElementTree as ET
 for node in ET.parse(sys.argv[1]).iter('node'):
- if node.get('text')=='Restart':
+ if (node.get('text') or '').casefold()=='restart':
   x1,y1,x2,y2=map(int,re.findall(r'\d+',node.get('bounds')))
   print((x1+x2)//2,(y1+y2)//2);break
 else:raise SystemExit('Restart button missing')
@@ -91,4 +91,4 @@ PY
 adb shell input tap "$X" "$Y"
 sleep 2
 complete replay 2
-echo 'Exact experimental R85 Android original HEVC/FLAC demo rendered 4 pictures and reported 38400 audio frames on first and replay passes; no physical device or provider acceptance.'
+echo 'Exact experimental R86 Android original HEVC/FLAC demo rendered 4 pictures and reported 38400 audio frames on first and replay passes; no physical device or provider acceptance.'

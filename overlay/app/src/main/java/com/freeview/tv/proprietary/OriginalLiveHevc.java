@@ -13,7 +13,7 @@ import java.util.List;
  */
 public final class OriginalLiveHevc implements Closeable {
     public record TimedFrame(long ptsNs,OriginalHevcDisplayQueue.Frame frame){}
-    public record Batch(long sequence,boolean discontinuity,List<TimedFrame> video){
+    public record Batch(long sequence,boolean discontinuity,long durationUs,List<TimedFrame> video){
         public Batch {video=List.copyOf(video);}
     }
     private final OriginalLivePackets live;
@@ -74,7 +74,7 @@ public final class OriginalLiveHevc implements Closeable {
             if(frame.poc!=i||pts==null||pts<=prior)throw new IOException("unsupported segment POC or timestamp discontinuity");
             out.add(new TimedFrame(pts,frame));prior=pts;
         }
-        return new Batch(batch.sequence,batch.resetDecoder,out);
+        return new Batch(batch.sequence,batch.resetDecoder,batch.durationUs,out);
     }
     @Override public synchronized void close(){live.close();}
 }

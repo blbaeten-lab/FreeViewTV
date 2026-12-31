@@ -1,0 +1,41 @@
+package com.freeview.tv.proprietary;
+import java.util.*;
+/** Bounded output ordering for an already reconstructed progressive picture sequence.
+ * Reorder depth is supplied by the caller from stream constraints. Not a slice decoder. */
+public final class OriginalHevcDisplayQueue {
+ public static final class Frame {
+  public final int poc,width,height,depth; private final int[][] planes;
+  private Frame(int poc,int width,int height,int depth,int[][] planes){this.poc=poc;this.width=width;this.height=height;this.depth=depth;this.planes=planes;}
+  public int[][] planes(){return copy(planes);}
+ }
+ private final int reorder, width,height,depth; private final TreeMap<Integer,Frame> pending=new TreeMap<>();
+ private Integer last; private boolean ended;
+ public OriginalHevcDisplayQueue(int width,int height,int depth,int reorder,long byteLimit){
+  if(width<2||height<2||(width&1)!=0||(height&1)!=0||(long)width*height>16777216L||(depth!=8&&depth!=10)||reorder<0||reorder>15||byteLimit<6L*width*height*(reorder+1))throw new IllegalArgumentException("display limits");
+  this.width=width;this.height=height;this.depth=depth;this.reorder=reorder;
+ }
+ private static int[][] copy(int[][] src){int[][] out=new int[src.length][];for(int i=0;i<src.length;i++)out[i]=src[i].clone();return out;}
+ private void validatePlanes(int[][] planes){
+  if(planes==null||planes.length!=3)throw new IllegalArgumentException("planes");
+  for(int i=0;i<3;i++){if(planes[i]==null||planes[i].length!=(i==0?width*height:width*height/4))throw new IllegalArgumentException("plane dimensions");for(int s:planes[i])if(s<0||s>=(1<<depth))throw new IllegalArgumentException("sample range");}
+ }
+ private Frame validate(int poc,int[][] planes){
+  if(ended||pending.containsKey(poc)||(last!=null&&poc<=last)||planes==null||planes.length!=3)throw new IllegalArgumentException("display order or planes");
+  validatePlanes(planes);
+  return new Frame(poc,width,height,depth,copy(planes));
+ }
+ private Frame pop(){Frame f=pending.pollFirstEntry().getValue();last=f.poc;return f;}
+ public List<Frame> offer(int poc,int[][] planes){Frame f=validate(poc,planes);pending.put(poc,f);return pending.size()>reorder?List.of(pop()):List.of();}
+ /** Commit an already reconstructed picture to reference storage and queue output atomically on validation failure. */
+ public List<Frame> commit(OriginalHevcInterPicture refs,int poc,OriginalHevcShortTermRps rps,boolean reference,boolean output,int[][] planes){
+  if(refs==null||ended||!refs.matches(width,height,depth))throw new IllegalArgumentException("display state or reference configuration");
+  if(!output)validatePlanes(planes);
+  Frame f=output?validate(poc,planes):null;
+  refs.commit(poc,rps,reference,planes);if(f==null)return List.of();pending.put(poc,f);return pending.size()>reorder?List.of(pop()):List.of();
+ }
+ public List<Frame> finish(){if(ended)throw new IllegalStateException("already finished");List<Frame> frames=new ArrayList<>();while(!pending.isEmpty())frames.add(pop());ended=true;return Collections.unmodifiableList(frames);}
+ public int pending(){return pending.size();}
+ public void reset(){pending.clear();last=null;ended=false;}
+ /** Discard both output and reference state at a caller-verified discontinuity. */
+ public void reset(OriginalHevcInterPicture refs){if(refs==null||!refs.matches(width,height,depth))throw new IllegalArgumentException("reference configuration");refs.reset();reset();}
+}

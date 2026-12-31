@@ -33,11 +33,16 @@ public final class OriginalOutputActivity extends Activity {
   LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xff000000);
   status=new TextView(this);status.setTextColor(0xffffffff);status.setText(hevc?"Original HEVC / FLAC experiment":"Original player • MJPEG / limited AVC + FLAC or PCM");root.addView(status);
   picture=new ImageView(this);picture.setScaleType(ImageView.ScaleType.FIT_CENTER);root.addView(picture,new LinearLayout.LayoutParams(-1,0,1));
-  toggle=new Button(this);toggle.setText("Pause");toggle.setOnClickListener(v->{paused=!paused;toggle.setText(paused?"Resume":"Pause");});LinearLayout controls=new LinearLayout(this);controls.addView(toggle);
-  Button back=new Button(this);back.setText("−10 s");back.setOnClickListener(v->requestSeek(positionUs-10000000L));controls.addView(back);
-  Button forward=new Button(this);forward.setText("+10 s");forward.setOnClickListener(v->requestSeek(positionUs+10000000L));controls.addView(forward);
-  Button restart=new Button(this);restart.setText("Restart");restart.setOnClickListener(v->requestSeek(0));controls.addView(restart);root.addView(controls);setContentView(root);toggle.requestFocus();
+  toggle=new Button(this);toggle.setText("Pause");toggle.setOnClickListener(v->{paused=!paused;toggle.setText(paused?"Resume":"Pause");});LinearLayout controls=new LinearLayout(this);addControl(controls,toggle);
+  Button back=new Button(this);back.setText("−10 s");back.setOnClickListener(v->requestSeek(positionUs-10000000L));addControl(controls,back);
+  Button forward=new Button(this);forward.setText("+10 s");forward.setOnClickListener(v->requestSeek(positionUs+10000000L));addControl(controls,forward);
+  Button restart=new Button(this);restart.setText("Restart");restart.setOnClickListener(v->requestSeek(0));addControl(controls,restart);root.addView(controls);setContentView(root);toggle.requestFocus();
   new Thread(this::runMedia,"EliteOriginalOutput").start();
+ }
+ private void addControl(LinearLayout controls,Button button){
+  int inset=Math.round(4*getResources().getDisplayMetrics().density);
+  button.setAllCaps(false);button.setMinimumWidth(0);button.setMinWidth(0);button.setPadding(inset,0,inset,0);button.setSingleLine(true);
+  controls.addView(button,new LinearLayout.LayoutParams(0,-2,1));
  }
  private void requestSeek(long target){seekTarget.set(Math.max(0,Math.min(target,lastVideoUs)));}
  private void message(String s){runOnUiThread(()->{if(!stop)status.setText(s);});}
