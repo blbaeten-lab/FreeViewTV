@@ -2,9 +2,6 @@ name: Elite Vision LibVLC arm64 alternative validation (artifact only)
 on:
   push:
     branches: ['dot/elite-libvlc-alternative-validation-20261231']
-    paths:
-      - '.github/workflows/elite-libvlc-alternative-validation.yml'
-      - 'tools/libvlc-alt/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -44,7 +41,7 @@ jobs:
             --mount "type=bind,source=$PWD/tools/libvlc-alt,target=/validation,readonly" \
             --mount "type=bind,source=$PWD/evidence,target=/evidence" \
             --entrypoint /bin/bash "$IMAGE" /validation/build-arm64-alt-l.sh
-      - name: Upload candidate-only artifacts and evidence
+      - name: Upload audited candidate-only artifacts and failure evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
