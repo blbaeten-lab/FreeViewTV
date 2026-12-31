@@ -1,0 +1,4 @@
+module EliteOriginalIntra {
+  header "elite_original_intra.h"
+  export *
+}
