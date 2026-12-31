@@ -1,0 +1,4 @@
+module EliteOriginalLoopfilter {
+  header "elite_original_loopfilter.h"
+  export *
+}
