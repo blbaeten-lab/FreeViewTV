@@ -1,0 +1,74 @@
+name: Exact experimental R193 guide interaction proof
+on:
+  push:
+    branches: ['dot/elite-firestick-r193-guide-proof-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  actual-android-guide-return-and-popup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-4364-R193-experimental-credits-validation-only
+          run-id: 53054864690
+          repository: blbaeten-lab/FreeViewTV
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate
+      - name: Verify exact validated R193 source and actual movie UI run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run view 53054864690 --repo blbaeten-lab/FreeViewTV --json headSha,status,conclusion | python3 -c 'import json,sys;assert json.load(sys.stdin)=={"headSha":"b50356aaf5396a5f822ba9c6e4764b4a6be31a4b","status":"completed","conclusion":"success"}'
+          echo "5a74755f16bf60cd1a1622eb05d0be3a846b29807e51aea1437f3adc4333e500  $RUNNER_TEMP/candidate/EliteVision-4364-R193-Experimental-Movie-Credits-Validation.zip" | sha256sum -c -
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK and construct disposable debug instrumentation
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$MANAGER" ]];then MANAGER=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1);fi
+          "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
+          SOURCE="$RUNNER_TEMP/firestick-ui-source"
+          mkdir -p "$SOURCE"
+          unzip -q "$RUNNER_TEMP/candidate/EliteVision-4364-R193-Experimental-Movie-Credits-Validation.zip" -d "$SOURCE"
+          mkdir -p "$SOURCE/app/src/androidTest/java/com/freeview/tv" "$SOURCE/app/src/androidTest/assets"
+          cp tools/firestick-ui/GuideReturnR192Instrumentation.java "$SOURCE/app/src/androidTest/java/com/freeview/tv/"
+          echo "e7dbbdf1a0c3c364cc28a10ea21c321ee272cb9ee881e5962fc6ceedfc67c027  $SOURCE/tests/fixtures/avc4297-gray.mp4" | sha256sum -c -
+          cp "$SOURCE/tests/fixtures/avc4297-gray.mp4" "$SOURCE/app/src/androidTest/assets/guide-gray.mp4"
+          # Test dependency and runner changes are extracted debug tree only.
+          python3 - "$SOURCE/app/build.gradle" <<'PYTEST'
+          import sys,pathlib
+          p=pathlib.Path(sys.argv[1]);s=p.read_text()
+          old="        versionName '4364.0'"
+          assert s.count(old)==1
+          s=s.replace(old,old+"\n        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'")
+          old="dependencies {"
+          assert s.count(old)==1
+          s=s.replace(old,old+"\n    androidTestImplementation 'androidx.test:runner:1.6.2'\n    androidTestImplementation 'androidx.test.ext:junit:1.2.1'")
+          p.write_text(s)
+          PYTEST
+          mkdir -p "$RUNNER_TEMP/firestick-ui-evidence"
+          gradle -p "$SOURCE" :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/firestick-ui-evidence/debug-compile.txt"
+      - name: Verify actual repeated local-video fullscreen Back and TV-styled popup
+        run: bash tools/firestick-ui/run-guide-instrumentation.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Firestick-R193-combined-guide-emulator-evidence-only
+          path: ${{ runner.temp }}/firestick-ui-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
