@@ -5,3 +5,5 @@ Standalone Windows 503 validation branch (do not merge into main). Contains the 
 505 fixes reproduced relative artwork failure on existing Windows libraries without reimport or DB migration. Read-time saved playlist origin resolution, redirected remote import base, signed query preservation, and real Qt artwork request verified. Existing guide/recording fixes intact.
 
 506 commercial-validation candidate excludes unused Qt Virtual Keyboard and its plugin/QML paths, with fail-closed output ZIP check and preserved playback/source/packaged smoke. No release or license clearance claimed.
+
+Separate sandbox-only Windows membership preview: server-defined prices, 14-day trial disclosure, unchecked explicit consent, authenticated checkout/management and trusted hosted URLs. All sandbox origin settings blank; no real charges, no entitlement enforcement, no public release.

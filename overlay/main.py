@@ -831,6 +831,15 @@ class Window(QMainWindow):
             elif name=='Personal Media':
                 action(layout,'Elite Offline',lambda:offline_menu(self));action(layout,'Scheduled recordings',self.dvr.show)
             elif name=='Network':note(layout,'Use your device VPN app for encrypted connections.')
+            elif name=='Account & License':
+                from sandbox_membership import configured
+                sandbox=configured()
+                if sandbox is None:note(layout,name+' is not implemented on Windows yet.')
+                else:
+                    from sandbox_membership_ui import show_preview
+                    note(layout,'Sandbox test account preview only. No payment or sign-in is required for playback. Use an already verified test account.')
+                    for label,mode in (('Choose membership (sandbox)','checkout'),('Membership status (sandbox)','status'),('Manage / cancel membership (sandbox)','manage')):
+                        action(layout,label,lambda m=mode:show_preview(self,sandbox,m))
             else:note(layout,name+' is not implemented on Windows yet.')
             layout.addStretch(1)
         def select(row):

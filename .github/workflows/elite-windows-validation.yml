@@ -1,7 +1,7 @@
-name: Elite Vision Windows 506 isolated validation
+name: Elite Vision Windows 506 sandbox-membership validation
 on:
   push:
-    branches: ['dot/elite-windows-503-validation-20261231']
+    branches: ['dot/elite-windows-trial-sandbox-20261231']
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,7 +43,7 @@ jobs:
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: EliteVision-506-Windows-validation-only
+          name: EliteVision-506-Windows-trial-sandbox-validation-only
           path: |
             ${{ runner.temp }}/EliteVision-506-Windows-Project.zip
             ${{ runner.temp }}/elite-win/release/*/EliteVision-506-Windows-x64.zip
@@ -52,7 +52,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: EliteVision-506-Windows-validation-evidence
+          name: EliteVision-506-Windows-trial-sandbox-validation-evidence
           path: |
             ${{ runner.temp }}/elite-win/build-checks/**/logs/*
             ${{ runner.temp }}/elite-win/build-checks/**/source-visuals/*
