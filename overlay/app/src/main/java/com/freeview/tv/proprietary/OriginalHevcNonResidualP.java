@@ -17,12 +17,13 @@ public final class OriginalHevcNonResidualP {
         return decode(p,h,poc,sequence,true);
     }
     private static Result decode(OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int poc,OriginalHevcInterSequence sequence,boolean allowResidual)throws IOException{
-        if(p==null||h==null||sequence==null||h.sliceType()!=1||h.l0Count()<1||h.l0Count()>16||h.l1Count()!=0||!h.l0Modification().isEmpty()||!h.l1Modification().isEmpty()
+        if(p==null||h==null||sequence==null||h.sliceType()!=1||h.l0Count()<1||h.l0Count()>16||h.l1Count()!=0||!h.l1Modification().isEmpty()
                 ||(p.profileIdc()!=1&&p.profileIdc()!=2)||(p.depth()!=8&&p.depth()!=10)||h.maxMergeCandidates()<1||h.maxMergeCandidates()>5
                 ||(h.temporal()&&(p.maxReorder()!=0||!h.collocatedL0()))||h.cabacInit()||((h.saoLuma()||h.saoChroma())&&!allowResidual)||(!h.deblockDisabled()&&(!allowResidual||p.qpDelta()||p.chromaOffsets()))||p.overrideDeblock()
                 ||p.transquantBypass()||(h.nalType()!=0&&h.nalType()!=1)||p.pocBits()<4||p.pocBits()>16||Math.floorMod(poc,1<<p.pocBits())!=h.pocLsb())
             throw new IOException("unsupported explicit P configuration");
-        int[] refs;try{refs=h.references().list(poc,sequence.references(),false,h.l0Count(),null);}catch(IllegalArgumentException e){throw new IOException("invalid P active reference list",e);}
+        int[] modification=h.l0Modification().isEmpty()?null:h.l0Modification().stream().mapToInt(Integer::intValue).toArray();
+        int[] refs;try{refs=h.references().list(poc,sequence.references(),false,h.l0Count(),modification);}catch(IllegalArgumentException e){throw new IOException("invalid P active reference list",e);}
         int[][][] weights=new int[h.l0Count()][3][];
         if(h.weights()!=null){if(h.weights().l0().size()!=h.l0Count())throw new IOException("invalid P active weight count");for(int ref=0;ref<h.l0Count();ref++)for(int plane=0;plane<3;plane++)weights[ref][plane]=OriginalHevcSliceWeights.resolve(h.weights(),plane,false,ref);}
         var collocated=h.temporal()?sequence.collocated(refs[h.collocatedIndex()]):null;
@@ -147,7 +148,7 @@ public final class OriginalHevcNonResidualP {
            }
            return sao==null?picture:sao.filter(picture);
          };
-         var frames=sequence.inter(poc,h.references(),h.nalType()==1,h.output(),h.l0Count(),null,0,null,blocks,filter);
+         var frames=sequence.inter(poc,h.references(),h.nalType()==1,h.output(),h.l0Count(),modification,0,null,blocks,filter);
          if(p.temporal())sequence.recordMotion(poc,grid.snapshot());
          return new Result(frames,stats[0],stats[1],stats[2],stats[3],stats[4],stats[5],sao==null?0:sao.changed(),changed[0],stats[6],stats[7],stats[8],stats[9],sequence.strongFiltered(),sequence.strongChanged(),stats[10],stats[11],stats[12],stats[13],stats[14],stats[15],stats[16],stats[17],stats[18],stats[19],stats[20],stats[21],stats[22],stats[23],stats[24],stats[25],stats[26],stats[27],stats[28],stats[29],stats[30],stats[31],stats[32],stats[33],deblock==null?0:deblock.strengthOne,deblock==null?0:deblock.strengthTwo,changed[1],changed[2]);
         }
