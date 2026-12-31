@@ -28,6 +28,18 @@ final class OriginalHevcPResidual {
         intraTree(bank,p,h,x,y,n,mode,chroma,0,true,true,blocks,counts);
         return new IntraResult(java.util.List.copyOf(blocks),counts[0],counts[1],counts[2],counts[3]);
     }
+    static IntraResult decodeIntraNxn(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int x,int y,int[] modes,int chroma)throws IOException{
+        if(p.minCbSize()!=8||modes.length!=4||p.scalingEnabled()||p.transformSkip()||p.qpDelta()||p.chromaOffsets())throw new IOException("unsupported P NxN configuration");
+        var blocks=new java.util.ArrayList<OriginalHevcInterSequence.Block>();int[] counts={0,1,0,0};
+        boolean cb=bank.decision(14)==1,cr=bank.decision(14)==1;
+        for(int i=0;i<4;i++){
+            boolean luma=bank.decision(BASE+128)==1;
+            appendIntra(bank,p,h,x+(i&1)*4,y+(i>>1)*4,4,0,modes[i],luma,blocks,counts);
+            if(luma)counts[2]++;
+            if(i==3){appendIntra(bank,p,h,x,y,4,1,chroma,cb,blocks,counts);appendIntra(bank,p,h,x,y,4,2,chroma,cr,blocks,counts);counts[3]+=(cb?1:0)+(cr?1:0);}
+        }
+        return new IntraResult(java.util.List.copyOf(blocks),counts[0],counts[1],counts[2],counts[3]);
+    }
     private static void intraTree(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int x,int y,int n,int mode,int chroma,int d,boolean parentCb,boolean parentCr,java.util.List<OriginalHevcInterSequence.Block> blocks,int[] counts)throws IOException{
         if(n<8||d>2)throw new IOException("unsupported P 4x4 transform");
         boolean split=n>p.maxTransformSize();
