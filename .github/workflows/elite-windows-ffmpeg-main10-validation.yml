@@ -60,8 +60,19 @@ jobs:
           Copy-Item ffmpeg-work/ffprobe.exe candidate/ffprobe-main10-VALIDATION.exe
           Copy-Item ffmpeg-work/COPYING.LGPLv2.1,ffmpeg-work/LICENSE.md,evidence/ffmpeg-main10.patch candidate/
           Copy-Item evidence/KVAZAAR-LICENSE,evidence/KVAZAAR-THREADWRAPPER-LICENSE,evidence/KVAZAAR-GREATEST-LICENSE,evidence/KVAZAAR-MD5-SOURCE-NOTICE candidate/
-          Get-FileHash candidate/* -Algorithm SHA256 | Format-List | Out-File candidate/sha256.txt
           'Main10-only isolated validation; do not use as 8-bit encoder, stable replacement, or legal release. Unsupported HDR SEI remains blocked.' | Set-Content candidate/VALIDATION-ONLY.txt
+          # Snapshot and validate the exact payload BEFORE opening the manifest file.
+          $expected = @('ffmpeg-main10-VALIDATION.exe','ffprobe-main10-VALIDATION.exe','COPYING.LGPLv2.1','LICENSE.md','ffmpeg-main10.patch','KVAZAAR-LICENSE','KVAZAAR-THREADWRAPPER-LICENSE','KVAZAAR-GREATEST-LICENSE','KVAZAAR-MD5-SOURCE-NOTICE','VALIDATION-ONLY.txt') | Sort-Object
+          $files = @(Get-ChildItem -LiteralPath candidate -File | Sort-Object Name)
+          if ($files.Count -ne $expected.Count -or (Compare-Object $expected $files.Name)) { throw 'Unexpected candidate payload before hash manifest' }
+          if (Test-Path -LiteralPath candidate/sha256.txt) { throw 'Unexpected existing candidate manifest' }
+          $lines = @(foreach ($file in $files) {
+            $hash = Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256
+            '{0}  {1}' -f $hash.Hash.ToLowerInvariant(), $file.Name
+          })
+          if ($lines.Count -ne $expected.Count) { throw 'Incomplete payload hash manifest' }
+          $lines | Set-Content -LiteralPath candidate/sha256.txt -Encoding ascii
+          if ((Get-Content -LiteralPath candidate/sha256.txt).Count -ne $expected.Count) { throw 'Manifest write failed' }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
