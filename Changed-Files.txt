@@ -1,0 +1,24 @@
+Exact baseline 507 R3 source SHA 9ab86bee85c19d9daa965591562126e758595a238059a0a028b455c7a8984695
+Changed existing:
+Build-And-Publish.cmd
+Install.ps1
+Publish-Windows.cmd
+README.md
+Uninstall.ps1
+archive_optimize.py
+archive_ui.py
+build_and_publish.py
+build_windows.py
+media_encoder.py
+media_payload_gate.py
+portable_runtime_smoke.py
+publish_windows.py
+stage_media.py
+tests/test_portable_encoder507.py
+tests/test_release_candidate441.py
+update_policy.py
+New:
+BUILD-508-READ-FIRST.txt
+main10_archive_policy.py
+tests/main10-static-hdr-synthetic.mkv
+tests/test_main10_archive508.py
