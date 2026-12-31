@@ -1,0 +1,4 @@
+Elite Vision Windows 506 commercial packaging validation candidate
+Based on Windows505 exact source. No playback, library, playlist, DVR or UI implementation changes.
+No application Qt Virtual Keyboard/QML import or Qt input-method configuration found; remove only that module’s bundled paths after PyInstaller before native packaged smoke, and verify final ZIP exclusion. Existing Qt Multimedia and Widgets collection unchanged.
+Remaining: native Windows CI and physical search/keyboard/playlist/playback acceptance, full distribution inventory/source/notice evidence (including standalone FFmpeg), billing and other release gates. No automatic publication or legal clearance.

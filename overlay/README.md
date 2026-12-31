@@ -1,3 +1,3 @@
-# Elite Vision Windows 505 — preserved-library artwork repair
+# Elite Vision Windows 506 — commercial packaging validation
 
-Validation candidate; not a production release. Run Build-Windows.cmd for native packaging, tests, generated tutorials, and smoke checks. See BUILD-505-READ-FIRST.txt.
+Validation candidate; not cleared for paid distribution. Run Build-Windows.cmd for native packaging, tests, generated tutorials, and smoke checks. See BUILD-506-READ-FIRST.txt.

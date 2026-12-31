@@ -5,16 +5,16 @@ $locked = $false
 try {
   try { $locked = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $locked = $true }
   if (!$locked) { throw 'Another Elite Vision installation or removal is running.' }
-$source = Join-Path $PSScriptRoot 'EliteVision505'
-if (!(Test-Path (Join-Path $source 'EliteVision505.exe')) -or !(Test-Path (Join-Path $source '_internal'))) { throw 'Extract the full release ZIP first.' }
+$source = Join-Path $PSScriptRoot 'EliteVision506'
+if (!(Test-Path (Join-Path $source 'EliteVision506.exe')) -or !(Test-Path (Join-Path $source '_internal'))) { throw 'Extract the full release ZIP first.' }
 $base = Join-Path $env:LOCALAPPDATA 'Programs\EliteVision'
-$target = Join-Path $base '505'
+$target = Join-Path $base '506'
 # Refuse to replace a newer active Start menu shortcut.
 $existingLink = Join-Path ([Environment]::GetFolderPath('Programs')) 'Elite Vision.lnk'
 if (Test-Path -LiteralPath $existingLink) {
   $existingShell = New-Object -ComObject WScript.Shell
   $existingExe = $existingShell.CreateShortcut($existingLink).TargetPath
-  if ((Test-Path -LiteralPath $existingExe -PathType Leaf) -and ([IO.Path]::GetFileName($existingExe) -match '^EliteVision([0-9]{1,9})\.exe$') -and ([int]$Matches[1] -gt 505)) { throw 'A newer Elite Vision version is already active. Downgrade refused.' }
+  if ((Test-Path -LiteralPath $existingExe -PathType Leaf) -and ([IO.Path]::GetFileName($existingExe) -match '^EliteVision([0-9]{1,9})\.exe$') -and ([int]$Matches[1] -gt 506)) { throw 'A newer Elite Vision version is already active. Downgrade refused.' }
 }
 if (Get-Process -Name EliteVision* -ErrorAction SilentlyContinue) { throw 'Close Elite Vision before installing.' }
 New-Item -ItemType Directory -Force -Path $base | Out-Null
@@ -45,7 +45,7 @@ try {
     $copyCode = $copyProcess.ExitCode
     if ($copyCode -ge 8) { throw "Application copy failed (robocopy $copyCode)." }
   } finally { $copyProcess.Dispose() }
-  if (!(Test-Path (Join-Path $stage 'EliteVision505.exe')) -or !(Test-Path (Join-Path $stage '_internal'))) { throw 'Incomplete staged application.' }
+  if (!(Test-Path (Join-Path $stage 'EliteVision506.exe')) -or !(Test-Path (Join-Path $stage '_internal'))) { throw 'Incomplete staged application.' }
   $activated = $false
   $menu = [Environment]::GetFolderPath('Programs')
   $linkPath = Join-Path $menu 'Elite Vision.lnk'
@@ -59,7 +59,7 @@ try {
   $menu = [Environment]::GetFolderPath('Programs')
   $shell = New-Object -ComObject WScript.Shell
   $link = $shell.CreateShortcut($linkPath)
-  $link.TargetPath = Join-Path $target 'EliteVision505.exe'
+  $link.TargetPath = Join-Path $target 'EliteVision506.exe'
   $link.WorkingDirectory = $target
   $link.Save()
   } catch {
