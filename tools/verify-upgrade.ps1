@@ -60,8 +60,13 @@ Note 'Installed 503 executable smoke passed'
 # Reinstall current version and reject an accidental downgrade; preserve data in both cases.
 $newExe=Install-Version $newRoot 503
 $oldScript=@(Get-ChildItem -Path $oldRoot -Filter Install.ps1 -File -Recurse)[0]
-& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $oldScript.FullName
-if ($LASTEXITCODE -eq 0) {throw 'Older installer unexpectedly permitted downgrade'}
+$downgradeOutput=(& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $oldScript.FullName 2>&1 | Out-String)
+$downgradeCode=$LASTEXITCODE
+if ($downgradeCode -eq 0 -or $downgradeOutput -notmatch 'Downgrade refused') {throw 'Older installer did not explicitly refuse the downgrade'}
+Note 'Older installer explicitly refused downgrade as expected'
 $shortcut=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'Elite Vision.lnk')).TargetPath
 if ($shortcut -ne $newExe -or (Get-FileHash -LiteralPath $db).Hash -ne $dbHash -or !(Test-Path $marker)) {throw 'Downgrade refusal or data retention failed'}
 Note 'Reinstall and downgrade refusal passed; original data unchanged.'
+
+# The expected rejected downgrade was verified above; all gates passed.
+exit 0
