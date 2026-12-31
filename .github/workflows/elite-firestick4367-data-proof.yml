@@ -1,0 +1,41 @@
+name: Firestick 4367 exact signed in-place data preservation proof
+on:
+  push:
+    branches: ['dot/elite-firestick4367-data-proof-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-4367-signed-validation-only
+          run-id: 53053816597
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+          path: ${{ runner.temp }}/verified
+      - name: Verify exact signed candidate and previous stable APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run view 53053816597 --repo blbaeten-lab/FreeViewTV --json headSha | python3 -c 'import json,sys;assert json.load(sys.stdin)["headSha"]=="6d4cfd39f3193088237e3044995f11b86c61f19f"'
+          gh api repos/blbaeten-lab/FreeViewTV/actions/jobs/164282280959 --jq '.conclusion' | grep -Fx success
+          echo "88cdedb8121dd5dafe4a33c5e848589cdafdb96615d26780a9195a367960cded  $RUNNER_TEMP/verified/EliteVision-4367.apk" | sha256sum -c -
+          echo "074437c898cf5d730a2511d5b58d636089954bdca5e33f79911a59dd95bc9585  $RUNNER_TEMP/verified/EliteVision-4365.apk" | sha256sum -c -
+      - name: Verify exact encrypted preference/database/offline preservation and launch
+        run: bash tools/emulator-upgrade.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Elite-4367-in-place-data-preservation-evidence
+          path: ${{ runner.temp }}/emulator-evidence/
+          retention-days: 7
+          if-no-files-found: ignore
