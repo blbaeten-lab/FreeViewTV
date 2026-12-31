@@ -226,4 +226,4 @@ for depth in 8 10; do
  restart "temporal-hls-$depth"
  complete "temporal-hls-$depth-replay" 2 'Live demo' 6 59392 64x64
 done
-echo 'Exact R122 Android original low-res/full-HD/multi-GOP and complex/actual moving, multi-reference, weighted and temporal P Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'
+echo 'Exact R123 Android original low-res/full-HD/multi-GOP and complex/actual moving, multi-reference, weighted and temporal P Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'

@@ -50,6 +50,32 @@ final class OriginalHevcDeblock {
   if(p.lumaResidual||q.lumaResidual)return 1;
   return Math.abs((long)p.mvX-q.mvX)>=4||Math.abs((long)p.mvY-q.mvY)>=4?1:0;
  }
+ /** All-intra variable CU/TU boundary map in luma 4x4 units.
+  * Deblocking is only performed at aligned 8-sample luma/chroma edges.
+  * Caller establishes true TU/PU boundaries, disallowing fabricated grid edges. */
+ static int[][] intraMapped(int[][] source,int w,int h,int depth,int[] qps,int betaOffset,int tcOffset,int cbOffset,int crOffset,boolean[] verticalEdges,boolean[] horizontalEdges){
+  if(source==null||source.length!=3||w<16||h<16||w%8!=0||h%8!=0||(long)w*h>2100000||(depth!=8&&depth!=10)||qps==null||qps.length!=(w/4)*(h/4)||verticalEdges==null||horizontalEdges==null||verticalEdges.length!=qps.length||horizontalEdges.length!=qps.length||Math.abs(betaOffset)>6||Math.abs(tcOffset)>6||Math.abs(cbOffset)>12||Math.abs(crOffset)>12)throw new IllegalArgumentException("mapped deblock geometry");
+  int cols=w/4,max=(1<<depth)-1,scale=1<<(depth-8);
+  for(int q:qps)if(q< -6*(depth-8)||q>51)throw new IllegalArgumentException("mapped QP");
+  int[][] out=new int[3][];
+  for(int plane=0;plane<3;plane++){
+   int subsample=plane==0?1:2,pw=w/subsample,ph=h/subsample;
+   if(source[plane]==null||source[plane].length!=pw*ph)throw new IllegalArgumentException("mapped deblock plane");out[plane]=source[plane].clone();
+   for(int value:out[plane])if(value<0||value>max)throw new IllegalArgumentException("deblock sample");
+   for(int dir=0;dir<2;dir++){
+    boolean vertical=dir==0;boolean[] edges=vertical?verticalEdges:horizontalEdges;
+    for(int edge=8;edge<(vertical?pw:ph);edge+=8)for(int pos=0;pos+4<=(vertical?ph:pw);pos+=4){
+     int x=vertical?edge:pos,y=vertical?pos:edge,lx=x*subsample,ly=y*subsample;
+     int qi=(ly/4)*cols+lx/4,pi=vertical?qi-1:qi-cols;
+     if(!edges[qi])continue;
+     int avg=(qps[qi]+qps[pi]+1)>>1,at=y*pw+x,stride=vertical?1:pw,along=vertical?pw:1;
+     if(plane==0){int beta=BETA[clip(avg+2*betaOffset,0,51)]*scale,tc=TC[clip(avg+2+2*tcOffset,0,53)]*scale;lumaEdge(out[plane],at,stride,along,beta,tc,max);}
+     else{int cq=chromaQp(avg+(plane==1?cbOffset:crOffset)),tc=TC[clip(cq+2+2*tcOffset,0,53)]*scale;chromaEdge(out[plane],at,stride,along,tc,max);}
+    }
+   }
+  }
+  return out;
+ }
  static int[][] intra16(int[][] source,int w,int h,int depth,int[] qps,int betaOffset,int tcOffset,int cbOffset,int crOffset){
   return flat16(source,w,h,depth,qps,betaOffset,tcOffset,cbOffset,crOffset,null);
  }

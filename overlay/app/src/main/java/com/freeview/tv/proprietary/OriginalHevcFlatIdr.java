@@ -3,7 +3,7 @@ import java.io.IOException;
 /** Restricted original Main/Main10 IDR, CTU16/32/64 with bounded split intra coding and transform trees down to 4x4 luma. */
 public final class OriginalHevcFlatIdr {
  private OriginalHevcFlatIdr(){}
- public record Result(int[][] planes,int saoChanged,int deblockChanged,int splitNodes,int smallCu,int largeCu,int tinyCu,int directionalTransforms,int horizontalTransforms,int verticalTransforms,int strongFiltered,int strongChanged,int transformSplits,int forcedTransforms,int optionalTransforms,int fourTransforms,int fourCoded,int fourChromaCoded,int nxnPartitions){}
+ public record Result(int[][] planes,int saoChanged,int deblockChanged,int splitNodes,int smallCu,int largeCu,int tinyCu,int directionalTransforms,int horizontalTransforms,int verticalTransforms,int strongFiltered,int strongChanged,int transformSplits,int forcedTransforms,int optionalTransforms,int fourTransforms,int fourCoded,int fourChromaCoded,int nxnPartitions,int deblockLumaChanged,int deblockChromaChanged){}
  public static int[][] decode(byte[] sps,byte[] pps,byte[] nal)throws IOException{return decodeWithStats(sps,pps,nal).planes();}
  public static Result decodeWithStats(byte[] sps,byte[] pps,byte[] nal)throws IOException {
   var s=OriginalHevcIdrSlice.parse(sps,pps,nal);
@@ -12,7 +12,7 @@ public final class OriginalHevcFlatIdr {
   int[] init=OriginalHevcIdrResidual.init();int merge=init.length,type=merge+1,split=merge+2,transformCtx=split+3,cbDepth1=transformCtx+3,lumaDepth1=cbDepth1+3;init=java.util.Arrays.copyOf(init,init.length+12);init[merge]=153;init[type]=200;init[split]=139;init[split+1]=141;init[split+2]=157;init[transformCtx]=153;init[transformCtx+1]=138;init[transformCtx+2]=138;init[cbDepth1]=138;init[cbDepth1+1]=182;init[cbDepth1+2]=154;init[lumaDepth1]=111;
   var b=new OriginalHevcContextBank(s.arithmetic(),init,s.qp);
   OriginalHevcSaoPicture sao=s.saoLuma||s.saoChroma?new OriginalHevcSaoPicture(s.width,s.height,s.ctuSize,s.depth,s.saoLuma,s.saoChroma,b,merge,type):null;
-  int min=s.minCuSize,cols=s.width/min,rows=s.height/min;int modeCols=s.width/4;int[] modes=new int[modeCols*(s.height/4)],qps=new int[cols*rows],depths=new int[cols*rows];java.util.Arrays.fill(depths,-1);java.util.Arrays.fill(modes,1);
+  int min=s.minCuSize,cols=s.width/min,rows=s.height/min;int modeCols=s.width/4;boolean[] verticalEdges=new boolean[modeCols*(s.height/4)],horizontalEdges=new boolean[verticalEdges.length];int[] modes=new int[modeCols*(s.height/4)],qps=new int[cols*rows],depths=new int[cols*rows];java.util.Arrays.fill(depths,-1);java.util.Arrays.fill(modes,1);
   var planes=new OriginalHevcIntraPicture[]{new OriginalHevcIntraPicture(s.width,s.height,s.depth),new OriginalHevcIntraPicture(s.width/2,s.height/2,s.depth),new OriginalHevcIntraPicture(s.width/2,s.height/2,s.depth)};
   final int splitCtx=split;
   class Reader{
@@ -87,6 +87,7 @@ public final class OriginalHevcFlatIdr {
    }
    void component(int i,int x,int y,int size,int mode,boolean coded)throws IOException{
     if(coded&&!s.residualAllowed)throw new IOException("unsupported residual configuration");
+    if(i==0&&!s.deblockDisabled){for(int off=0;off<size;off+=4){if(x>0)verticalEdges[((y+off)/4)*modeCols+x/4]=true;if(y>0)horizontalEdges[(y/4)*modeCols+(x+off)/4]=true;}}
     int scan=OriginalHevcCoefficientSyntax.intraScan(size,i==0,mode);
     if(coded&&scan!=0){directional++;if(scan==1)horizontal++;else vertical++;}
     int[] coeff=coded?OriginalHevcIdrResidual.decode(b,size,i==0,s.signHiding,0,scan):new int[size*size];
@@ -102,12 +103,14 @@ public final class OriginalHevcFlatIdr {
   }
   for(int d:depths)if(d<0)throw new IOException("incomplete IDR CU grid");
   int[][] picture={planes[0].picture(),planes[1].picture(),planes[2].picture()};
-  int deblockChanged=0;
+  int deblockChanged=0,deblockLumaChanged=0,deblockChromaChanged=0;
   if(!s.deblockDisabled){
-   int[][] filtered=OriginalHevcDeblock.intra16(picture,s.width,s.height,s.depth,qps,s.betaOffset,s.tcOffset,s.ppsCbOffset,s.ppsCrOffset);
-   for(int p=0;p<3;p++)for(int i=0;i<picture[p].length;i++)if(picture[p][i]!=filtered[p][i])deblockChanged++;
+   int[][] filtered;
+   if(s.singleFlatCu)filtered=OriginalHevcDeblock.intra16(picture,s.width,s.height,s.depth,qps,s.betaOffset,s.tcOffset,s.ppsCbOffset,s.ppsCrOffset);
+   else{int[] q4=new int[modeCols*(s.height/4)];for(int y=0;y<s.height/4;y++)for(int x=0;x<modeCols;x++)q4[y*modeCols+x]=qps[(y*4/min)*cols+x*4/min];filtered=OriginalHevcDeblock.intraMapped(picture,s.width,s.height,s.depth,q4,s.betaOffset,s.tcOffset,s.ppsCbOffset,s.ppsCrOffset,verticalEdges,horizontalEdges);}
+   for(int p=0;p<3;p++)for(int i=0;i<picture[p].length;i++)if(picture[p][i]!=filtered[p][i]){deblockChanged++;if(p==0)deblockLumaChanged++;else deblockChromaChanged++;}
    picture=filtered;
   }
-  return new Result(sao==null?picture:sao.filter(picture),sao==null?0:sao.changed(),deblockChanged,reader.splits,reader.small,reader.large,reader.tiny,reader.directional,reader.horizontal,reader.vertical,planes[0].strongFiltered(),planes[0].strongChanged(),reader.transformSplits,reader.forcedTransforms,reader.optionalTransforms,reader.fourTransforms,reader.fourCoded,reader.fourChromaCoded,reader.nxnPartitions);
+  return new Result(sao==null?picture:sao.filter(picture),sao==null?0:sao.changed(),deblockChanged,reader.splits,reader.small,reader.large,reader.tiny,reader.directional,reader.horizontal,reader.vertical,planes[0].strongFiltered(),planes[0].strongChanged(),reader.transformSplits,reader.forcedTransforms,reader.optionalTransforms,reader.fourTransforms,reader.fourCoded,reader.fourChromaCoded,reader.nxnPartitions,deblockLumaChanged,deblockChromaChanged);
  }
 }
