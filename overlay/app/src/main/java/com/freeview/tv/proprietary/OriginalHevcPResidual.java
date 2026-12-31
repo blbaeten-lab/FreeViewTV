@@ -15,7 +15,18 @@ final class OriginalHevcPResidual {
             154,196,196,167,154,152,167,182,182,134,149,136,153,121,136,137,169,194,166,167,154,167,137,182,
             107,167,91,122,107,167};
         if(base.length!=BASE||table.length!=119)throw new IllegalArgumentException("context layout");
-        int[] out=Arrays.copyOf(base,base.length+table.length);System.arraycopy(table,0,out,base.length,table.length);return out;
+        int[] out=Arrays.copyOf(base,base.length+table.length+2);System.arraycopy(table,0,out,base.length,table.length);
+        // P slice prev_intra_luma_pred_flag and intra_chroma_pred_mode (H.265 Tables 9-12/13).
+        out[base.length+table.length]=154;out[base.length+table.length+1]=152;return out;
+    }
+    static final int INTRA_LUMA=BASE+119,INTRA_CHROMA=BASE+120;
+    static int[][] decodeIntra(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n)throws IOException{
+        if(n!=16||p.ctuSize()!=16||p.minCbSize()!=16||p.intraTransformDepth()!=0||n<p.minTransformSize()||n>p.maxTransformSize()||p.scalingEnabled()||p.transformSkip()||p.qpDelta()||p.chromaOffsets())throw new IOException("unsupported P intra transform configuration");
+        // Chroma root CBF and luma depth-0 CBF share already adapted P contexts.
+        boolean cb=bank.decision(14)==1,cr=bank.decision(14)==1,luma=bank.decision(15)==1;
+        int[][] levels=new int[3][];boolean[] coded={luma,cb,cr};
+        for(int plane=0;plane<3;plane++){int size=plane==0?n:n/2;levels[plane]=coded[plane]?OriginalHevcIdrResidual.decode(bank,size,plane==0,p.signHiding(),BASE):new int[size*size];}
+        return levels;
     }
     static int[][] decode(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n)throws IOException{
         if(n<8||n>32||n<p.minTransformSize()||n>p.maxTransformSize()||p.interTransformDepth()!=0

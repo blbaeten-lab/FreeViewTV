@@ -71,7 +71,7 @@ public final class OriginalHevcInterHeader {
             int extraBits, boolean cabacInit, int defaultL0, int defaultL1, int baseQp,
             boolean chromaOffsets, boolean weightedP, boolean weightedB, boolean listModification,
             boolean acrossSlices, boolean overrideDeblock, boolean deblockDisabled, boolean transquantBypass, boolean headerExtension,
-            int cropLeft,int cropTop,int displayWidth,int displayHeight) {
+            int cropLeft,int cropTop,int displayWidth,int displayHeight,int intraTransformDepth) {
         public Parameters { rps = List.copyOf(rps); }
     }
 
@@ -101,7 +101,7 @@ public final class OriginalHevcInterHeader {
         int minCbLog = 3 + s.ue(3), ctuLog = minCbLog + s.ue(3);
         if (ctuLog > 6) throw bad("coding tree size");
         int minTransformLog=2+s.ue(3),maxTransformLog=minTransformLog+s.ue(3);
-        int interDepth=s.ue(6);s.ue(6);
+        int interDepth=s.ue(6),intraDepth=s.ue(6);
         if(maxTransformLog>5)throw bad("transform size");
         boolean scalingEnabled=s.flag();if(scalingEnabled)s.requireZero("scaling list data");
         s.bit();
@@ -146,7 +146,7 @@ public final class OriginalHevcInterHeader {
         p.requireZero("PPS extension");
         return new Parameters(sid, pid, width, height, depth, pocBits, 1 << minCbLog, 1 << ctuLog, profileIdc, parallelMergeLog2, 1<<minTransformLog,1<<maxTransformLog,interDepth,maxReorder,scalingEnabled,signHiding,transformSkip,qpDelta,cbOffset,crOffset,sets, temporal, sao,
                 output, extra, cabac, default0, default1, base, chroma, weightedP, weightedB,
-                modification, across, override, disabled, transquant, extension,cropLeft,cropTop,displayWidth,displayHeight);
+                modification, across, override, disabled, transquant, extension,cropLeft,cropTop,displayWidth,displayHeight,intraDepth);
     }
 
     public record Weight(boolean lumaPresent, int lumaDelta, int lumaOffset, boolean chromaPresent,

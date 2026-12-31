@@ -28,8 +28,8 @@ public final class OriginalHevc4364R78Test {
         String name="hevc-r76-vertical10";byte[] data=bytes(name,".hevc"),ref=bytes(name,".yuv");
         var stream=new OriginalHevcMovingStream(1<<20,1<<21);
         var frames=new ArrayList<OriginalHevcDisplayQueue.Frame>();
-        try{stream.push(data,0,data.length,frames::add);stream.finish(frames::add);throw new AssertionError("unsupported intra accepted");}
-        catch(IOException expected){check(expected.getMessage().contains("intra CU"),"unsupported picture failure");}
+        try{stream.push(data,0,data.length-10,frames::add);stream.finish(frames::add);throw new AssertionError("truncated final P accepted");}
+        catch(IOException expected){check(!frames.isEmpty(),"truncated suffix failed after verified prefix");}
         check(frames.size()==3,"only earlier complete pictures delivered");
         for(int poc=0;poc<frames.size();poc++){
             int[][] expected=OriginalHevc4364R74Test.planes(ref,32,32,10,poc),actual=frames.get(poc).planes();
@@ -55,8 +55,9 @@ public final class OriginalHevc4364R78Test {
             total+=verify("hevc-r77-chroma8",8,2,32,32,chunk);
             total+=verify("hevc-r77-chroma10",10,2,32,32,chunk);
             total+=verify("hevc-r78-weighted",8,5,64,64,chunk);
+            total+=verify("hevc-r76-vertical10",10,4,32,32,chunk);
         }
         failAndReset();discontinuity();
-        System.out.println("PASS R78: four complete compressed IDR+motion/residual/weighted P streams from original pixels only, 13 pictures per pass, three chunk sizes, "+total+" exact YUV samples; unsupported suffix, truncation, discontinuity and reset.");
+        System.out.println("PASS R78: five complete compressed IDR+motion/residual/weighted and mixed Main10 P streams from original pixels only, 17 pictures per pass, three chunk sizes, "+total+" exact YUV samples; corrupt suffix, truncation, discontinuity and reset.");
     }
 }

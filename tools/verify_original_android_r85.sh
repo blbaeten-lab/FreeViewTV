@@ -129,4 +129,4 @@ grep -F 'Status: ok' "$E/start-fullhd-hls.txt"
 complete fullhd-hls 1 'Live demo' 4 39936 1920x1080
 restart fullhd-hls
 complete fullhd-hls-replay 2 'Live demo' 4 39936 1920x1080
-echo 'Exact R90 Android original low-resolution and 1080p finite/HLS picture and audio head counts passed, including restart; no general provider or real-time acceptance.'
+echo 'Exact R91 Android original low-resolution and 1080p finite/HLS picture and audio head counts passed, including restart; no general provider or real-time acceptance.'
