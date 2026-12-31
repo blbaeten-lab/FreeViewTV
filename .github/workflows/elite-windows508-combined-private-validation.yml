@@ -1,0 +1,99 @@
+name: Windows508 combined private attribution and membership native validation (evidence only)
+on:
+  push:
+    branches: ['dot/elite-windows508-combined-validation-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    if: github.ref == 'refs/heads/dot/elite-windows508-combined-validation-20261231'
+    runs-on: windows-2022
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows508-main10-validation-candidate
+          run-id: '53027549012'
+          github-token: ${{ github.token }}
+          path: exact-native508
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-FFmpeg-7.1-Kvazaar-validation-candidate
+          run-id: '53016403050'
+          github-token: ${{ github.token }}
+          path: exact-8bit
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-FFmpeg-7.1-Kvazaar-Main10-validation-candidate
+          run-id: '53025139229'
+          github-token: ${{ github.token }}
+          path: exact-main10
+      - name: Reconstruct exact baseline and private notice resources; add offline membership preview
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $Root = $PWD
+          $Tools = Join-Path $Root 'tools/windows508-combined-preview'
+          $Base = Join-Path $env:RUNNER_TEMP 'elite-508-attribution-base-code'
+          $Source = Join-Path $env:RUNNER_TEMP 'elite-508-combined-private-source'
+          $Evidence = Join-Path $env:RUNNER_TEMP 'elite-508-combined-evidence'
+          New-Item -ItemType Directory -Path $Evidence | Out-Null
+          python (Join-Path $Tools 'verify-base.py') $Root $Base
+          if ($LASTEXITCODE -ne 0) { throw 'Exact attribution base pin check failed' }
+          $Zip = Join-Path $env:RUNNER_TEMP 'exact-508-source.zip'
+          Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/blbaeten-lab/FreeViewTV/2fb946b5ba4a9929ecc3e3236af2d77d51f755a0/source/EliteVision-508-Main10-Validation-Project.zip' -OutFile $Zip
+          if ((Get-FileHash $Zip -Algorithm SHA256).Hash.ToLower() -ne '95536d9c6017168b68db926e5317adf111681b42ef4d7240f89d47d9bbf984fd') { throw 'Exact source baseline hash mismatch' }
+          Expand-Archive -LiteralPath $Zip -DestinationPath $Source
+          foreach ($Relative in @('main.py','build_windows.py','smoke.py','attribution_payload.py','attribution_ui.py','tests/test_attribution508.py')) {
+            Copy-Item -LiteralPath (Join-Path $Base ("overlay/"+$Relative)) -Destination (Join-Path $Source $Relative) -Force
+          }
+          $NativeMatches = @(Get-ChildItem -LiteralPath (Join-Path $Root 'exact-native508') -Recurse -File -Filter 'EliteVision-508-Windows-x64.zip')
+          if ($NativeMatches.Count -ne 1) { throw 'Expected exactly one nested native Windows508 ZIP' }
+          $Native = $NativeMatches[0].FullName
+          if ((Get-FileHash $Native -Algorithm SHA256).Hash.ToLower() -ne 'e4ee5225a4f14ae954ea4561bf0e331e0a77b623c51a6ee74ee1f78e72f5c76a') { throw 'Native508 inner ZIP hash mismatch' }
+          python (Join-Path $Base 'tools/reconstruct_notices.py') --cache (Join-Path $env:RUNNER_TEMP 'elite-official-notices-cache') --native $Native --out (Join-Path $Source 'attribution') 2>&1 | Tee-Object (Join-Path $Evidence '01-source-reconstruction.log')
+          if ($LASTEXITCODE -ne 0) { throw 'Scoped notice reconstruction failed' }
+          python (Join-Path $Tools 'integrate-membership.py') $Source 2>&1 | Tee-Object (Join-Path $Evidence '02-combined-member-check.log')
+          if ($LASTEXITCODE -ne 0) { throw 'Combined member integrity or scope check failed' }
+          $EightMatches = @(Get-ChildItem -LiteralPath (Join-Path $Root 'exact-8bit') -Recurse -File -Filter 'ffmpeg.exe')
+          $TenMatches = @(Get-ChildItem -LiteralPath (Join-Path $Root 'exact-main10') -Recurse -File -Filter 'ffmpeg-main10-VALIDATION.exe')
+          if ($EightMatches.Count -ne 1 -or $TenMatches.Count -ne 1) { throw 'Unique validated media artifact roots not found' }
+          python (Join-Path $Source 'stage_media.py') ($EightMatches[0].DirectoryName) ($TenMatches[0].DirectoryName) (Join-Path $Source 'commercial_media')
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned existing media payload staging failed' }
+          Set-Location $Source
+          python -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime dependency installation failed' }
+          python -m pip check
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime dependency consistency failed' }
+          python -m pip freeze | Set-Content (Join-Path $Evidence 'dependency-freeze.txt')
+      - name: All existing native 508 gates plus real combined source/frozen Settings UI validation
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          Set-Location (Join-Path $env:RUNNER_TEMP 'elite-508-combined-private-source')
+          python build_windows.py
+          if ($LASTEXITCODE -ne 0) { throw 'Windows private combined validation failed' }
+          $Details = @(Get-ChildItem build-checks -Recurse -Filter '05-packaged-smoke-detail.log')
+          if ($Details.Count -ne 1) { throw 'Missing unique native frozen evidence' }
+          foreach ($Marker in @('Private notice attribution: actual Settings UI and 77 complete verified texts displayed.','Private membership preview: actual Settings UI, offline trial/lifetime/12 status fixtures and attribution coexistence verified.')) {
+            if (!(Select-String -LiteralPath $Details[0].FullName -SimpleMatch $Marker -Quiet)) { throw "Frozen actual combined UI gate missing: $Marker" }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows508-private-combined-evidence-only
+          path: |
+            ${{ runner.temp }}/elite-508-combined-evidence/*.log
+            ${{ runner.temp }}/elite-508-combined-evidence/dependency-freeze.txt
+            ${{ runner.temp }}/elite-508-combined-private-source/build-checks/**/logs/*.log
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,0 +1,14 @@
+{
+  "commit": "b099220fd3e826609e9af33d660c304b13f02f46",
+  "tree": "5ea64b0e76133563f316878295198910e4db8e07",
+  "files": {
+    "tools/notice-recipe.json": "6550a7d82491a6169d7619ddb36e3777850e1068c50ca96776351cd15926c0e6",
+    "tools/reconstruct_notices.py": "0a4721af8238c29b306eb5dc7a67bf1164e772f2a6636b9c85580917b679bb06",
+    "overlay/main.py": "e68df7ed94b9d7a0fc3ee075b3462d64b0819785a1a2cc2687344cb5e3fd2d12",
+    "overlay/smoke.py": "d6daeef31b98db671a9b5a74c4640a5d791ddc08d09f8776953358e4e5253747",
+    "overlay/build_windows.py": "b625753fc5e99d1a45b1772cdc17fca8d746dcb6827a09261d42afaefdfcf702",
+    "overlay/attribution_payload.py": "20ea767a2e00da4d521d3c954ca099ea35fd4a75a37575fe1768accd6b85e049",
+    "overlay/attribution_ui.py": "307a712a5d5a7df4161eb535fe863239fee02c08aa26527d6c69df0f14292f8a",
+    "overlay/tests/test_attribution508.py": "a0b58ef2d70cedef29ed4fc5e4d8acb01c79b26498ef588682400ed635294c39"
+  }
+}
