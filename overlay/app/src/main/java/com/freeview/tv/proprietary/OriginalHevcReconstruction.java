@@ -39,7 +39,8 @@ public final class OriginalHevcReconstruction {
   * At n<=32, even every term at the signed coefficient limit is below
   * 32*90*32768, so the unrounded accumulation is safe in a signed int.
   * Each stage rounds and clips at precisely the same boundary as before. */
- public static int[] inverse(int[] coeff,int n,int depth,boolean dst){
+ public static int[] inverse(int[] coeff,int n,int depth,boolean dst){if(OriginalHevcNativeMath.active())return OriginalHevcNativeMath.inverse(coeff,n,depth,dst);return inverseJava(coeff,n,depth,dst);}
+ static int[] inverseJava(int[] coeff,int n,int depth,boolean dst){
   check(n,depth);if(dst&&n!=4||coeff==null||coeff.length!=n*n)throw new IllegalArgumentException("HEVC transform");
   int[][] t=dst?DST:n==4?T4:n==8?T8:n==16?T16:T32;int nonzero=0;for(int v:coeff){if(v< -32768||v>32767)throw new IllegalArgumentException("coefficient range");if(v!=0)nonzero++;}
   int[] out=new int[n*n];if(nonzero==0)return out;
