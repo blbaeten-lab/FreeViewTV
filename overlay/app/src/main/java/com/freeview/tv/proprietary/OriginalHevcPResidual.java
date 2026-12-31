@@ -31,7 +31,7 @@ final class OriginalHevcPResidual {
     private static void intraTree(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int x,int y,int n,int mode,int chroma,int d,boolean parentCb,boolean parentCr,java.util.List<OriginalHevcInterSequence.Block> blocks,int[] counts)throws IOException{
         if(n<8||d>2)throw new IOException("unsupported P 4x4 transform");
         boolean split=n>p.maxTransformSize();
-        if(!split&&n>p.minTransformSize()&&d<p.intraTransformDepth()&&bank.decision(BASE+123+5-Integer.numberOfTrailingZeros(n))!=0)throw new IOException("unsupported signaled P intra transform split");
+        if(!split&&n>p.minTransformSize()&&d<p.intraTransformDepth())split=bank.decision(BASE+123+5-Integer.numberOfTrailingZeros(n))!=0;
         
         int ctx=d==0?14:BASE+125+d;
         boolean cb=parentCb&&bank.decision(ctx)==1,cr=parentCr&&bank.decision(ctx)==1;

@@ -153,4 +153,4 @@ for depth in 8 10; do
  restart "complex-hls-$depth"
  complete "complex-hls-$depth-replay" 2 'Live demo' 3 30720 64x64
 done
-echo 'Exact R110 Android original low-res/full-HD/multi-GOP and complex Main/Main10 finite and HLS counts, geometry, color and replay passed; no actual provider or realtime acceptance.'  
+echo 'Exact R111 Android original low-res/full-HD/multi-GOP and complex Main/Main10 finite and HLS counts, geometry, color and replay passed; no actual provider or realtime acceptance.'  
