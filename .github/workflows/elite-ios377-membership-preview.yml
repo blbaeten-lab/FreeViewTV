@@ -1,0 +1,63 @@
+name: Elite Vision iOS377 private offline membership preview validation
+on:
+  push:
+    branches: ['dot/elite-ios377-membership-preview-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: elite-ios377-membership-preview-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  offline-preview:
+    if: github.ref == 'refs/heads/dot/elite-ios377-membership-preview-20261231'
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reconstruct exact iOS377 in isolated private source
+        run: |
+          set -euo pipefail
+          E="$RUNNER_TEMP/membership-evidence"; mkdir -p "$E"
+          T="$GITHUB_WORKSPACE/tools/ios-membership-preview"
+          python3 "$T/assemble-preview.py" "$RUNNER_TEMP/membership-work" "$RUNNER_TEMP/membership-source" | tee "$E/assembly.txt"
+          mkdir "$RUNNER_TEMP/membership-jsdeps"; cd "$RUNNER_TEMP/membership-jsdeps"
+          printf '{"private":true,"dependencies":{"jsdom":"26.1.0","fake-indexeddb":"6.2.4"}}\n' > package.json
+          npm install --ignore-scripts --no-audit --no-fund
+          export NODE_PATH="$RUNNER_TEMP/membership-jsdeps/node_modules"
+          cd "$RUNNER_TEMP/membership-source"
+          node --test tests/membership-preview377.test.cjs | tee "$E/focused-tests.txt"
+          python3 "$T/compare-existing-tests.py" "$RUNNER_TEMP/membership-work/baseline" "$RUNNER_TEMP/membership-source" "$E/existing-tests-comparison.json" | tee "$E/existing-tests.txt"
+      - name: Compile exact existing iOS source unsigned
+        run: |
+          set -euo pipefail
+          E="$RUNNER_TEMP/membership-evidence"
+          cp -R "$RUNNER_TEMP/membership-source" "$RUNNER_TEMP/membership-build"
+          cd "$RUNNER_TEMP/membership-build"
+          grep -F "CURRENT_PROJECT_VERSION: '377'" project.yml
+          grep -F "pod 'MobileVLCKit', '3.6.0'" Podfile
+          xcodebuild -version | tee "$E/xcode-version.txt"
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          command -v pod >/dev/null || brew install cocoapods
+          xcodegen generate
+          pod install --repo-update 2>&1 | tee "$E/pod-install.txt"
+          grep -F 'MobileVLCKit: 8fe98ae53b7464f32e4bdf527cc7d53053e4d3a5' Podfile.lock
+          cp Podfile.lock "$E/"
+          xcodebuild -workspace FreeViewElite.xcworkspace -scheme FreeViewElite -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/membership-derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee "$E/unsigned-build.txt"
+          APP="$RUNNER_TEMP/membership-derived/Build/Products/Debug-iphoneos/FreeViewElite.app"
+          python3 "$GITHUB_WORKSPACE/tools/ios-membership-preview/verify-resources.py" "$RUNNER_TEMP/membership-source" "$APP" "$E/final-web-asset-inventory.json"
+      - name: Actual native macOS WebKit probe of final unsigned app local assets
+        run: |
+          set -euo pipefail
+          E="$RUNNER_TEMP/membership-evidence"
+          swiftc -swift-version 5 -framework AppKit -framework WebKit "$GITHUB_WORKSPACE/tools/ios-membership-preview/MembershipWebKitProbe.swift" -o "$RUNNER_TEMP/membership-webkit-probe"
+          "$RUNNER_TEMP/membership-webkit-probe" "$RUNNER_TEMP/membership-derived/Build/Products/Debug-iphoneos/FreeViewElite.app" 2>&1 | tee "$E/native-webkit.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Elite-iOS377-private-offline-membership-preview-evidence
+          path: ${{ runner.temp }}/membership-evidence/
+          if-no-files-found: warn
+          retention-days: 14
