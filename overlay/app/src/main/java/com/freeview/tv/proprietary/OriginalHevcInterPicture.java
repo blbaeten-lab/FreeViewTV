@@ -32,7 +32,10 @@ public final class OriginalHevcInterPicture {
  }
  public void release(int poc){refs.remove(poc);}
  public void reset(){refs.clear();begin();}
- public void begin(){for(int i=0;i<3;i++){Arrays.fill(covered[i],false);Arrays.fill(output[i],0);}}
+ /** A new picture invalidates every sample via the coverage mask. Old
+  * backing pixels are never used by intra references and cannot be returned
+  * until all samples have been overwritten and coverage has been checked. */
+ public void begin(){for(boolean[] plane:covered)Arrays.fill(plane,false);}
  public void block(int plane,int x,int y,int w,int h,int pocA,int mvAx,int mvAy,Integer pocB,int mvBx,int mvBy,int[] residual){
   reconstruct(plane,x,y,w,h,pocA,mvAx,mvAy,pocB,mvBx,mvBy,residual,null);
  }

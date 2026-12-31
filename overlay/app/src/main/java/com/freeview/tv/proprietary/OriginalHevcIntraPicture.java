@@ -51,5 +51,5 @@ public final class OriginalHevcIntraPicture {
   for(int j=0;j<n;j++){System.arraycopy(block,j*n,pixels,(y+j)*width+x,n);Arrays.fill(ready,(y+j)*width+x,(y+j)*width+x+n,true);}
  }
  public int[] picture(){for(boolean b:ready)if(!b)throw new IllegalStateException("incomplete plane");return pixels.clone();}
- public void reset(){Arrays.fill(pixels,0);Arrays.fill(ready,false);zeroResidualFastPaths=0;}
+ public void reset(){Arrays.fill(ready,false);zeroResidualFastPaths=0;}
 }
