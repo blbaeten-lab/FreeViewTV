@@ -1,0 +1,4 @@
+Synthetic silent color sequences from FFmpeg lavfi color=c=0x366F9B:s=96x48:r=5 and 96x80, five frames each.
+libx265 ultrafast ctu=32 for 96x48 and ctu=64 for 96x80. Common params:
+min-cu-size=8:tu-intra-depth=1:tu-inter-depth=1:bframes=1:b-adapt=0:b-pyramid=0:ref=1:keyint=20:min-keyint=20:scenecut=0:weightp=0:weightb=0:temporal-mvp=0:max-merge=5:sao=0:no-deblock=1:repeat-headers=1:wpp=0:pools=1:frame-threads=1:info=0
+Reference raw yuv420p decoded independently by FFmpeg. IDR supplied as independent reference seed. Four actual compressed P/B pictures per fixture, partial CTU edges force inferred splits with no split CABAC bin. Only skip-only, minimum-CU-aligned coded geometry is supported. No provider media.

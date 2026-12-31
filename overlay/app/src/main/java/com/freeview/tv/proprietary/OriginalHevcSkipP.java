@@ -6,13 +6,13 @@ import java.util.List;
 
 /**
  * Experimental restricted real compressed P-slice decoding.
- * Supports one fully covered slice of skip-only 16/32/64 CTUs with bounded splits, one active
+ * Supports one fully covered slice, including partial edge CTUs, of skip-only 16/32/64 CTUs with bounded splits, one active
  * short-term reference per list, 1–5 merge candidates, no SAO/deblocking/temporal/weights.
  * P and B skip-only pictures use zero motion; general inter blocks reject rather than conceal.
  */
 public final class OriginalHevcSkipP {
     private OriginalHevcSkipP() {}
-    public record Result(List<OriginalHevcDisplayQueue.Frame> frames,int leaves,int splitNodes) {
+    public record Result(List<OriginalHevcDisplayQueue.Frame> frames,int leaves,int splitNodes,int boundarySplits) {
         public Result { frames=List.copyOf(frames); }
     }
     public static List<OriginalHevcDisplayQueue.Frame> decode(OriginalHevcInterHeader.Parameters p,
@@ -24,7 +24,7 @@ public final class OriginalHevcSkipP {
         boolean b=header!=null&&header.sliceType()==0;
         if (p == null || header == null || sequence == null || (p.minCbSize()!=8&&p.minCbSize()!=16&&p.minCbSize()!=32)
                 || (p.ctuSize()!=16&&p.ctuSize()!=32&&p.ctuSize()!=64)||p.ctuSize()<p.minCbSize()
-                || p.width()<p.ctuSize() || p.height()<p.ctuSize() || p.width()%p.ctuSize()!=0 || p.height()%p.ctuSize()!=0 || (long)p.width()*p.height()>1048576
+                || p.width()<p.minCbSize() || p.height()<p.minCbSize() || p.width()%p.minCbSize()!=0 || p.height()%p.minCbSize()!=0 || (long)p.width()*p.height()>1048576
                 || (p.depth()!=8&&p.depth()!=10) || p.pocBits()<4 || p.pocBits()>16 || (header.nalType()!=0&&header.nalType()!=1)
                 || p.transquantBypass() || !p.deblockDisabled() || p.overrideDeblock()
                 || (header.sliceType()!=1&&!b) || header.l0Count()!=1 || header.l1Count()!=(b?1:0)
@@ -59,7 +59,7 @@ public final class OriginalHevcSkipP {
             }
         }
         try {
-            return new Result(sequence.inter(poc,header.references(),header.nalType()==1,header.output(),1,null,b?1:0,null,blocks),tree.leaves().size(),tree.splitNodes());
+            return new Result(sequence.inter(poc,header.references(),header.nalType()==1,header.output(),1,null,b?1:0,null,blocks),tree.leaves().size(),tree.splitNodes(),tree.boundarySplits());
         } catch (IllegalArgumentException | IllegalStateException e) {
             throw new IOException("invalid short-term reference state",e);
         }
