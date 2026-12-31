@@ -344,4 +344,13 @@ grep -Fq 'Stereo downmix' "$E/surround-downmix.xml"
 restart "surround-downmix"
 complete "surround-downmix-replay" 2 Playback 4 38400 64x64
 grep -Fq 'Stereo downmix' "$E/surround-downmix-replay.xml"
-echo 'Exact R171 Android existing private video routes plus FLAC 5.1 stereo AudioTrack first/replay passed; no provider or realtime acceptance.'
+# Native FLAC 5.1 sink with explicit permitted stereo fallback.
+adb shell am force-stop com.freeview.tv
+adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_flac_surround true --ez original_flac_downmix true | tee "$E/start-surround-prefer-native.txt"
+grep -F 'Status: ok' "$E/start-surround-prefer-native.txt"
+complete "surround-prefer-native" 1 Playback 4 38400 64x64
+grep -Eq '5\.1 sink|Stereo downmix' "$E/surround-prefer-native.xml"
+restart "surround-prefer-native"
+complete "surround-prefer-native-replay" 2 Playback 4 38400 64x64
+grep -Eq '5\.1 sink|Stereo downmix' "$E/surround-prefer-native-replay.xml"
+echo 'Exact R172 Android existing private video routes, explicit FLAC stereo fallback and preferred 5.1 sink first/replay passed; actual selected sink labeled in evidence; no provider or realtime acceptance.'
