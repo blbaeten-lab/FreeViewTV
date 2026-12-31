@@ -65,7 +65,7 @@ public final class OriginalHevcInterHeader {
         }
     }
 
-    public record Parameters(int spsId, int ppsId, int width, int height, int depth, int pocBits, int minCbSize, int ctuSize,
+    public record Parameters(int spsId, int ppsId, int width, int height, int depth, int pocBits, int minCbSize, int ctuSize, int profileIdc,
             List<OriginalHevcShortTermRps> rps, boolean temporal, boolean sao, boolean outputFlag,
             int extraBits, boolean cabacInit, int defaultL0, int defaultL1, int baseQp,
             boolean chromaOffsets, boolean weightedP, boolean weightedB, boolean listModification,
@@ -78,7 +78,8 @@ public final class OriginalHevcInterHeader {
         s.read(4);
         if (s.read(3) != 0) throw bad("multiple temporal sublayers");
         s.bit();
-        for (int i = 0; i < 4; i++) s.read(24); // general profile_tier_level
+        int profileIdc=s.read(8)&31; // profile_space, tier_flag, profile_idc
+        for (int i = 0; i < 3; i++) s.read(24); s.read(16); // remainder of general profile_tier_level
         int sid = s.ue(15);
         if (s.ue(3) != 1) throw bad("not 4:2:0");
         int width = s.ue(16384), height = s.ue(16384);
@@ -132,7 +133,7 @@ public final class OriginalHevcInterHeader {
         p.ue(6);
         boolean extension = p.flag();
         p.requireZero("PPS extension");
-        return new Parameters(sid, pid, width, height, depth, pocBits, 1 << minCbLog, 1 << ctuLog, sets, temporal, sao,
+        return new Parameters(sid, pid, width, height, depth, pocBits, 1 << minCbLog, 1 << ctuLog, profileIdc, sets, temporal, sao,
                 output, extra, cabac, default0, default1, base, chroma, weightedP, weightedB,
                 modification, across, override, disabled, transquant, extension);
     }
@@ -150,7 +151,7 @@ public final class OriginalHevcInterHeader {
         for (int i = 0; i < count; i++) {
             int w = 0, o = 0, cbw = 0, cbo = 0, crw = 0, cro = 0;
             if (luma[i]) { w = b.se(-128, 127); o = b.se(-128, 127); }
-            if (chroma[i]) { cbw = b.se(-128,127); cbo = b.se(-512,508); crw = b.se(-128,127); cro = b.se(-512,508); }
+            if (chroma[i]) { cbw = b.se(-128,127); cbo = b.se(-512,511); crw = b.se(-128,127); cro = b.se(-512,511); }
             result.add(new Weight(luma[i], w, o, chroma[i], cbw, cbo, crw, cro));
         }
         return result;

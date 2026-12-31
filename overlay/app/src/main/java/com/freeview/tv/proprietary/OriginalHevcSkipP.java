@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * Experimental restricted real compressed P-slice decoding.
  * Supports one fully covered slice, including partial edge CTUs, of skip-only 16/32/64 CTUs with bounded splits, one active
- * short-term reference per list, 1–5 merge candidates, no SAO/deblocking/temporal/weights.
+ * short-term reference per list, 1–5 merge candidates, no SAO/deblocking/temporal. Supports Main/Main10 slice weighting.
  * P and B skip-only pictures use zero motion; general inter blocks reject rather than conceal.
  */
 public final class OriginalHevcSkipP {
@@ -30,7 +30,7 @@ public final class OriginalHevcSkipP {
                 || (header.sliceType()!=1&&!b) || header.l0Count()!=1 || header.l1Count()!=(b?1:0)
                 || header.cabacInit() || !header.l1Modification().isEmpty()
                 || !header.l0Modification().isEmpty() || header.temporal() || header.saoLuma()
-                || header.saoChroma() || header.weights()!=null || (header.maxMergeCandidates()<1||header.maxMergeCandidates()>5)
+                || header.saoChroma() || (header.weights()!=null&&p.profileIdc()!=1&&p.profileIdc()!=2) || (header.maxMergeCandidates()<1||header.maxMergeCandidates()>5)
                 || Math.floorMod(poc,1<<p.pocBits())!=header.pocLsb())
             throw new IOException("unsupported skip-only HEVC inter slice configuration");
 
@@ -51,11 +51,13 @@ public final class OriginalHevcSkipP {
             }
             public int terminate()throws IOException{return bank.terminate();}
         });
+        int[][] weights=new int[3][];
+        if(header.weights()!=null)for(int plane=0;plane<3;plane++)weights[plane]=OriginalHevcSliceWeights.resolve(header.weights(),plane,b);
         var blocks = new ArrayList<OriginalHevcInterSequence.Block>(tree.leaves().size()*3);
         for(var leaf:tree.leaves()) {
             for (int plane=0;plane<3;plane++) {
                 int scale=plane==0?1:2,n=leaf.size()/scale;
-                blocks.add(new OriginalHevcInterSequence.Block(plane,leaf.x()/scale,leaf.y()/scale,n,n,0,0,0,b?0:-1,0,0,null,null));
+                blocks.add(new OriginalHevcInterSequence.Block(plane,leaf.x()/scale,leaf.y()/scale,n,n,0,0,0,b?0:-1,0,0,null,weights[plane]));
             }
         }
         try {
