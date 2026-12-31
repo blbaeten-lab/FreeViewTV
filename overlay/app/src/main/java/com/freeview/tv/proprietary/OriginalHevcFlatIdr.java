@@ -1,6 +1,6 @@
 package com.freeview.tv.proprietary;
 import java.io.IOException;
-/** Experimental 16x16 CTU raster, unsplit, restricted residual IDR subset. Never used as general decoder. */
+/** Restricted original Main/Main10 IDR, CTU16/32/64 with bounded split intra coding and unsplit transforms. */
 public final class OriginalHevcFlatIdr {
  private OriginalHevcFlatIdr(){}
  public record Result(int[][] planes,int saoChanged,int deblockChanged,int splitNodes,int smallCu,int largeCu){}
@@ -25,17 +25,23 @@ public final class OriginalHevcFlatIdr {
      splits++;int half=n/2;node(x,y,half,d+1);node(x+half,y,half,d+1);node(x,y+half,half,d+1);node(x+half,y+half,half,d+1);return;
     }
     if(edge)throw new IOException("partial minimum IDR CU");
+    if(n==64)throw new IOException("unsplit 64x64 intra CU requires unsupported transform tree");
     if(n==16){if(b.decision(0)!=1)throw new IOException("unsupported partition");small++;}else large++;
     int above=y%s.ctuSize==0?1:modes[at-cols];
     int mode=b.lumaMode(x==0?1:modes[at-1],above,1);
     int chroma=mode;if(b.decision(2)!=0){int[] cm={0,26,10,1};chroma=cm[2*b.bypass()+b.bypass()];if(chroma==mode)chroma=34;}
-    boolean cb=b.decision(3)!=0,cr=b.decision(3)!=0,luma=b.decision(4)!=0;
+    boolean cb=b.decision(3)!=0,cr=b.decision(3)!=0;
+    boolean luma=b.decision(4)!=0;
     if((cb||cr||luma)&&!s.residualAllowed)throw new IOException("unsupported residual configuration");
     if((cb||cr||luma)&&s.cuQpDelta)qp=OriginalHevcIdrResidual.deltaQp(b,qp,s.depth);
+    transformLeaf(x,y,n,mode,chroma,luma,cb,cr);
+    for(int j=cy;j<cy+n/16;j++)for(int i=cx;i<cx+n/16;i++){int z=j*cols+i;if(depths[z]>=0)throw new IOException("overlapping IDR CU");depths[z]=d;modes[z]=mode;qps[z]=qp;}
+   }
+   void transformLeaf(int x,int y,int n,int mode,int chroma,boolean luma,boolean cb,boolean cr)throws IOException{
+    if((cb||cr||luma)&&!s.residualAllowed)throw new IOException("unsupported residual configuration");
     int[][] coeff=new int[3][];boolean[] coded={luma,cb,cr};
     for(int i=0;i<3;i++){int size=i==0?n:n/2;coeff[i]=coded[i]?OriginalHevcIdrResidual.decode(b,size,i==0,s.signHiding):new int[size*size];}
     for(int i=0;i<3;i++){int scale=i==0?1:2,size=n/scale;planes[i].reconstruct(x/scale,y/scale,size,coeff[i],i==0?Math.max(0,qp+6*(s.depth-8)):OriginalHevcIdrResidual.chromaQp(qp,i==1?s.cbOffset:s.crOffset,s.depth),i==0?mode:chroma,i==0,false);}
-    for(int j=cy;j<cy+n/16;j++)for(int i=cx;i<cx+n/16;i++){int z=j*cols+i;if(depths[z]>=0)throw new IOException("overlapping IDR CU");depths[z]=d;modes[z]=mode;qps[z]=qp;}
    }
   }
   Reader reader=new Reader();
