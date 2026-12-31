@@ -243,4 +243,4 @@ for depth in 8 10; do
  restart "combined-hls-$depth"
  complete "combined-hls-$depth-replay" 2 'Live demo' 6 59392 64x64
 done
-echo 'Exact R129 Android original low-res/full-HD/multi-GOP and complex/actual moving, multi-reference, weighted, temporal and combined P Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'
+echo 'Exact R130 Android original low-res/full-HD/multi-GOP and complex/actual moving, multi-reference, weighted, temporal and combined P Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'

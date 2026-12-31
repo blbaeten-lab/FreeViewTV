@@ -83,22 +83,25 @@ final class OriginalHevcDeblock {
  }
  static final class MotionMap {
   final int w,h,cols;final boolean[] intra,assigned,residual,tuV,tuH,puV,puH;
-  final int[] ref,mvx,mvy,qps;int strengthOne,strengthTwo;
+  final int[] ref,mvx,mvy,refB,mvxB,mvyB,qps;final boolean[] bi;int strengthOne,strengthTwo;
   MotionMap(int w,int h,int qp){
    if(w<16||h<16||w%8!=0||h%8!=0||(long)w*h>2100000)throw new IllegalArgumentException("mapped P geometry");
    this.w=w;this.h=h;cols=w/4;int n=cols*(h/4);
    intra=new boolean[n];assigned=new boolean[n];residual=new boolean[n];tuV=new boolean[n];tuH=new boolean[n];puV=new boolean[n];puH=new boolean[n];
-   ref=new int[n];mvx=new int[n];mvy=new int[n];qps=new int[n];java.util.Arrays.fill(qps,qp);
+   ref=new int[n];mvx=new int[n];mvy=new int[n];refB=new int[n];mvxB=new int[n];mvyB=new int[n];bi=new boolean[n];qps=new int[n];java.util.Arrays.fill(qps,qp);
   }
   void boundary(int x,int y,int width,int height,boolean[] v,boolean[] hmap){
    if(x>0)for(int j=y;j<y+height;j+=4)v[(j/4)*cols+x/4]=true;
    if(y>0)for(int i=x;i<x+width;i+=4)hmap[(y/4)*cols+i/4]=true;
   }
   void prediction(int x,int y,int width,int height,boolean isIntra,int reference,int mx,int my){
+   predictionBi(x,y,width,height,isIntra,reference,mx,my,false,0,0,0);
+  }
+  void predictionBi(int x,int y,int width,int height,boolean isIntra,int reference,int mx,int my,boolean second,int other,int ox,int oy){
    if(x<0||y<0||width<4||height<4||x+width>w||y+height>h||(x|y|width|height)%4!=0)throw new IllegalArgumentException("prediction geometry");
    boundary(x,y,width,height,puV,puH);
    for(int j=y/4;j<(y+height)/4;j++)for(int i=x/4;i<(x+width)/4;i++){
-    int k=j*cols+i;if(assigned[k])throw new IllegalArgumentException("overlapping P prediction");assigned[k]=true;intra[k]=isIntra;ref[k]=reference;mvx[k]=mx;mvy[k]=my;
+    int k=j*cols+i;if(assigned[k])throw new IllegalArgumentException("overlapping P prediction");assigned[k]=true;intra[k]=isIntra;ref[k]=reference;mvx[k]=mx;mvy[k]=my;bi[k]=second;refB[k]=other;mvxB[k]=ox;mvyB[k]=oy;
    }
   }
   void transform(int x,int y,int size,boolean luma){
@@ -110,8 +113,15 @@ final class OriginalHevcDeblock {
    if(!tu&&!pu)return 0;
    if(intra[q]||intra[p])return 2;
    if(tu&&(residual[q]||residual[p]))return 1;
-   return pu&&(ref[p]!=ref[q]||Math.abs((long)mvx[p]-mvx[q])>=4||Math.abs((long)mvy[p]-mvy[q])>=4)?1:0;
+   if(!pu)return 0;
+   if(bi[p]!=bi[q])return 1;
+   boolean direct=match(ref[p],mvx[p],mvy[p],ref[q],mvx[q],mvy[q]);
+   if(!bi[p])return direct?0:1;
+   direct=direct&&match(refB[p],mvxB[p],mvyB[p],refB[q],mvxB[q],mvyB[q]);
+   boolean swap=match(ref[p],mvx[p],mvy[p],refB[q],mvxB[q],mvyB[q])&&match(refB[p],mvxB[p],mvyB[p],ref[q],mvx[q],mvy[q]);
+   return direct||swap?0:1;
   }
+  private static boolean match(int ar,int ax,int ay,int br,int bx,int by){return ar==br&&Math.abs((long)ax-bx)<4&&Math.abs((long)ay-by)<4;}
   int[][] filter(int[][] picture,int depth,int beta,int tc,int cb,int cr){
    for(boolean a:assigned)if(!a)throw new IllegalArgumentException("incomplete P prediction map");strengthOne=strengthTwo=0;
    return mapped(picture,w,h,depth,qps,beta,tc,cb,cr,tuV,tuH,this);
