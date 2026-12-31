@@ -11,15 +11,19 @@ import java.util.List;
 final class OriginalSyntheticHlsDemo implements Closeable {
     private static final String A="9cf3198b715914ef074295c2fa37c08b0a1e397f2e988ca4c78f135e01ee226e";
     private static final String B="9ef88119b9b6a62004eaa99984c5429caace77f9d38a31028b7cb7e2c96ce6fa";
+    private static final String HD_A="02aca40479e5600ddd6ffa1d473c604508aa7174837bc8a64d6414839c0d670d",HD_B="a38e2522550f0f0452926483d45f2143863dc58e46fef63b4c9c7784387e8ccd";
     private static final String BOOK="5517035d29cc2b88ecd94e3483049cf21896a3dfe32c56dfb3b153295e276c64";
     private static final byte[] PLAYLIST=("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:20\n#EXTINF:0.8,\na.ts\n#EXTINF:0.8,\nb.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII);
-    private final byte[] a,b;
+    private final byte[] a,b,playlist;
+    private final boolean fullHD;
     private final ServerSocket server;
     private final Thread thread;
     private volatile boolean closed;
     private volatile Socket active;
-    OriginalSyntheticHlsDemo(InputStream first,InputStream second)throws IOException{
-        a=verified(first,A);b=verified(second,B);
+    OriginalSyntheticHlsDemo(InputStream first,InputStream second)throws IOException{this(first,second,false);}
+    OriginalSyntheticHlsDemo(InputStream first,InputStream second,boolean fullHD)throws IOException{
+        this.fullHD=fullHD;a=verified(first,fullHD?HD_A:A);b=verified(second,fullHD?HD_B:B);
+        playlist=fullHD?new String(PLAYLIST,StandardCharsets.US_ASCII).replace("0.8","0.4").getBytes(StandardCharsets.US_ASCII):PLAYLIST;
         server=new ServerSocket();server.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"),0),4);
         thread=new Thread(this::serve,"EliteOriginalDemoLoopback");thread.setDaemon(true);thread.start();
     }
@@ -47,7 +51,9 @@ final class OriginalSyntheticHlsDemo implements Closeable {
         try(var source=OriginalLiveHevcAv.checkpointed(1,65536,now,zeroSpectrumBooks())){
             source.source(0,URI.create("http://127.0.0.1:"+server.getLocalPort()+"/playlist"),now);source.refresh(0);
             var x=source.next(0);var y=source.next(0);
-            if(x==null||y==null||source.next(0)!=null||x.video().video().size()!=4||y.video().video().size()!=4)throw new IOException("Unexpected synthetic demo stream");
+            int frames=fullHD?2:4,w=fullHD?1920:32,h=fullHD?1080:32;
+            if(x==null||y==null||source.next(0)!=null||x.video().video().size()!=frames||y.video().video().size()!=frames)throw new IOException("Unexpected synthetic demo stream");
+            for(var batch:List.of(x,y))for(var frame:batch.video().video())if(frame.frame().width!=w||frame.frame().height!=h)throw new IOException("Unexpected demo geometry");
             return List.of(x,y);
         }
     }
@@ -63,7 +69,7 @@ final class OriginalSyntheticHlsDemo implements Closeable {
                 while(!line(in,budget).isEmpty()){}
                 String[] fields=req.split(" ");byte[] data=null;String type="application/octet-stream";
                 if(fields.length==3&&fields[0].equals("GET")){
-                    switch(fields[1]){case "/playlist":data=PLAYLIST;type="application/vnd.apple.mpegurl";break;case "/a.ts":data=a;type="video/mp2t";break;case "/b.ts":data=b;type="video/mp2t";break;default:break;}
+                    switch(fields[1]){case "/playlist":data=playlist;type="application/vnd.apple.mpegurl";break;case "/a.ts":data=a;type="video/mp2t";break;case "/b.ts":data=b;type="video/mp2t";break;default:break;}
                 }
                 if(data==null)data=new byte[0];String code=data.length==0?"404 Not Found":"200 OK";
                 OutputStream out=client.getOutputStream();out.write(("HTTP/1.1 "+code+"\r\nContent-Type: "+type+"\r\nContent-Length: "+data.length+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));out.write(data);out.flush();

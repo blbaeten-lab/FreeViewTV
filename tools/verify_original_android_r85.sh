@@ -49,7 +49,7 @@ adb install "$RUNNER_TEMP/original-test.apk"
 adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hevc_trial true | tee "$E/start.txt"
 grep -F 'Status: ok' "$E/start.txt"
 complete(){
- local label="$1" run="$2" kind="${3:-Playback}" pics="${4:-4}" frames="${5:-38400}"
+ local label="$1" run="$2" kind="${3:-Playback}" pics="${4:-4}" frames="${5:-38400}" geometry="${6:-}"
  for n in $(seq 1 12);do
   adb shell uiautomator dump /sdcard/original.xml >/dev/null 2>&1 || true
   adb pull /sdcard/original.xml "$E/$label.xml" >/dev/null 2>&1 || true
@@ -57,23 +57,36 @@ complete(){
   sleep 1
  done
  grep -Fq "$kind complete • $pics pictures • $frames audio frames • Run $run" "$E/$label.xml"
+ if [[ -n "$geometry" ]];then grep -Fq "• $geometry •" "$E/$label.xml";fi
  adb exec-out screencap -p > "$E/$label.png"
  adb exec-out screencap > "$E/$label.raw"
- python3 - "$E/$label.raw" <<'PY'
-import struct,sys
+ python3 - "$E/$label.raw" "$E/$label.xml" "$geometry" <<'PY'
+import struct,sys,re,xml.etree.ElementTree as ET
 x=open(sys.argv[1],'rb').read()
 w,h,fmt=struct.unpack_from('<III',x)
 assert w>0 and h>0 and fmt in (1,2), (w,h,fmt)
 offset=len(x)-w*h*4
 assert offset in (12,16), offset
-# Center of full-screen ImageView, away from text/button controls.
+# For 1080p, sample only letterboxed image pixels, including the small
+# original moving checker near the upper-left, not text or buttons.
 colors=set()
-for y in range(h*40//100,h*60//100,5):
- for x0 in range(w*40//100,w*60//100,5):
-  i=offset+(y*w+x0)*4
-  colors.add(x[i:i+3])
-assert len(colors)>10, len(colors)
-print('Rendered center has',len(colors),'distinct colors')
+if sys.argv[3]:
+ iw,ih=map(int,sys.argv[3].split('x'))
+ for node in ET.parse(sys.argv[2]).iter('node'):
+  if node.get('class')=='android.widget.ImageView':
+   l,t,r,b=map(int,re.findall(r'\d+',node.get('bounds')));break
+ else:raise AssertionError('ImageView missing')
+ scale=min((r-l)/iw,(b-t)/ih)
+ width=int(iw*scale);height=int(ih*scale);x0=l+(r-l-width)//2;y0=t+(b-t-height)//2
+ for y in range(y0+2,y0+height-2,2):
+  for col in range(x0+2,x0+width-2,2):
+   i=offset+(y*w+col)*4;colors.add(x[i:i+3])
+else:
+ for y in range(h*40//100,h*60//100,5):
+  for x0 in range(w*40//100,w*60//100,5):
+   i=offset+(y*w+x0)*4;colors.add(x[i:i+3])
+assert len(colors)>10,len(colors)
+print('Rendered image has',len(colors),'distinct colors')
 PY
  rm -f "$E/$label.raw"
 }
@@ -101,4 +114,19 @@ grep -F 'Status: ok' "$E/start-hls.txt"
 complete hls 1 'Live demo' 8 77824
 restart hls
 complete hls-replay 2 'Live demo' 8 77824
-echo 'Exact R89 Android original finite HEVC/FLAC and pinned synthetic HLS HEVC/AAC demo render and audio head counts passed, including replay; no physical device or provider acceptance.'
+# Increase the disposable device viewport and test actual full-HD bitmap geometry.
+adb shell am force-stop com.freeview.tv
+adb shell wm size 1080x1920
+adb shell wm density 320
+adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hevc_trial true --ez original_fullhd_demo true | tee "$E/start-fullhd.txt"
+grep -F 'Status: ok' "$E/start-fullhd.txt"
+complete fullhd 1 Playback 4 38400 1920x1080
+restart fullhd
+complete fullhd-replay 2 Playback 4 38400 1920x1080
+adb shell am force-stop com.freeview.tv
+adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true --ez original_fullhd_demo true | tee "$E/start-fullhd-hls.txt"
+grep -F 'Status: ok' "$E/start-fullhd-hls.txt"
+complete fullhd-hls 1 'Live demo' 4 39936 1920x1080
+restart fullhd-hls
+complete fullhd-hls-replay 2 'Live demo' 4 39936 1920x1080
+echo 'Exact R90 Android original low-resolution and 1080p finite/HLS picture and audio head counts passed, including restart; no general provider or real-time acceptance.'

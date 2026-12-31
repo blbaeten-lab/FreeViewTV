@@ -24,7 +24,7 @@ public final class OriginalHevc4364R87Test {
    }
   }
   String main=Files.readString(Path.of("app/src/main/java/com/freeview/tv/MainActivity.java"));check(main.contains("if(i==6)trial.putExtra(com.freeview.tv.proprietary.OriginalOutputActivity.EXPERIMENT_HLS_DEMO,true)"),"explicit HLS demo menu");
-  String output=Files.readString(Path.of("app/src/main/java/com/freeview/tv/proprietary/OriginalOutputActivity.java"));check(output.contains("pending.tryAcquire(750,java.util.concurrent.TimeUnit.MILLISECONDS)")&&output.contains("if(hlsDemo){runLiveDemo();return;}")&&output.contains("getAssets().open(\"original-hls-0.ts\")"),"local demo only");
+  String output=Files.readString(Path.of("app/src/main/java/com/freeview/tv/proprietary/OriginalOutputActivity.java"));check(output.contains("pending.tryAcquire(750,java.util.concurrent.TimeUnit.MILLISECONDS)")&&output.contains("if(hlsDemo){runLiveDemo();return;}")&&output.contains("fullHdDemo?\"original-hls-fullhd-0.ts\":\"original-hls-0.ts\""),"local demo only");
   System.out.println("PASS R87: exact pinned loopback synthetic HLS demo twice, eight moving frames and 77824 silent audio frames per pass; corrupt asset rejected, explicit local-only Android route.");
  }
 }
