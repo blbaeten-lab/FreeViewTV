@@ -11,31 +11,33 @@ final class OriginalHevcDeblock {
  private static final int[] CHROMA={29,30,31,32,33,33,34,34,35,35,36,36,37,37};
  static int clip(int v,int lo,int hi){return Math.max(lo,Math.min(hi,v));}
  private static int chromaQp(int q){return q<30?q:q>43?q-6:CHROMA[q-30];}
- private static int diff(int[] a){return Math.abs(a[2]-2*a[1]+a[0]);}
- private static boolean strong(int[] p,int[] q,int dpq,int beta,int tc){return 2*dpq<(beta>>2)&&Math.abs(p[3]-p[0])+Math.abs(q[0]-q[3])<(beta>>3)&&Math.abs(p[0]-q[0])<((5*tc+1)>>1);}
- private static int[] side(int[] a,int origin,int stride,boolean p){int[] out=new int[4];for(int i=0;i<4;i++)out[i]=a[origin+(p?-(i+1):i)*stride];return out;}
- private static void put(int[] a,int origin,int stride,boolean p,int i,int value){a[origin+(p?-(i+1):i)*stride]=value;}
+ private static int diffAt(int[] a,int origin,int stride,boolean p){return p?Math.abs(a[origin-3*stride]-2*a[origin-2*stride]+a[origin-stride]):Math.abs(a[origin+2*stride]-2*a[origin+stride]+a[origin]);}
+ private static boolean strongAt(int[] a,int at,int stride,int dpq,int beta,int tc){return 2*dpq<(beta>>2)&&Math.abs(a[at-4*stride]-a[at-stride])+Math.abs(a[at]-a[at+3*stride])<(beta>>3)&&Math.abs(a[at-stride]-a[at])<((5*tc+1)>>1);}
  private static void lumaEdge(int[] a,int origin,int stride,int along,int beta,int tc,int max){
   if(beta==0||tc==0)return;
-  int[][] ps=new int[4][],qs=new int[4][];
-  for(int k=0;k<4;k++){ps[k]=side(a,origin+k*along,stride,true);qs[k]=side(a,origin+k*along,stride,false);}
-  int dp0=diff(ps[0]),dp3=diff(ps[3]),dq0=diff(qs[0]),dq3=diff(qs[3]);
+  // Read the two decisive lines before any mutation. The four lines run
+  // perpendicular to the filtering stride and are independent thereafter.
+  int end=origin+3*along,dp0=diffAt(a,origin,stride,true),dp3=diffAt(a,end,stride,true),dq0=diffAt(a,origin,stride,false),dq3=diffAt(a,end,stride,false);
   int dp=dp0+dp3,dq=dq0+dq3;if(dp+dq>=beta)return;
-  boolean useStrong=strong(ps[0],qs[0],dp0+dq0,beta,tc)&&strong(ps[3],qs[3],dp3+dq3,beta,tc);
+  boolean useStrong=strongAt(a,origin,stride,dp0+dq0,beta,tc)&&strongAt(a,end,stride,dp3+dq3,beta,tc);
   int sideLimit=(beta+(beta>>1))>>3;boolean fp=dp<sideLimit,fq=dq<sideLimit;
   for(int k=0;k<4;k++){
-   int[] p=ps[k],q=qs[k];int at=origin+k*along;
+   int at=origin+k*along,p0=a[at-stride],p1=a[at-2*stride],p2=a[at-3*stride],q0=a[at],q1=a[at+stride],q2=a[at+2*stride];
    if(useStrong){
-    int[] v={(p[2]+2*p[1]+2*p[0]+2*q[0]+q[1]+4)>>3,(p[2]+p[1]+p[0]+q[0]+2)>>2,(2*p[3]+3*p[2]+p[1]+p[0]+q[0]+4)>>3};
-    int[] u={(p[1]+2*p[0]+2*q[0]+2*q[1]+q[2]+4)>>3,(p[0]+q[0]+q[1]+q[2]+2)>>2,(p[0]+q[0]+q[1]+3*q[2]+2*q[3]+4)>>3};
-    for(int i=0;i<3;i++){put(a,at,stride,true,i,clip(v[i],p[i]-2*tc,p[i]+2*tc));put(a,at,stride,false,i,clip(u[i],q[i]-2*tc,q[i]+2*tc));}
+    int p3=a[at-4*stride],q3=a[at+3*stride],lim=2*tc;
+    a[at-stride]=clip((p2+2*p1+2*p0+2*q0+q1+4)>>3,p0-lim,p0+lim);
+    a[at-2*stride]=clip((p2+p1+p0+q0+2)>>2,p1-lim,p1+lim);
+    a[at-3*stride]=clip((2*p3+3*p2+p1+p0+q0+4)>>3,p2-lim,p2+lim);
+    a[at]=clip((p1+2*p0+2*q0+2*q1+q2+4)>>3,q0-lim,q0+lim);
+    a[at+stride]=clip((p0+q0+q1+q2+2)>>2,q1-lim,q1+lim);
+    a[at+2*stride]=clip((p0+q0+q1+3*q2+2*q3+4)>>3,q2-lim,q2+lim);
    }else{
-    int delta=(9*(q[0]-p[0])-3*(q[1]-p[1])+8)>>4;
+    int delta=(9*(q0-p0)-3*(q1-p1)+8)>>4;
     if(Math.abs(delta)>=10*tc)continue;
-    delta=clip(delta,-tc,tc);put(a,at,stride,true,0,clip(p[0]+delta,0,max));put(a,at,stride,false,0,clip(q[0]-delta,0,max));
+    delta=clip(delta,-tc,tc);a[at-stride]=clip(p0+delta,0,max);a[at]=clip(q0-delta,0,max);
     int half=tc>>1;
-    if(fp){int change=clip((((p[2]+p[0]+1)>>1)-p[1]+delta)>>1,-half,half);put(a,at,stride,true,1,clip(p[1]+change,0,max));}
-    if(fq){int change=clip((((q[2]+q[0]+1)>>1)-q[1]-delta)>>1,-half,half);put(a,at,stride,false,1,clip(q[1]+change,0,max));}
+    if(fp){int change=clip((((p2+p0+1)>>1)-p1+delta)>>1,-half,half);a[at-2*stride]=clip(p1+change,0,max);}
+    if(fq){int change=clip((((q2+q0+1)>>1)-q1-delta)>>1,-half,half);a[at+stride]=clip(q1+change,0,max);}
    }
   }
  }
