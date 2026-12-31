@@ -33,6 +33,23 @@ public final class OriginalVideoDecoder {
             if(row+1<h){out[i+w]=intRgb(y[i+w],r,g,b,offset,round,depth);if(col+1<w)out[i+w+1]=intRgb(y[i+w+1],r,g,b,offset,round,depth);}
         }return out;
     }
+    /** Internal strided conformance-window conversion from an already validated private picture. */
+    static int[] i420CropArgb(int[][] planes,int sw,int sh,int ox,int oy,int w,int h,int depth,boolean bt709){
+        if(sw<=0||sh<=0||(long)sw*sh>16777216L)throw new IllegalArgumentException("invalid coded dimensions");
+        int src=sw*sh,n=pixels(w,h);
+        if((sw&1)!=0||(sh&1)!=0||(ox&1)!=0||(oy&1)!=0||(w&1)!=0||(h&1)!=0||ox<0||oy<0||ox>sw-w||oy>sh-h||(depth!=8&&depth!=10)||planes==null||planes.length!=3)throw new IllegalArgumentException("invalid I420 crop");
+        for(int i=0;i<3;i++)if(planes[i]==null||planes[i].length!=(i==0?src:src/4))throw new IllegalArgumentException("invalid crop plane size");
+        int[] out=new int[n],y=planes[0],u=planes[1],v=planes[2];int rv=bt709?459:409,gu=bt709?55:100,gv=bt709?136:208,bu=bt709?541:516;
+        int scale=1<<(depth-8),center=128*scale,offset=16*scale,round=128*scale,cw=sw/2,max=(1<<depth)-1;
+        for(int row=0;row<h;row+=2)for(int col=0;col<w;col+=2){
+            int c=((row+oy)/2)*cw+(col+ox)/2,si=(row+oy)*sw+col+ox,di=row*w+col;
+            int a=y[si],b0=y[si+1],c0=y[si+sw],d=y[si+sw+1],cu=u[c],cv=v[c];
+            if((a|b0|c0|d|cu|cv)<0||a>max||b0>max||c0>max||d>max||cu>max||cv>max)throw new IllegalArgumentException("invalid I420 crop sample");
+            int uu=cu-center,vv=cv-center,r=rv*vv,g=-gu*uu-gv*vv,b=bu*uu;
+            out[di]=intRgb(a,r,g,b,offset,round,depth);out[di+1]=intRgb(b0,r,g,b,offset,round,depth);
+            out[di+w]=intRgb(c0,r,g,b,offset,round,depth);out[di+w+1]=intRgb(d,r,g,b,offset,round,depth);
+        }return out;
+    }
     private static int intRgb(int y,int r,int g,int b,int offset,int round,int shift){
         int l=298*(y-offset)+round;return 0xff000000|(clamp((l+r)>>shift)<<16)|(clamp((l+g)>>shift)<<8)|clamp((l+b)>>shift);
     }

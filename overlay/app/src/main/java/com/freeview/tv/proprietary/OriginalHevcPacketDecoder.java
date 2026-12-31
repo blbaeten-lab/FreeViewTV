@@ -97,6 +97,6 @@ final class OriginalHevcPacketDecoder {
         for(var f:decoded){Long pts=pendingPts.remove(f.poc);if(pts==null||pts<=lastOutputNs)throw new IOException("HEVC POC/PTS order mismatch");lastOutputNs=pts;ready.add(new Timed(pts,convert(f)));}
     }
     private OriginalMjpeg.Frame convert(OriginalHevcDisplayQueue.Frame output)throws IOException{
-            return output.cropped(parameters.cropLeft(),parameters.cropTop(),parameters.displayWidth(),parameters.displayHeight()).displayArgb(bt709);
+            return output.displayArgbCropped(parameters.cropLeft(),parameters.cropTop(),parameters.displayWidth(),parameters.displayHeight(),bt709);
     }
 }

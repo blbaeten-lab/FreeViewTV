@@ -10,9 +10,18 @@ public final class OriginalHevcDisplayQueue {
   /** Internal presentation only: immutable private snapshots are read directly;
    * callers receive a newly allocated ARGB array, never the reference planes. */
   OriginalMjpeg.Frame displayArgb(boolean bt709){return new OriginalMjpeg.Frame(width,height,OriginalVideoDecoder.i420IntPlanes(planes,width,height,depth,bt709));}
+  /** Convert the requested conformance window without creating cropped YUV arrays.
+   * The explicitly opted-in native color experiment keeps its exact packed-input path. */
+  OriginalMjpeg.Frame displayArgbCropped(int x,int y,int w,int h,boolean bt709){
+   checkCrop(x,y,w,h);
+   if(x==0&&y==0&&w==width&&h==height)return displayArgb(bt709);
+   if(OriginalHevcNativeMath.colorActive())return cropped(x,y,w,h).displayArgb(bt709);
+   return new OriginalMjpeg.Frame(w,h,OriginalVideoDecoder.i420CropArgb(planes,width,height,x,y,w,h,depth,bt709));
+  }
+  private void checkCrop(int x,int y,int w,int h){if(x<0||y<0||w<=0||h<=0||(x&1)!=0||(y&1)!=0||(w&1)!=0||(h&1)!=0||x>width-w||y>height-h)throw new IllegalArgumentException("conformance crop");}
   /** Presentation crop only; original coded reference planes remain untouched. */
   public Frame cropped(int x,int y,int w,int h){
-   if(x<0||y<0||w<=0||h<=0||(x&1)!=0||(y&1)!=0||(w&1)!=0||(h&1)!=0||x>width-w||y>height-h)throw new IllegalArgumentException("conformance crop");
+   checkCrop(x,y,w,h);
    if(x==0&&y==0&&w==width&&h==height)return this;
    int[][] out=new int[3][];
    for(int p=0;p<3;p++){int scale=p==0?1:2,pw=w/scale,ph=h/scale,stride=width/scale;out[p]=new int[pw*ph];for(int row=0;row<ph;row++)System.arraycopy(planes[p],(y/scale+row)*stride+x/scale,out[p],row*pw,pw);}
