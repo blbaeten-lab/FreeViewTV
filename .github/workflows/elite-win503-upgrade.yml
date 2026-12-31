@@ -1,4 +1,4 @@
-name: Elite Vision Windows 504 upgrade verification
+name: Elite Vision Windows 505 upgrade verification
 on:
   push:
     branches: ['dot/elite-win503-upgrade-20261231']
@@ -19,8 +19,8 @@ jobs:
           python-version: '3.12'
       - uses: actions/download-artifact@v4
         with:
-          name: EliteVision-504-Windows-validation-only
-          run-id: 52976088331
+          name: EliteVision-505-Windows-validation-only
+          run-id: 52987979335
           github-token: ${{ github.token }}
           repository: blbaeten-lab/FreeViewTV
           path: ${{ runner.temp }}/candidate
@@ -35,7 +35,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: EliteVision-504-upgrade-evidence
+          name: EliteVision-505-upgrade-evidence
           path: |
             ${{ runner.temp }}/upgrade-proof.txt
             ${{ runner.temp }}/installed-smoke.log

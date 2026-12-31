@@ -10,7 +10,10 @@ folder=Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppL
 folder.mkdir(parents=True,exist_ok=True)
 db=folder/'library.sqlite3'
 lib=Library(str(db))
-lib.import_playlist('Synthetic Upgrade Fixture',['#EXTINF:-1 group-title="News",Only local test','https://example.com/live/demo.ts'])
+lib.import_playlist('Synthetic Upgrade Fixture',['#EXTINF:-1 group-title="News",Only local test','https://example.invalid/live/demo.ts','#EXTINF:-1 group-title="Movies" tvg-logo="posters/sample.png?sig=x%2By,c",Synthetic relative artwork','https://streams.invalid/movie/demo.mp4'],source_input=('url','https://playlist.invalid/nested/get.php?username=synthetic&password=synthetic'))
+ident=lib.page('movies')[0][0]
+lib.favorite(ident);lib.save_resume(ident,12345)
+assert lib.db.execute('select logo,favorite,resume from media where id=?',(ident,)).fetchone()==('posters/sample.png?sig=x%2By,c',1,12345)
 assert any(name=='Synthetic Upgrade Fixture' for _,name in lib.sources())
 lib.close()
 (Path(os.environ['RUNNER_TEMP'])/'elite-test-data-path.txt').write_text(str(db))
