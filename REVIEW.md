@@ -1,0 +1,13 @@
+# LibVLC 3.6.5 arm64 alternative validation — branch review
+**Do not publish or integrate the resulting AAR into a production app.** This workflow produces an isolated artifact only and checks some concrete native binary/source evidence. It does not clear licenses or test physical devices.
+
+Files to overlay on the new branch:
+- .github/workflows/elite-libvlc-alternative-validation.yml
+- tools/libvlc-alt/build-arm64-alt-l.sh
+- tools/libvlc-alt/audit-aar.py
+
+Upstream release tag source CI selected registry.videolan.org/vlc-debian-android:20250806120145 for arm64. The public registry manifest was retrieved and rehashed: sha256:a4a15ef55059372cd546e71995988eda0e2be6aecbca7edd93dc02a246cb69e0. Official image config digest sha256:0d08d975f161419baf8b130830c7e1430f811fb72f777e6ab66e07aba94156e9 also matched content, confirms Linux amd64 and Android NDK 28.2.13676358. Image compressed layers total ~1.87 GB; it was NOT pulled or executed locally. The workflow pins the manifest by digest, records identity, stops on pull/SDK/NDK failure, and verifies preflight before native compilation. Source checkout is pinned to the exact upstream VideoLAN tag and validates JNI/VLC base+20 patched commits. It forces license mode l (LGPLv3 + ad clauses), omits the prebuilt contrib flag, checks generated contrib config for GPL absence and intended switches, inventories native binaries and actual FFmpeg marker evidence, and rejects an AAR containing --enable-gpl or FFmpeg GPL license markers. The positive LGPL libavcodec/version marker gate also fails closed if inconclusive. Full SBOM/corresponding-source package and actual licensing review remain separate tasks.
+
+Root can start the run via exact new branch push or manual dispatch on that branch if GitHub permits. No other branch triggers. Run posts only Actions artifact with 14-day retention, no release, package registry, update manifest, app changes, environment secret, signing or deployment. Root should inspect job logs and evidence, then perform controlled physical acceptance and source/license review before choosing whether to integrate.
+
+If the registry pull/preflight blocks: retain evidence and use an isolated Ubuntu/Debian native runner prepared with the same VideoLAN documented build dependencies, Android SDK and exact NDK r28c, Gradle wrapper/AGP and pinned source scripts. Do not use an arbitrary alternate image or silently fall back to a GPL/prebuilt package. The shell script intentionally fails on missing SDK or NDK rather than adjusting its target. No credentials are required; do not log into a registry automatically. If native source transfer or build is blocked, report that gate and do not manufacture a passing artifact.
