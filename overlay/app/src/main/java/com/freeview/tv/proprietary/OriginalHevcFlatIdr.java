@@ -3,7 +3,7 @@ import java.io.IOException;
 /** Restricted original Main/Main10 IDR, CTU16/32/64 with bounded split intra coding and transform trees down to 4x4 luma. */
 public final class OriginalHevcFlatIdr {
  private OriginalHevcFlatIdr(){}
- public record Result(int[][] planes,int saoChanged,int deblockChanged,int splitNodes,int smallCu,int largeCu,int tinyCu,int directionalTransforms,int horizontalTransforms,int verticalTransforms,int strongFiltered,int strongChanged,int transformSplits,int forcedTransforms,int optionalTransforms,int fourTransforms,int fourCoded,int fourChromaCoded){}
+ public record Result(int[][] planes,int saoChanged,int deblockChanged,int splitNodes,int smallCu,int largeCu,int tinyCu,int directionalTransforms,int horizontalTransforms,int verticalTransforms,int strongFiltered,int strongChanged,int transformSplits,int forcedTransforms,int optionalTransforms,int fourTransforms,int fourCoded,int fourChromaCoded,int nxnPartitions){}
  public static int[][] decode(byte[] sps,byte[] pps,byte[] nal)throws IOException{return decodeWithStats(sps,pps,nal).planes();}
  public static Result decodeWithStats(byte[] sps,byte[] pps,byte[] nal)throws IOException {
   var s=OriginalHevcIdrSlice.parse(sps,pps,nal);
@@ -12,11 +12,11 @@ public final class OriginalHevcFlatIdr {
   int[] init=OriginalHevcIdrResidual.init();int merge=init.length,type=merge+1,split=merge+2,transformCtx=split+3,cbDepth1=transformCtx+3,lumaDepth1=cbDepth1+3;init=java.util.Arrays.copyOf(init,init.length+12);init[merge]=153;init[type]=200;init[split]=139;init[split+1]=141;init[split+2]=157;init[transformCtx]=153;init[transformCtx+1]=138;init[transformCtx+2]=138;init[cbDepth1]=138;init[cbDepth1+1]=182;init[cbDepth1+2]=154;init[lumaDepth1]=111;
   var b=new OriginalHevcContextBank(s.arithmetic(),init,s.qp);
   OriginalHevcSaoPicture sao=s.saoLuma||s.saoChroma?new OriginalHevcSaoPicture(s.width,s.height,s.ctuSize,s.depth,s.saoLuma,s.saoChroma,b,merge,type):null;
-  int min=s.minCuSize,cols=s.width/min,rows=s.height/min;int[] modes=new int[cols*rows],qps=new int[cols*rows],depths=new int[cols*rows];java.util.Arrays.fill(depths,-1);java.util.Arrays.fill(modes,1);
+  int min=s.minCuSize,cols=s.width/min,rows=s.height/min;int modeCols=s.width/4;int[] modes=new int[modeCols*(s.height/4)],qps=new int[cols*rows],depths=new int[cols*rows];java.util.Arrays.fill(depths,-1);java.util.Arrays.fill(modes,1);
   var planes=new OriginalHevcIntraPicture[]{new OriginalHevcIntraPicture(s.width,s.height,s.depth),new OriginalHevcIntraPicture(s.width/2,s.height/2,s.depth),new OriginalHevcIntraPicture(s.width/2,s.height/2,s.depth)};
   final int splitCtx=split;
   class Reader{
-   int qp=s.qp,splits,small,large,tiny,directional,horizontal,vertical,transformSplits,forcedTransforms,optionalTransforms,fourTransforms,fourCoded,fourChromaCoded;
+   int qp=s.qp,splits,small,large,tiny,directional,horizontal,vertical,transformSplits,forcedTransforms,optionalTransforms,fourTransforms,fourCoded,fourChromaCoded,nxnPartitions;
    int depth(int x,int y){return x<0||y<0||x>=cols||y>=rows?-1:depths[y*cols+x];}
    void node(int x,int y,int n,int d)throws IOException{
     if(x>=s.width||y>=s.height)return;
@@ -26,14 +26,32 @@ public final class OriginalHevcFlatIdr {
     }
     if(edge)throw new IOException("partial minimum IDR CU");
     if(n==64)throw new IOException("unsplit 64x64 intra CU requires unsupported transform tree");
-    if(n==min&&b.decision(0)!=1)throw new IOException("unsupported minimum intra partition");
+    boolean nxn=n==min&&b.decision(0)!=1;if(nxn&&(n!=8||s.cuQpDelta))throw new IOException("unsupported minimum NxN intra partition");
     if(n==8)tiny++;else if(n==16)small++;else large++;
-    int above=y%s.ctuSize==0?1:modes[at-cols];
-    int mode=b.lumaMode(x==0?1:modes[at-1],above,1);
-    int chroma=mode;if(b.decision(2)!=0){int[] cm={0,26,10,1};chroma=cm[2*b.bypass()+b.bypass()];if(chroma==mode)chroma=34;}
-    transformTree(x,y,n,mode,chroma,0,true,true);
-    for(int j=cy;j<cy+n/min;j++)for(int i=cx;i<cx+n/min;i++){int z=j*cols+i;if(depths[z]>=0)throw new IOException("overlapping IDR CU");depths[z]=d;modes[z]=mode;qps[z]=qp;}
+    if(nxn){
+     nxnPartitions++;
+     int[] flags=new int[4],puModes=new int[4];
+     for(int i=0;i<4;i++)flags[i]=b.decision(1);
+     for(int i=0;i<4;i++){int px=x+(i&1)*4,py=y+(i>>1)*4;
+      puModes[i]=OriginalHevcIntraModes.decode(modeLeft(px,py),modeAbove(px,py),flags[i]==1,b::bypass);fillMode(px,py,4,puModes[i]);}
+     int chroma=chromaMode(puModes[0]);
+     boolean cb=b.decision(3)!=0,cr=b.decision(3)!=0;
+     transformSplits++;forcedTransforms++;
+     for(int i=0;i<4;i++){
+      boolean luma=b.decision(lumaDepth1)!=0;fourTransforms++;if(luma)fourCoded++;
+      component(0,x+(i&1)*4,y+(i>>1)*4,4,puModes[i],luma);
+      if(i==3){fourChromaCoded+=(cb?1:0)+(cr?1:0);component(1,x/2,y/2,4,chroma,cb);component(2,x/2,y/2,4,chroma,cr);}
+     }
+    }else{
+     int mode=b.lumaMode(modeLeft(x,y),modeAbove(x,y),1),chroma=chromaMode(mode);
+     fillMode(x,y,n,mode);transformTree(x,y,n,mode,chroma,0,true,true);
+    }
+    for(int j=cy;j<cy+n/min;j++)for(int i=cx;i<cx+n/min;i++){int z=j*cols+i;if(depths[z]>=0)throw new IOException("overlapping IDR CU");depths[z]=d;qps[z]=qp;}
    }
+   int modeLeft(int x,int y){return x==0?1:modes[(y/4)*modeCols+x/4-1];}
+   int modeAbove(int x,int y){return y%s.ctuSize==0?1:modes[(y/4-1)*modeCols+x/4];}
+   void fillMode(int x,int y,int n,int mode){for(int j=y/4;j<(y+n)/4;j++)for(int i=x/4;i<(x+n)/4;i++)modes[j*modeCols+i]=mode;}
+   int chromaMode(int mode)throws IOException{int chroma=mode;if(b.decision(2)!=0){int[] cm={0,26,10,1};chroma=cm[2*b.bypass()+b.bypass()];if(chroma==mode)chroma=34;}return chroma;}
    void transformTree(int x,int y,int n,int mode,int chroma,int d,boolean parentCb,boolean parentCr)throws IOException{
     if(n<8||d>3)throw new IOException("unsupported intra transform tree geometry");
     boolean forced=n>s.maxTuSize,subdivide=forced;
@@ -90,6 +108,6 @@ public final class OriginalHevcFlatIdr {
    for(int p=0;p<3;p++)for(int i=0;i<picture[p].length;i++)if(picture[p][i]!=filtered[p][i])deblockChanged++;
    picture=filtered;
   }
-  return new Result(sao==null?picture:sao.filter(picture),sao==null?0:sao.changed(),deblockChanged,reader.splits,reader.small,reader.large,reader.tiny,reader.directional,reader.horizontal,reader.vertical,planes[0].strongFiltered(),planes[0].strongChanged(),reader.transformSplits,reader.forcedTransforms,reader.optionalTransforms,reader.fourTransforms,reader.fourCoded,reader.fourChromaCoded);
+  return new Result(sao==null?picture:sao.filter(picture),sao==null?0:sao.changed(),deblockChanged,reader.splits,reader.small,reader.large,reader.tiny,reader.directional,reader.horizontal,reader.vertical,planes[0].strongFiltered(),planes[0].strongChanged(),reader.transformSplits,reader.forcedTransforms,reader.optionalTransforms,reader.fourTransforms,reader.fourCoded,reader.fourChromaCoded,reader.nxnPartitions);
  }
 }
