@@ -89,7 +89,7 @@ final class OriginalHevcPResidual {
         boolean skipped=coded&&p.transformSkip()&&size==4&&bank.transformSkip(BASE+139+(plane==0?0:1));
         int[] levels=coded?OriginalHevcIdrResidual.decode(bank,size,plane==0,p.signHiding(),BASE,scan):new int[size*size];
         if(coded&&scan!=0)counts[0]++;
-        blocks.add(OriginalHevcInterSequence.Block.intra(plane,x/scale,y/scale,size,levels,qp,mode,p.strongSmoothing(),skipped,p.scalingEnabled()));
+        blocks.add(OriginalHevcInterSequence.Block.intra(plane,x/scale,y/scale,size,levels,qp,mode,p.strongSmoothing(),skipped,p.scalingList()));
     }
     record Tu(int x,int y,int size,boolean luma){}
     record ResidualResult(int[][] residual,int splits,int four,int fourChroma,java.util.List<Tu> tus){}
@@ -131,7 +131,7 @@ final class OriginalHevcPResidual {
         int qp=plane==0?qg.qp()+6*(p.depth()-8):OriginalHevcIdrResidual.chromaQp(qg.qp(),plane==1?p.cbOffset():p.crOffset(),p.depth());
         boolean skipped=p.transformSkip()&&size==4&&bank.transformSkip(BASE+139+(plane==0?0:1));
         int[] levels=OriginalHevcIdrResidual.decode(bank,size,plane==0,p.signHiding(),BASE);
-        int[] scaled=OriginalHevcReconstruction.dequantize(levels,size,p.depth(),qp,p.scalingEnabled(),false);
+        int[] scaled=OriginalHevcReconstruction.dequantize(levels,size,p.depth(),qp,p.scalingList(),plane,false);
         int[] block=skipped?OriginalHevcReconstruction.inverseSkip4(scaled,p.depth()):OriginalHevcReconstruction.inverse(scaled,size,p.depth(),false);
         if(residual[plane]==null)residual[plane]=new int[stride*stride];
         for(int j=0;j<size;j++)System.arraycopy(block,j*size,residual[plane],(y/scale+j)*stride+x/scale,size);

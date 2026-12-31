@@ -71,7 +71,7 @@ public final class OriginalHevcInterHeader {
             int extraBits, boolean cabacInit, int defaultL0, int defaultL1, int baseQp,
             boolean chromaOffsets, boolean weightedP, boolean weightedB, boolean listModification,
             boolean acrossSlices, boolean overrideDeblock, boolean deblockDisabled, boolean transquantBypass, boolean headerExtension,
-            int cropLeft,int cropTop,int displayWidth,int displayHeight,int intraTransformDepth,int betaOffset,int tcOffset,boolean strongSmoothing,boolean ampEnabled,int maxDpbPictures,int qpDeltaDepth,boolean wavefront) {
+            int cropLeft,int cropTop,int displayWidth,int displayHeight,int intraTransformDepth,int betaOffset,int tcOffset,boolean strongSmoothing,boolean ampEnabled,int maxDpbPictures,int qpDeltaDepth,boolean wavefront,OriginalHevcScalingList scalingList) {
         public Parameters { rps = List.copyOf(rps); }
     }
 
@@ -103,7 +103,7 @@ public final class OriginalHevcInterHeader {
         int minTransformLog=2+s.ue(3),maxTransformLog=minTransformLog+s.ue(3);
         int interDepth=s.ue(6),intraDepth=s.ue(6);
         if(maxTransformLog>5)throw bad("transform size");
-        boolean scalingEnabled=s.flag();if(scalingEnabled)s.requireZero("scaling list data");
+        boolean scalingEnabled=s.flag();OriginalHevcScalingList scalingList=scalingEnabled?(s.flag()?readScaling(s):OriginalHevcScalingList.defaults()):null;
         boolean ampEnabled=s.flag();
         boolean sao = s.flag();
         s.requireZero("PCM");
@@ -139,16 +139,23 @@ public final class OriginalHevcInterHeader {
             disabled = p.flag();
             if (!disabled) { betaOffset=p.se(-6, 6); tcOffset=p.se(-6, 6); }
         }
-        p.requireZero("PPS scaling list data");
+        if(p.flag()){if(!scalingEnabled)throw bad("PPS scaling without SPS");scalingList=readScaling(p);}
         boolean modification = p.flag();
         int parallelMergeLog2=2+p.ue(ctuLog-2);
         boolean extension = p.flag();
         p.requireZero("PPS extension");
         return new Parameters(sid, pid, width, height, depth, pocBits, 1 << minCbLog, 1 << ctuLog, profileIdc, parallelMergeLog2, 1<<minTransformLog,1<<maxTransformLog,interDepth,maxReorder,scalingEnabled,signHiding,transformSkip,qpDelta,cbOffset,crOffset,sets, temporal, sao,
                 output, extra, cabac, default0, default1, base, chroma, weightedP, weightedB,
-                modification, across, override, disabled, transquant, extension,cropLeft,cropTop,displayWidth,displayHeight,intraDepth,betaOffset,tcOffset,strongSmoothing,ampEnabled,maxDpbBuffering+1,qpDeltaDepth,wavefront);
+                modification, across, override, disabled, transquant, extension,cropLeft,cropTop,displayWidth,displayHeight,intraDepth,betaOffset,tcOffset,strongSmoothing,ampEnabled,maxDpbBuffering+1,qpDeltaDepth,wavefront,scalingList);
     }
 
+    private static OriginalHevcScalingList readScaling(Bits b)throws IOException{
+        return OriginalHevcScalingList.read(new OriginalHevcScalingList.Reader(){
+            public int bit()throws IOException{return b.bit();}
+            public int ue(int max)throws IOException{return b.ue(max);}
+            public int se(int min,int max)throws IOException{return b.se(min,max);}
+        });
+    }
     public record Weight(boolean lumaPresent, int lumaDelta, int lumaOffset, boolean chromaPresent,
             int cbDelta, int cbOffset, int crDelta, int crOffset) {}
     public record WeightTable(int lumaDenom, int chromaDenom, List<Weight> l0, List<Weight> l1) {
@@ -184,15 +191,23 @@ public final class OriginalHevcInterHeader {
         return List.copyOf(indices);
     }
 
+    // Android API 30 and older Fire TV builds do not implement Java 16
+    // Stream.toList(). Use plain collections and defensive byte copies.
+    private static List<byte[]> copyRows(List<byte[]> input){
+        if(input.isEmpty())return List.of();
+        var out=new ArrayList<byte[]>(input.size());
+        for(byte[] row:input)out.add(row.clone());
+        return java.util.Collections.unmodifiableList(out);
+    }
     public record Header(int nalType, int sliceType, int pocLsb, OriginalHevcShortTermRps references,
             boolean output, boolean temporal, boolean saoLuma, boolean saoChroma,
             int l0Count, int l1Count, List<Integer> l0Modification, List<Integer> l1Modification,
             boolean mvdL1Zero, boolean cabacInit, boolean collocatedL0, int collocatedIndex,
             WeightTable weights, int maxMergeCandidates, int qp, boolean acrossSlices,
             int headerBytes, byte[] payload,boolean deblockDisabled,int betaOffset,int tcOffset,List<byte[]> rows) {
-        public Header { l0Modification = List.copyOf(l0Modification); l1Modification = List.copyOf(l1Modification);payload = payload.clone();rows=rows.isEmpty()?List.of():rows.stream().map(byte[]::clone).toList(); }
+        public Header { l0Modification = List.copyOf(l0Modification); l1Modification = List.copyOf(l1Modification);payload = payload.clone();rows=copyRows(rows); }
         @Override public byte[] payload() { return payload.clone(); }
-        @Override public List<byte[]> rows(){return rows.isEmpty()?List.of(payload.clone()):rows.stream().map(byte[]::clone).toList();}
+        @Override public List<byte[]> rows(){return rows.isEmpty()?List.of(payload.clone()):copyRows(rows);}
     }
 
     /** Parse TRAIL_N/TRAIL_R, first independent P/B slice, with short-term references. */

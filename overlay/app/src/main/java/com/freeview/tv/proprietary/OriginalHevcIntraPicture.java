@@ -26,8 +26,8 @@ public final class OriginalHevcIntraPicture {
  public int strongFiltered(){return strongFiltered;}
  public int strongChanged(){return strongChanged;}
  public void reconstruct(int x,int y,int n,int[] coeff,int qp,int mode,boolean luma,boolean dst,boolean strongEnabled){reconstruct(x,y,n,coeff,qp,mode,luma,dst,strongEnabled,false);}
- void reconstruct(int x,int y,int n,int[] coeff,int qp,int mode,boolean luma,boolean dst,boolean strongEnabled,boolean transformSkip){reconstruct(x,y,n,coeff,qp,mode,luma,dst,strongEnabled,transformSkip,false);}
- void reconstruct(int x,int y,int n,int[] coeff,int qp,int mode,boolean luma,boolean dst,boolean strongEnabled,boolean transformSkip,boolean defaultScaling){
+ void reconstruct(int x,int y,int n,int[] coeff,int qp,int mode,boolean luma,boolean dst,boolean strongEnabled,boolean transformSkip){reconstruct(x,y,n,coeff,qp,mode,luma,dst,strongEnabled,transformSkip,null,luma?0:1);}
+ void reconstruct(int x,int y,int n,int[] coeff,int qp,int mode,boolean luma,boolean dst,boolean strongEnabled,boolean transformSkip,OriginalHevcScalingList scalingList,int plane){
   if(transformSkip&&n!=4)throw new IllegalArgumentException("transform skip geometry");
   bounds(x,y,n);for(int j=0;j<n;j++)for(int i=0;i<n;i++)if(ready[(y+j)*width+x+i])throw new IllegalStateException("overlapping block");
   int[][] r=references(x,y,n);int[] top=r[0],left=r[1];
@@ -39,7 +39,7 @@ public final class OriginalHevcIntraPicture {
    }else{t[0]=l[0]=(left[1]+2*top[0]+top[1]+2)>>2;for(int i=1;i<2*n;i++){t[i]=(top[i-1]+2*top[i]+top[i+1]+2)>>2;l[i]=(left[i-1]+2*left[i]+left[i+1]+2)>>2;}}top=t;left=l;}
   int[] pred=OriginalHevcReconstruction.predict(top,left,n,depth,mode);
   if(luma&&n<32){int max=(1<<depth)-1;if(mode==1){pred[0]=(top[1]+2*pred[0]+left[1]+2)>>2;for(int i=1;i<n;i++){pred[i]=(top[i+1]+3*pred[i]+2)>>2;pred[i*n]=(left[i+1]+3*pred[i*n]+2)>>2;}}else if(mode==26){for(int j=0;j<n;j++)pred[j*n]=Math.max(0,Math.min(max,top[1]+((left[j+1]-top[0])>>1)));}else if(mode==10){for(int i=0;i<n;i++)pred[i]=Math.max(0,Math.min(max,left[1]+((top[i+1]-top[0])>>1)));}}
-  int[] scaled=OriginalHevcReconstruction.dequantize(coeff,n,depth,qp,defaultScaling,true);int[] residual=transformSkip?OriginalHevcReconstruction.inverseSkip4(scaled,depth):OriginalHevcReconstruction.inverse(scaled,n,depth,dst);int[] block=OriginalHevcReconstruction.add(pred,residual,n,depth);
+  int[] scaled=OriginalHevcReconstruction.dequantize(coeff,n,depth,qp,scalingList,plane,true);int[] residual=transformSkip?OriginalHevcReconstruction.inverseSkip4(scaled,depth):OriginalHevcReconstruction.inverse(scaled,n,depth,dst);int[] block=OriginalHevcReconstruction.add(pred,residual,n,depth);
   for(int j=0;j<n;j++){System.arraycopy(block,j*n,pixels,(y+j)*width+x,n);Arrays.fill(ready,(y+j)*width+x,(y+j)*width+x+n,true);}
  }
  public int[] picture(){for(boolean b:ready)if(!b)throw new IllegalStateException("incomplete plane");return pixels.clone();}

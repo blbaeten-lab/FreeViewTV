@@ -41,11 +41,11 @@ public final class OriginalHevcInterPicture {
   intraBlockWithStrong(plane,x,y,n,levels,qp,mode,false);
  }
  int[] intraBlockWithStrong(int plane,int x,int y,int n,int[] levels,int qp,int mode,boolean strong){return intraBlockWithStrong(plane,x,y,n,levels,qp,mode,strong,false);}
- int[] intraBlockWithStrong(int plane,int x,int y,int n,int[] levels,int qp,int mode,boolean strong,boolean transformSkip){return intraBlockWithStrong(plane,x,y,n,levels,qp,mode,strong,transformSkip,false);}
- int[] intraBlockWithStrong(int plane,int x,int y,int n,int[] levels,int qp,int mode,boolean strong,boolean transformSkip,boolean defaultScaling){
+ int[] intraBlockWithStrong(int plane,int x,int y,int n,int[] levels,int qp,int mode,boolean strong,boolean transformSkip){return intraBlockWithStrong(plane,x,y,n,levels,qp,mode,strong,transformSkip,null);}
+ int[] intraBlockWithStrong(int plane,int x,int y,int n,int[] levels,int qp,int mode,boolean strong,boolean transformSkip,OriginalHevcScalingList scalingList){
   if(plane<0||plane>2)throw new IllegalArgumentException("intra plane");
   int w=plane==0?width:width/2,h=plane==0?height:height/2;
-  var intra=new OriginalHevcIntraPicture(w,h,depth,output[plane],covered[plane]);intra.reconstruct(x,y,n,levels,qp,mode,plane==0,plane==0&&n==4,strong,transformSkip,defaultScaling);return new int[]{intra.strongFiltered(),intra.strongChanged()};
+  var intra=new OriginalHevcIntraPicture(w,h,depth,output[plane],covered[plane]);intra.reconstruct(x,y,n,levels,qp,mode,plane==0,plane==0&&n==4,strong,transformSkip,scalingList,plane);return new int[]{intra.strongFiltered(),intra.strongChanged()};
  }
  public void weightedBlock(int plane,int x,int y,int w,int h,int pocA,int mvAx,int mvAy,Integer pocB,int mvBx,int mvBy,int[] residual,int denom,int weightA,int offsetA,int weightB,int offsetB){
   reconstruct(plane,x,y,w,h,pocA,mvAx,mvAy,pocB,mvBx,mvBy,residual,new int[]{denom,weightA,offsetA,weightB,offsetB});

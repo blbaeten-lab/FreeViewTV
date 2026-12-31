@@ -11,22 +11,13 @@ public final class OriginalHevcReconstruction {
  private static final int[][] T16=matrix(16),T32=matrix(32);
  // H.265 default quantization matrix values; 4x4 is flat, 16/32
  // use the normative 8x8 expansion and a separately inferred DC of 16.
- private static final int[] DEFAULT_INTRA={
-  16,16,16,16,17,18,21,24,16,16,16,16,17,19,22,25,
-  16,16,17,18,20,22,25,29,16,16,18,21,24,27,31,36,
-  17,17,20,24,30,35,41,47,18,19,22,27,35,44,54,65,
-  21,22,25,31,41,54,70,88,24,25,29,36,47,65,88,115};
- private static final int[] DEFAULT_INTER={
-  16,16,16,16,17,18,20,24,16,16,16,17,18,20,24,25,
-  16,16,17,18,20,24,25,28,16,17,18,20,24,25,28,33,
-  17,18,20,24,25,28,33,41,18,20,24,25,28,33,41,54,
-  20,24,25,28,33,41,54,71,24,25,28,33,41,54,71,91};
- public static int[] dequantize(int[] levels,int n,int depth,int qp){return dequantize(levels,n,depth,qp,false,false);}
- static int[] dequantize(int[] levels,int n,int depth,int qp,boolean defaultScaling,boolean intra){
+ public static int[] dequantize(int[] levels,int n,int depth,int qp){return dequantize(levels,n,depth,qp,null,0,false);}
+ static int[] dequantize(int[] levels,int n,int depth,int qp,boolean defaultScaling,boolean intra){return dequantize(levels,n,depth,qp,defaultScaling?OriginalHevcScalingList.defaults():null,0,intra);}
+ static int[] dequantize(int[] levels,int n,int depth,int qp,OriginalHevcScalingList matrix,int plane,boolean intra){
   check(n,depth);if(levels==null||levels.length!=n*n||qp<0||qp>51+6*(depth-8))throw new IllegalArgumentException("HEVC quantization");
   int[] out=new int[n*n];int[] scales={40,45,51,57,64,72};int shift=depth+Integer.numberOfTrailingZeros(n)-5;long factor=(long)scales[qp%6]*(1L<<(qp/6));
-  int[] matrix=intra?DEFAULT_INTRA:DEFAULT_INTER;int expand=Integer.numberOfTrailingZeros(n)-3;
-  for(int i=0;i<out.length;i++){if(levels[i]<-32768||levels[i]>32767)throw new IllegalArgumentException("level range");int weight=16;if(defaultScaling&&n>=8&&i!=0)weight=matrix[((i/n)>>expand)*8+((i%n)>>expand)];out[i]=rounded(levels[i]*factor*weight,shift);}
+  
+  for(int i=0;i<out.length;i++){if(levels[i]<-32768||levels[i]>32767)throw new IllegalArgumentException("level range");int weight=matrix==null?16:matrix.weight(n,plane,intra,i);out[i]=rounded(levels[i]*factor*weight,shift);}
   return out;
  }
  /** Reconstruct one already entropy-decoded intra transform block, with prepared references. */
