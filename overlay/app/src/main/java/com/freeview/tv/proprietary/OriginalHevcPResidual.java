@@ -21,31 +21,42 @@ final class OriginalHevcPResidual {
         out[BASE+123]=124;out[BASE+124]=138;out[BASE+125]=94;out[BASE+126]=107;out[BASE+127]=167;out[BASE+128]=153;return out;
     }
     static final int INTRA_LUMA=BASE+119,INTRA_CHROMA=BASE+120,SAO_MERGE=BASE+121,SAO_TYPE=BASE+122;
-    record IntraResult(java.util.List<OriginalHevcInterSequence.Block> blocks,int directional,int splits){}
+    record IntraResult(java.util.List<OriginalHevcInterSequence.Block> blocks,int directional,int splits,int four,int fourChroma){}
     static IntraResult decodeIntra(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int x,int y,int n,int mode,int chroma)throws IOException{
-        if(n<8||n>32||p.intraTransformDepth()>2||n<p.minTransformSize()||p.maxTransformSize()<8||p.scalingEnabled()||p.transformSkip()||p.qpDelta()||p.chromaOffsets())throw new IOException("unsupported P intra transform configuration");
-        var blocks=new java.util.ArrayList<OriginalHevcInterSequence.Block>();int[] counts={0,0};
+        if(n<8||n>32||p.intraTransformDepth()>3||n<p.minTransformSize()||p.maxTransformSize()<4||p.scalingEnabled()||p.transformSkip()||p.qpDelta()||p.chromaOffsets())throw new IOException("unsupported P intra transform configuration");
+        var blocks=new java.util.ArrayList<OriginalHevcInterSequence.Block>();int[] counts={0,0,0,0};
         intraTree(bank,p,h,x,y,n,mode,chroma,0,true,true,blocks,counts);
-        return new IntraResult(java.util.List.copyOf(blocks),counts[0],counts[1]);
+        return new IntraResult(java.util.List.copyOf(blocks),counts[0],counts[1],counts[2],counts[3]);
     }
     private static void intraTree(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int x,int y,int n,int mode,int chroma,int d,boolean parentCb,boolean parentCr,java.util.List<OriginalHevcInterSequence.Block> blocks,int[] counts)throws IOException{
         if(n<8||d>2)throw new IOException("unsupported P 4x4 transform");
         boolean split=n>p.maxTransformSize();
         if(!split&&n>p.minTransformSize()&&d<p.intraTransformDepth()&&bank.decision(BASE+123+5-Integer.numberOfTrailingZeros(n))!=0)throw new IOException("unsupported signaled P intra transform split");
-        if(split&&n<=8)throw new IOException("unsupported P 4x4 transform");
+        
         int ctx=d==0?14:BASE+125+d;
         boolean cb=parentCb&&bank.decision(ctx)==1,cr=parentCr&&bank.decision(ctx)==1;
-        if(split){counts[1]++;int size=n/2;for(int j=0;j<2;j++)for(int i=0;i<2;i++)intraTree(bank,p,h,x+i*size,y+j*size,size,mode,chroma,d+1,cb,cr,blocks,counts);return;}
+        if(split){counts[1]++;
+            if(n==8){
+                for(int i=0;i<4;i++){
+                    boolean luma=bank.decision(BASE+128)==1;
+                    appendIntra(bank,p,h,x+(i&1)*4,y+(i>>1)*4,4,0,mode,luma,blocks,counts);
+                    if(luma)counts[2]++;
+                    if(i==3){appendIntra(bank,p,h,x,y,4,1,chroma,cb,blocks,counts);appendIntra(bank,p,h,x,y,4,2,chroma,cr,blocks,counts);counts[3]+=(cb?1:0)+(cr?1:0);}
+                }
+            }else{int size=n/2;for(int j=0;j<2;j++)for(int i=0;i<2;i++)intraTree(bank,p,h,x+i*size,y+j*size,size,mode,chroma,d+1,cb,cr,blocks,counts);}
+            return;
+        }
         boolean luma=bank.decision(d==0?15:BASE+128)==1;
         boolean[] coded={luma,cb,cr};
-        for(int plane=0;plane<3;plane++){
-            int scale=plane==0?1:2,size=n/scale,m=plane==0?mode:chroma;
-            int qp=plane==0?h.qp()+6*(p.depth()-8):OriginalHevcIdrResidual.chromaQp(h.qp(),plane==1?p.cbOffset():p.crOffset(),p.depth());
-            int scan=OriginalHevcCoefficientSyntax.intraScan(size,plane==0,m);
-            int[] levels=coded[plane]?OriginalHevcIdrResidual.decode(bank,size,plane==0,p.signHiding(),BASE,scan):new int[size*size];
-            if(coded[plane]&&scan!=0)counts[0]++;
-            blocks.add(OriginalHevcInterSequence.Block.intra(plane,x/scale,y/scale,size,levels,qp,m,p.strongSmoothing()));
-        }
+        for(int plane=0;plane<3;plane++)appendIntra(bank,p,h,x,y,plane==0?n:n/2,plane,plane==0?mode:chroma,coded[plane],blocks,counts);
+    }
+    private static void appendIntra(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int x,int y,int size,int plane,int mode,boolean coded,java.util.List<OriginalHevcInterSequence.Block> blocks,int[] counts)throws IOException{
+        int scale=plane==0?1:2;
+        int qp=plane==0?h.qp()+6*(p.depth()-8):OriginalHevcIdrResidual.chromaQp(h.qp(),plane==1?p.cbOffset():p.crOffset(),p.depth());
+        int scan=OriginalHevcCoefficientSyntax.intraScan(size,plane==0,mode);
+        int[] levels=coded?OriginalHevcIdrResidual.decode(bank,size,plane==0,p.signHiding(),BASE,scan):new int[size*size];
+        if(coded&&scan!=0)counts[0]++;
+        blocks.add(OriginalHevcInterSequence.Block.intra(plane,x/scale,y/scale,size,levels,qp,mode,p.strongSmoothing()));
     }
     record ResidualResult(int[][] residual,int splits,int four,int fourChroma){}
     static ResidualResult decode(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n)throws IOException{
