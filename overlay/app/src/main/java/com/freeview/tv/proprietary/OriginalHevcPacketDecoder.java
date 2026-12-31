@@ -25,8 +25,8 @@ final class OriginalHevcPacketDecoder {
             }
             if(a==null||b==null)throw new IOException("missing SPS/PPS");
             sps=a;pps=b;parameters=OriginalHevcInterHeader.parameters(sps,pps);
-            if(parameters.depth()!=8||parameters.maxReorder()!=0||(long)parameters.width()*parameters.height()>1048576
-                    ||config.info.width!=parameters.width()||config.info.height!=parameters.height())throw new IOException("unsupported HEVC packet configuration");
+            if(parameters.depth()!=8||parameters.maxReorder()!=0||(long)parameters.width()*parameters.height()>2100000
+                    ||config.info.width!=parameters.displayWidth()||config.info.height!=parameters.displayHeight())throw new IOException("unsupported HEVC packet configuration");
         }catch(IllegalArgumentException e){throw new IOException("malformed HEVC configuration",e);}
     }
     void reset(){sequence=null;failed=false;lastPoc=0;}
@@ -51,7 +51,7 @@ final class OriginalHevcPacketDecoder {
             List<OriginalHevcDisplayQueue.Frame> output;
             if(vcl.type==19||vcl.type==20){
                 var seed=OriginalHevcFlatIdr.decode(sps,pps,vcl.bytes);
-                sequence=new OriginalHevcInterSequence(parameters.width(),parameters.height(),8,8,0,8L*parameters.width()*parameters.height());
+                sequence=new OriginalHevcInterSequence(parameters.width(),parameters.height(),8,(long)parameters.width()*parameters.height()>1048576?2:8,0,8L*parameters.width()*parameters.height());
                 output=sequence.intra(0,OriginalHevcShortTermRps.empty(),true,true,seed);
                 lastPoc=0;
             }else if(vcl.type==0||vcl.type==1){
@@ -63,9 +63,9 @@ final class OriginalHevcPacketDecoder {
                 lastPoc=poc;
             }else throw new IOException("unsupported HEVC picture type");
             if(output.size()!=1)throw new IOException("exactly one HEVC presentation picture required");
-            int[][] planes=output.get(0).planes();byte[][] pixels=new byte[3][];
+            int[][] planes=output.get(0).cropped(parameters.cropLeft(),parameters.cropTop(),parameters.displayWidth(),parameters.displayHeight()).planes();byte[][] pixels=new byte[3][];
             for(int k=0;k<3;k++){pixels[k]=new byte[planes[k].length];for(int i=0;i<pixels[k].length;i++)pixels[k][i]=(byte)planes[k][i];}
-            int w=parameters.width(),h=parameters.height();
+            int w=parameters.displayWidth(),h=parameters.displayHeight();
             return new OriginalMjpeg.Frame(w,h,OriginalVideoDecoder.i420Planes(pixels[0],pixels[1],pixels[2],w,h,bt709));
         }catch(IOException|IllegalArgumentException|IllegalStateException e){failed=true;sequence=null;throw new IOException("original HEVC packet failed",e);}
     }

@@ -70,7 +70,8 @@ public final class OriginalHevcInterHeader {
             List<OriginalHevcShortTermRps> rps, boolean temporal, boolean sao, boolean outputFlag,
             int extraBits, boolean cabacInit, int defaultL0, int defaultL1, int baseQp,
             boolean chromaOffsets, boolean weightedP, boolean weightedB, boolean listModification,
-            boolean acrossSlices, boolean overrideDeblock, boolean deblockDisabled, boolean transquantBypass, boolean headerExtension) {
+            boolean acrossSlices, boolean overrideDeblock, boolean deblockDisabled, boolean transquantBypass, boolean headerExtension,
+            int cropLeft,int cropTop,int displayWidth,int displayHeight) {
         public Parameters { rps = List.copyOf(rps); }
     }
 
@@ -85,7 +86,14 @@ public final class OriginalHevcInterHeader {
         if (s.ue(3) != 1) throw bad("not 4:2:0");
         int width = s.ue(16384), height = s.ue(16384);
         if (width == 0 || height == 0) throw bad("empty frame");
-        if (s.flag()) for (int i = 0; i < 4; i++) s.ue(16384);
+        int cropLeft=0,cropTop=0,displayWidth=width,displayHeight=height;
+        if(s.flag()){
+            int left=s.ue(16384),right=s.ue(16384),top=s.ue(16384),bottom=s.ue(16384);
+            // 4:2:0 conformance-window offsets are in chroma-sample units.
+            long cw=2L*(left+right),ch=2L*(top+bottom);
+            if(cw>=width||ch>=height)throw bad("invalid conformance window");
+            cropLeft=2*left;cropTop=2*top;displayWidth=width-(int)cw;displayHeight=height-(int)ch;
+        }
         int depth = 8 + s.ue(2);
         if (depth == 9 || 8 + s.ue(2) != depth) throw bad("unsupported bit depth");
         int pocBits = 4 + s.ue(12);
@@ -138,7 +146,7 @@ public final class OriginalHevcInterHeader {
         p.requireZero("PPS extension");
         return new Parameters(sid, pid, width, height, depth, pocBits, 1 << minCbLog, 1 << ctuLog, profileIdc, parallelMergeLog2, 1<<minTransformLog,1<<maxTransformLog,interDepth,maxReorder,scalingEnabled,signHiding,transformSkip,qpDelta,cbOffset,crOffset,sets, temporal, sao,
                 output, extra, cabac, default0, default1, base, chroma, weightedP, weightedB,
-                modification, across, override, disabled, transquant, extension);
+                modification, across, override, disabled, transquant, extension,cropLeft,cropTop,displayWidth,displayHeight);
     }
 
     public record Weight(boolean lumaPresent, int lumaDelta, int lumaOffset, boolean chromaPresent,

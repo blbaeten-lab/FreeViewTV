@@ -10,7 +10,7 @@ final class OriginalHevcMotionGrid {
     private final int width,height,min,columns,region;
     private final Vector[] grid;
     OriginalHevcMotionGrid(int width,int height,int min,int region){
-        if(width<=0||height<=0||(long)width*height>1048576||(min!=8&&min!=16&&min!=32)||width%min!=0||height%min!=0||region<2||region>6)throw new IllegalArgumentException("motion geometry");
+        if(width<=0||height<=0||(long)width*height>2100000||(min!=8&&min!=16&&min!=32)||width%min!=0||height%min!=0||region<2||region>6)throw new IllegalArgumentException("motion geometry");
         this.width=width;this.height=height;this.min=min;this.region=region;columns=width/min;grid=new Vector[columns*(height/min)];
     }
     private Vector at(int x,int y){return x<0||y<0||x>=width||y>=height?null:grid[(y/min)*columns+x/min];}

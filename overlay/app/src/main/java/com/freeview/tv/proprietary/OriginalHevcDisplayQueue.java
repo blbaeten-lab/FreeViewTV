@@ -7,6 +7,14 @@ public final class OriginalHevcDisplayQueue {
   public final int poc,width,height,depth; private final int[][] planes;
   private Frame(int poc,int width,int height,int depth,int[][] planes){this.poc=poc;this.width=width;this.height=height;this.depth=depth;this.planes=planes;}
   public int[][] planes(){return copy(planes);}
+  /** Presentation crop only; original coded reference planes remain untouched. */
+  public Frame cropped(int x,int y,int w,int h){
+   if(x<0||y<0||w<=0||h<=0||(x&1)!=0||(y&1)!=0||(w&1)!=0||(h&1)!=0||x>width-w||y>height-h)throw new IllegalArgumentException("conformance crop");
+   if(x==0&&y==0&&w==width&&h==height)return this;
+   int[][] out=new int[3][];
+   for(int p=0;p<3;p++){int scale=p==0?1:2,pw=w/scale,ph=h/scale,stride=width/scale;out[p]=new int[pw*ph];for(int row=0;row<ph;row++)System.arraycopy(planes[p],(y/scale+row)*stride+x/scale,out[p],row*pw,pw);}
+   return new Frame(poc,w,h,depth,out);
+  }
  }
  private final int reorder, width,height,depth; private final TreeMap<Integer,Frame> pending=new TreeMap<>();
  private Integer last; private boolean ended;

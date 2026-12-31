@@ -1,0 +1,6 @@
+Original synthetic 1920x1080 planar 4:2:0 8-bit 2 pictures at 5 fps. Mostly flat Y=90 with checker moving in original 64x64 patch x,y=32..95, Y=40+130*((max(0,x-32-shift)//4+(y-32)//4) mod 2), shift 0/4. Cb=105 and Cr=147. FFmpeg libx265 same restricted CTU16 settings as R88, no SAO/deblock/weighted/temporal, no B frames, one reference. ffprobe confirms coded 1920x1088, visible 1920x1080 (4 chroma-unit bottom crop). Independent FFmpeg YUV reference and separate Python BT.601 limited-range ARGB hash, per visible image:
+YUV 14925c199337962903c2f1c52771b227caff4f495ca9b5947aa00c76f0172dc8
+YUV 44b2d5294045b0cbd174832bedad2b159ed88962ed855a416970f129784a8c16
+ARGB de1ec2e4453e9086e7eb51d07497c543d2264c7904133fe03229afc444794e38
+ARGB e6c89c46f5a795e1451ef91fddb3112dadd67b0a438ff39156969c943fd99e59
+Stream-copy HEVC into original Matroska + synthetic FLAC silence at 48k stereo for 0.4 s and MPEG-TS + AAC-LC silence at 48k stereo. FFmpeg independent AAC decode yields 40,960 silent PCM samples. No provider media, no music. Coded reference surfaces preserved, crop only on emitted pictures. Full-HD restriction: <=2.1M coded pixels, no reorder above 1M pixels, two-reference capacity. General 1080p streams and real-time playback are not accepted.

@@ -28,7 +28,7 @@ public final class OriginalHevcSkipTree {
     private OriginalHevcSkipTree(int width,int height,int min,int ctu,Bins bins) {
         if ((min!=8&&min!=16&&min!=32)||(ctu!=16&&ctu!=32&&ctu!=64)||ctu<min
                 || width<min||height<min||width%min!=0||height%min!=0
-                || (long)width*height>1048576||bins==null)throw new IllegalArgumentException("coding-tree geometry");
+                || (long)width*height>2100000||bins==null)throw new IllegalArgumentException("coding-tree geometry");
         this.width=width;this.height=height;this.min=min;this.ctu=ctu;this.bins=bins;
         columns=width/min;rows=height/min;depths=new int[columns*rows];skipped=new boolean[columns*rows];Arrays.fill(depths,-1);
     }
