@@ -101,4 +101,4 @@ grep -F 'Status: ok' "$E/start-hls.txt"
 complete hls 1 'Live demo' 8 77824
 restart hls
 complete hls-replay 2 'Live demo' 8 77824
-echo 'Exact R87 Android original finite HEVC/FLAC and pinned synthetic HLS HEVC/AAC demo render and audio head counts passed, including replay; no physical device or provider acceptance.'
+echo 'Exact R88 Android original finite HEVC/FLAC and pinned synthetic HLS HEVC/AAC demo render and audio head counts passed, including replay; no physical device or provider acceptance.'
