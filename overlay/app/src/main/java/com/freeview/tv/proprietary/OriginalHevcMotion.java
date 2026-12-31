@@ -33,9 +33,24 @@ public final class OriginalHevcMotion {
    for(int j=0;j<h;j++)for(int i=0;i<w;i++){int v=0;for(int k=0;k<vc.length;k++)v+=vc[k]*rows[(j+k)*w+i];out[j*w+i]=v;}
    return out;
   }
+  /** A private bounded halo tile maps each reference's signed integer motion
+   * independently; edge extension is identical even at extreme coordinates.
+   * No full-picture JNI copy or repeated scan is required. */
+  private short[] nativeTile(int x,int y,int mx,int my,int w,int h,boolean chroma){
+   int scale=chroma?8:4,off=chroma?1:3,halo=chroma?3:7,tw=w+halo,th=h+halo;
+   long sx=(long)x+Math.floorDiv(mx,scale)-off,sy=(long)y+Math.floorDiv(my,scale)-off;
+   short[] tile=new short[tw*th];boolean inside=sx>=0&&sy>=0&&sx+tw<=width&&sy+th<=height;
+   for(int j=0;j<th;j++)for(int i=0;i<tw;i++)tile[j*tw+i]=(short)(inside?samples[((int)sy+j)*width+(int)sx+i]:at(sx+i,sy+j));
+   return tile;
+  }
+  private int[] nativePredict(Plane other,int x,int y,int ax,int ay,int bx,int by,int w,int h,boolean chroma,int op,int denom,int wa,int oa,int wb,int ob){
+   int scale=chroma?8:4,halo=chroma?3:7;
+   short[] a=nativeTile(x,y,ax,ay,w,h,chroma),b=other==null?null:other.nativeTile(x,y,bx,by,w,h,chroma);
+   return OriginalHevcNativeMath.motion(a,b,w+halo,h+halo,depth,w,h,chroma,Math.floorMod(ax,scale),Math.floorMod(ay,scale),Math.floorMod(bx,scale),Math.floorMod(by,scale),op,denom,wa,oa,wb,ob);
+  }
   private static int clip(int x,int depth){return Math.max(0,Math.min((1<<depth)-1,x));}
   public int[] predict(int x,int y,int mvX,int mvY,int w,int h,boolean chroma){
-   checkBlock(w,h);int[] out=new int[w*h];int scale=chroma?8:4,shift=20-depth;
+   checkBlock(w,h);if(OriginalHevcNativeMath.motionActive())return nativePredict(null,x,y,mvX,mvY,0,0,w,h,chroma,0,0,0,0,0,0);int[] out=new int[w*h];int scale=chroma?8:4,shift=20-depth;
    // Exact integer motion requires no interpolation or rounding. Copy from
    // fully interior reference rows; use the existing edge extension otherwise.
    if(Math.floorMod(mvX,scale)==0&&Math.floorMod(mvY,scale)==0){
@@ -53,7 +68,7 @@ public final class OriginalHevcMotion {
    int[] filtered=blockNumerators(x,y,mvX,mvY,w,h,chroma);for(int i=0;i<out.length;i++)out[i]=clip((filtered[i]+(1<<(shift-1)))>>shift,depth);return out;
   }
   public int[] bipredict(Plane other,int x,int y,int ax,int ay,int bx,int by,int w,int h,boolean chroma){
-   if(other==null||other.depth!=depth)throw new IllegalArgumentException("reference depth mismatch");checkBlock(w,h);int[] out=new int[w*h];int scale=chroma?8:4,shift=15-depth;
+   if(other==null||other.depth!=depth)throw new IllegalArgumentException("reference depth mismatch");checkBlock(w,h);if(OriginalHevcNativeMath.motionActive())return nativePredict(other,x,y,ax,ay,bx,by,w,h,chroma,1,0,0,0,0,0);int[] out=new int[w*h];int scale=chroma?8:4,shift=15-depth;
    // Integer-position bi prediction reduces to rounded sample averaging.
    // Long coordinates preserve edge extension for extreme signed vectors.
    if(Math.floorMod(ax,scale)==0&&Math.floorMod(ay,scale)==0&&Math.floorMod(bx,scale)==0&&Math.floorMod(by,scale)==0){
@@ -71,6 +86,7 @@ public final class OriginalHevcMotion {
   public int[] weighted(Plane other,int x,int y,int ax,int ay,int bx,int by,int w,int h,boolean chroma,int denom,int weightA,int offsetA,int weightB,int offsetB){
    checkBlock(w,h);
    if(denom<0||denom>7||weightA<(1<<denom)-128||weightA>(1<<denom)+127||offsetA< -128||offsetA>127||other!=null&&(other.depth!=depth||other.width!=width||other.height!=height||weightB<(1<<denom)-128||weightB>(1<<denom)+127||offsetB< -128||offsetB>127))throw new IllegalArgumentException("weighted prediction parameters");
+   if(OriginalHevcNativeMath.motionActive())return nativePredict(other,x,y,ax,ay,bx,by,w,h,chroma,2,denom,weightA,offsetA,weightB,offsetB);
    int[] out=new int[w*h];int scale=chroma?8:4,shift=14-depth+denom+(other==null?0:1);
    long oa=(long)offsetA<<(depth-8),ob=(long)offsetB<<(depth-8),round=1L<<(shift-1);
    // Integer-weighted motion uses the exact same intermediate scaling, but

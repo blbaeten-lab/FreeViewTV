@@ -138,3 +138,36 @@ JNIEXPORT jintArray JNICALL Java_com_freeview_tv_proprietary_OriginalHevcNativeM
     jint counters[2]={(jint)st.strong_filtered,(jint)st.strong_changed};
     (*env)->SetIntArrayRegion(env,stats,0,2,counters);return output;
 }
+
+// Bounded halo-tile adapter: each tile contains exactly the reference footprint
+// and edge extension. Uses the identical portable Windows/Apple motion core.
+#include "elite_original_motion.h"
+JNIEXPORT jintArray JNICALL Java_com_freeview_tv_proprietary_OriginalHevcNativeMath_motionNative
+ (JNIEnv *env,jclass cls,jshortArray aj,jshortArray bj,jint tw,jint th,jint depth,jint w,jint h,jboolean chroma,jint ax,jint ay,jint bx,jint by,
+  jint op,jint denom,jint wa,jint oa,jint wb,jint ob){
+    (void)cls;
+    int halo=chroma?3:7,off=chroma?1:3,scale=chroma?8:4;
+    if(aj==NULL||w<1||w>64||h<1||h>64||tw!=w+halo||th!=h+halo||(depth!=8&&depth!=10)||
+       ax<0||ax>=scale||ay<0||ay>=scale||bx<0||bx>=scale||by<0||by>=scale||op<0||op>2||
+       (op==1&&bj==NULL)||(op==0&&bj!=NULL)){
+        invalid(env,"native motion tile geometry");return NULL;
+    }
+    int count=tw*th,outputs=w*h;
+    if((*env)->GetArrayLength(env,aj)!=count||(bj!=NULL&&(*env)->GetArrayLength(env,bj)!=count)){
+        invalid(env,"native motion tile length");return NULL;
+    }
+    jshort ta[71*71],tb[71*71];uint16_t a[71*71],b[71*71],result[4096];jint out[4096];
+    (*env)->GetShortArrayRegion(env,aj,0,count,ta);if((*env)->ExceptionCheck(env))return NULL;
+    if(bj!=NULL){(*env)->GetShortArrayRegion(env,bj,0,count,tb);if((*env)->ExceptionCheck(env))return NULL;}
+    unsigned max=(1U<<depth)-1;
+    for(int i=0;i<count;i++){if((unsigned)ta[i]>max||(bj!=NULL&&(unsigned)tb[i]>max)){invalid(env,"native motion tile sample");return NULL;}a[i]=(uint16_t)ta[i];if(bj!=NULL)b[i]=(uint16_t)tb[i];}
+    elite_motion_plane pa={a,(size_t)count,(uint32_t)tw,(uint32_t)th,(uint32_t)depth},pb={b,(size_t)count,(uint32_t)tw,(uint32_t)th,(uint32_t)depth};
+    int32_t rc;
+    if(op==0)rc=elite_hevc_motion_predict(&pa,off,off,ax,ay,w,h,chroma?1U:0U,result,outputs);
+    else if(op==1)rc=elite_hevc_motion_bipredict(&pa,&pb,off,off,ax,ay,bx,by,w,h,chroma?1U:0U,result,outputs);
+    else rc=elite_hevc_motion_weighted(&pa,bj==NULL?NULL:&pb,off,off,ax,ay,bx,by,w,h,chroma?1U:0U,denom,wa,oa,wb,ob,result,outputs);
+    if(rc!=ELITE_MOTION_OK){invalid(env,"native motion prediction");return NULL;}
+    for(int i=0;i<outputs;i++)out[i]=result[i];
+    jintArray output=(*env)->NewIntArray(env,outputs);if(output==NULL)return NULL;
+    (*env)->SetIntArrayRegion(env,output,0,outputs,out);return output;
+}

@@ -13,7 +13,7 @@ final class OriginalHevcNativeMath{
     int[] c=new int[n*n];c[0]=137;c[n*n-1]=-89;
     if(!Arrays.equals(OriginalHevcReconstruction.inverseJava(c,n,d,false),inverseNative(c,n,d,false)))return false;
    }
-   enabled.set(new long[7]);return true;
+   enabled.set(new long[9]);return true;
   }catch(LinkageError|RuntimeException e){return false;}
  }
  static void disable(){enabled.remove();}
@@ -55,6 +55,19 @@ final class OriginalHevcNativeMath{
   return new IntraResult(out,stats[0],stats[1]);
  }
  private static native int[] intraNative(int[] top,int[] left,int n,int depth,int mode,boolean luma,boolean strong,int[] stats);
+ static boolean motionActive(){long[] c=enabled.get();return c!=null&&c[8]==1;}
+ static long motionCalls(){long[] c=enabled.get();return c==null?0:c[7];}
+ static boolean enableMotionForPrivateTest(){long[] c=enabled.get();if(c==null)return false;c[8]=0;
+  try{short[] t=new short[64];Arrays.fill(t,(short)128);
+   int[] out=motionNative(t,null,8,8,8,1,1,false,1,1,0,0,0,0,0,0,0,0);
+   if(out.length!=1||out[0]!=128)return false;c[8]=1;return true;
+  }catch(LinkageError|RuntimeException e){return false;}
+ }
+ static int[] motion(short[] a,short[] b,int tw,int th,int depth,int w,int h,boolean chroma,int ax,int ay,int bx,int by,int op,int denom,int wa,int oa,int wb,int ob){
+  long[] c=enabled.get();if(c==null||c[8]!=1)throw new IllegalStateException("native motion not enabled");
+  int[] out=motionNative(a,b,tw,th,depth,w,h,chroma,ax,ay,bx,by,op,denom,wa,oa,wb,ob);c[7]++;return out;
+ }
+ private static native int[] motionNative(short[] a,short[] b,int tw,int th,int depth,int w,int h,boolean chroma,int ax,int ay,int bx,int by,int op,int denom,int wa,int oa,int wb,int ob);
  private static native int[] colorNative(int[] y,int[] u,int[] v,int w,int h,int depth,boolean bt709);
  private static native int[] inverseNative(int[] input,int n,int depth,boolean dst);
 }
