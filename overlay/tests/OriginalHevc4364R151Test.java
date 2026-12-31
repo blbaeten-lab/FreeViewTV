@@ -3,7 +3,7 @@ import java.nio.file.*;import java.util.*;import java.util.zip.GZIPInputStream;
 public final class OriginalHevc4364R151Test{
  static void check(boolean b,String why){if(!b)throw new AssertionError(why);}
  public static void main(String[] args)throws Exception{
-  check(OriginalHevcQuantGroup.supported(1,16,8)&&OriginalHevcQuantGroup.supported(2,32,8)&&OriginalHevcQuantGroup.supported(3,64,8)&&!OriginalHevcQuantGroup.supported(1,32,8)&&!OriginalHevcQuantGroup.supported(2,16,8),"only verified minimum-CU QG geometry accepted");
+  check(OriginalHevcQuantGroup.supported(1,16,8)&&OriginalHevcQuantGroup.supported(2,32,8)&&OriginalHevcQuantGroup.supported(3,64,8)&&OriginalHevcQuantGroup.supported(1,32,8)&&!OriginalHevcQuantGroup.supported(2,16,8),"verified minimum and intermediate CU QG geometry; smaller than minimum rejected");
   int samples=0,totalI=0,totalP=0,totalB=0,totalChanges=0;
   for(int ctu:new int[]{32,64})for(int d:new int[]{8,10}){
    String f="tests/fixtures/hevc-r151-qg8-ctu"+ctu+"-"+d;byte[] data=Files.readAllBytes(Path.of(f+".hevc")),ref;try(var in=new GZIPInputStream(Files.newInputStream(Path.of(f+".yuv.gz")))){ref=in.readAllBytes();}
