@@ -1,0 +1,103 @@
+name: Elite Vision same-run captured dual ARM integration (artifact only)
+on:
+  push:
+    branches: ['dot/elite-libvlc-captured-dual-validation-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: elite-libvlc-captured-dual-arm-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  captured-dual-arm-stable4365:
+    if: github.ref == 'refs/heads/dot/elite-libvlc-captured-dual-validation-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble exact 4365 candidate from verified public 4363 baseline
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/app-evidence"
+          curl --fail --location --retry 2 --silent --show-error 'https://raw.githubusercontent.com/blbaeten-lab/FreeViewTV/674a7f3e662bec29f42b6326799adcbf81458787/EliteVision-4363-Android-Project.zip' -o "$RUNNER_TEMP/4363.zip"
+          python3 tools/assemble_commercial4365.py "$RUNNER_TEMP/4363.zip" "$RUNNER_TEMP/EliteVision-4365-Android-Project.zip"
+          unzip -q "$RUNNER_TEMP/EliteVision-4365-Android-Project.zip" -d "$RUNNER_TEMP/elite-source"
+      - name: Retrieve audited ARM64 source candidate
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53018503800
+          repository: blbaeten-lab/FreeViewTV
+          name: LibVLC-3.6.5-arm64-source-capture-evidence
+          path: ${{ runner.temp }}/arm64-captured
+      - name: Retrieve audited ARMv7 source candidate
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53021482417
+          repository: blbaeten-lab/FreeViewTV
+          name: LibVLC-3.6.5-armv7-source-capture-evidence
+          path: ${{ runner.temp }}/armv7-captured
+      - name: Assemble one dual ARM AAR and verify actual byte provenance
+        run: |
+          set -euo pipefail
+          python3 tools/prepare-captured-dual.py merge "$RUNNER_TEMP/arm64-captured" "$RUNNER_TEMP/armv7-captured" "$RUNNER_TEMP/captured-dual-arm.aar" "$RUNNER_TEMP/app-evidence/dual-aar.json"
+          cp tools/captured-dual-source-manifest.json "$RUNNER_TEMP/app-evidence/source-artifacts.json"
+          python3 tools/prepare-captured-dual.py prepare "$RUNNER_TEMP/elite-source" "$RUNNER_TEMP/captured-dual-arm.aar"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install required SDK
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK"
+          if [[ ! -f "$SDK/platforms/android-35/android.jar" || ! -x "$SDK/build-tools/35.0.0/aapt" ]]; then
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            if [[ ! -x "$MANAGER" ]]; then MANAGER=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1); fi
+            test -x "$MANAGER"
+            "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
+          fi
+          test -f "$SDK/platforms/android-35/android.jar"
+          test -x "$SDK/build-tools/35.0.0/aapt"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+      - name: Compile stable4365 isolated unsigned APK
+        run: |
+          set -euo pipefail
+          gradle -p "$RUNNER_TEMP/elite-source" :app:assembleRelease --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/app-evidence/compile.txt"
+      - name: Verify package metadata and exact six native payloads
+        run: |
+          set -euo pipefail
+          APK="$RUNNER_TEMP/elite-source/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/app-evidence/badging.txt"
+          python3 "$RUNNER_TEMP/elite-source/tools/verify-apk.py" "$RUNNER_TEMP/app-evidence/badging.txt" 4365
+          python3 tools/prepare-captured-dual.py audit-arm "$RUNNER_TEMP/captured-dual-arm.aar" "$APK" "$RUNNER_TEMP/app-evidence/native-apk.json"
+      - name: Full standalone stable4365 regression
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/elite-source"
+          bash tools/run-regression.sh 2>&1 | tee "$RUNNER_TEMP/app-evidence/regression.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Elite-4365-dual-arm-source-captured-unsigned-validation-only
+          path: |
+            ${{ runner.temp }}/elite-source/app/build/outputs/apk/release/app-release-unsigned.apk
+            ${{ runner.temp }}/captured-dual-arm.aar
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Elite-4365-dual-arm-source-captured-validation-logs
+          path: ${{ runner.temp }}/app-evidence/
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,114 @@
+{
+  "classification": "private exact captured source/artifact reference; not a release, legal clearance, or complete notice set",
+  "repository": "blbaeten-lab/FreeViewTV",
+  "inputs": {
+    "arm64": {
+      "run_id": 53018503800,
+      "aar_sha256": "fc1421eb412475c82b5f80bc79e4e45ded25a2b36d1e2bb2906a77f79b8925b2",
+      "native_sha256": {
+        "jni/arm64-v8a/libc++_shared.so": "ab4e6c71b96b851de45a8a9bd86369e7dbc2130a44b3b4520564be94847910f2",
+        "jni/arm64-v8a/libvlc.so": "267b15cf79e740d02dd249c34ae4e2f00b4daf5bad7e04d3d80ac1f39837cbf3",
+        "jni/arm64-v8a/libvlcjni.so": "2d869a2d53a1b78f291fc0e4f1f2c3d558ad5c1b19b0b6f357a59ee1a458cec9"
+      },
+      "source_bundle_manifest_sha256": "9f65f2523c1396c70f196b1d54f468eb6cff2bad23cdf1907ff44e853d10c2b6",
+      "source_trees": {
+        "android": "88fd9e3cdebee83ccee9deecb3451aa1e03d751e",
+        "jni": "962235e79cbaafe88055d38eba089a4f73117667",
+        "vlc_base": "dbf99e117748beefa8a65bf55faff6528751a41d",
+        "vlc_patched": "51cd6594e1e0fde1173801b1b0e1ce0df9dd216c"
+      },
+      "source_commits": {
+        "android": "c85e5c1fd74c8e4182eaef56349976c96cebdc76",
+        "jni": "965e8648717076654f463ae64ee1d008d7ff282d",
+        "vlc_base": "c9dde25a62c4612d71250c4eb845154e0ea9e13e",
+        "vlc_patched": "d937e1b5461fea458d8069b4b4bc7f17dae5c113"
+      },
+      "artifacts": [
+        {
+          "artifact_id": 18351508632,
+          "artifact_name": "LibVLC-3.6.5-arm64-source-capture-evidence",
+          "zip_sha256": "e5b3e8b38a365616e35bb26f445e11040e0ade292f89571ba9b509de5e12a4bd",
+          "bytes": 24649118
+        },
+        {
+          "artifact_id": 18351663422,
+          "artifact_name": "LibVLC-3.6.5-arm64-core-source-review",
+          "zip_sha256": "a5c453b72e182a8dfde5ee6254e5b7ff157f3a040db3b7f476b13bd860fcfc35",
+          "bytes": 87224806,
+          "independently_verified_members": 18
+        },
+        {
+          "artifact_id": 18351378835,
+          "artifact_name": "LibVLC-3.6.5-arm64-contrib-source-review",
+          "zip_sha256": "9f1abbe8b50fbe409a5e4e06cfe053ff0fc425005039e1eab1c0d2c6add2dad0",
+          "bytes": 212496618,
+          "independently_verified_members": 3
+        },
+        {
+          "artifact_id": 18353080524,
+          "artifact_name": "LibVLC-3.6.5-arm64-relink-input-review",
+          "zip_sha256": "9f2e8defc7008f8bc9586186ce2489dc1c6f9df6fd6842d53aa601e27a7e249d",
+          "bytes": 239559771,
+          "independently_verified_members": 3
+        }
+      ]
+    },
+    "armv7": {
+      "run_id": 53021482417,
+      "aar_sha256": "1163bbc1dd2cab3e8e61ddbe0c7bf936bccec04e6f299a472982c3328f027377",
+      "native_sha256": {
+        "jni/armeabi-v7a/libc++_shared.so": "092a44574c247982e265743acb1227e11a2f079a765814fef1b627dbfb2b79d5",
+        "jni/armeabi-v7a/libvlc.so": "bb0c329db9e9b3f1d1e3ea69342bc8d295b643fe80823e55c2d939a9724f9169",
+        "jni/armeabi-v7a/libvlcjni.so": "a92de01f33f14f38f928a1761a20a05d395046a8ec2b28d14eeda58823bfb473"
+      },
+      "source_bundle_manifest_sha256": "20c74761db499cb3068c8718e0150597a9f2aabbd2deec1ccfba18fb7dadfee0",
+      "source_trees": {
+        "android": "88fd9e3cdebee83ccee9deecb3451aa1e03d751e",
+        "jni": "962235e79cbaafe88055d38eba089a4f73117667",
+        "vlc_base": "dbf99e117748beefa8a65bf55faff6528751a41d",
+        "vlc_patched": "51cd6594e1e0fde1173801b1b0e1ce0df9dd216c"
+      },
+      "source_commits": {
+        "android": "c85e5c1fd74c8e4182eaef56349976c96cebdc76",
+        "jni": "965e8648717076654f463ae64ee1d008d7ff282d",
+        "vlc_base": "c9dde25a62c4612d71250c4eb845154e0ea9e13e",
+        "vlc_patched": "3824181dc6a5bf6d76db19e5b9644de987b37bd6"
+      },
+      "artifacts": [
+        {
+          "artifact_id": 18353048855,
+          "artifact_name": "LibVLC-3.6.5-armv7-source-capture-evidence",
+          "zip_sha256": "9780c1828fff81bb1c6dcca2d4e05d0049fc49df5b7346aeddd0275f6482df70",
+          "bytes": 21706304
+        },
+        {
+          "artifact_id": 18352904166,
+          "artifact_name": "LibVLC-3.6.5-armv7-core-source-review",
+          "zip_sha256": "cbec8f64abdb75bb2ce15ca3bb23c43d56aae4da9268652360de293844699517",
+          "bytes": 87226549,
+          "independently_verified_members": 18
+        },
+        {
+          "artifact_id": 18353782152,
+          "artifact_name": "LibVLC-3.6.5-armv7-contrib-source-review",
+          "zip_sha256": "a3ff41c71ab0f55d41ab34c23cc767888b86ca159c6f9bdeb3a51a94ad689c41",
+          "bytes": 212496618,
+          "independently_verified_members": 3
+        },
+        {
+          "artifact_id": 18354071804,
+          "artifact_name": "LibVLC-3.6.5-armv7-relink-input-review",
+          "zip_sha256": "48a31f92a6a914c94ce7ab98442b3b369e991c84f7ba4d2c6ed7c5399d8d956b",
+          "bytes": 264744579,
+          "independently_verified_members": 3
+        }
+      ]
+    }
+  },
+  "notice_draft": {
+    "scope": "ARM64 only, private technical draft; not full compliance; ARMv7 notice review outstanding",
+    "name": "ARM64-NOTICE-DRAFT.zip",
+    "sha256": "f7482e1d13e923c4f97e7fa94a5e72b34b00202328b9aa88e967c17b813f0830",
+    "component_review_sha256": "7e5835521f21a1f34fd039d0507503d1d255a61f145be5881a78666117681d99"
+  }
+}
