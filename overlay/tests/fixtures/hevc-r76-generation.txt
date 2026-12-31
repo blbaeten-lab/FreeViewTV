@@ -1,7 +1,0 @@
-Original synthetic silent checker patterns, no external media. 32x32 planar 4:2:0, four frames at 5 fps.
-Horizontal 8-bit Y(x,y)=40+((floor(max(0,x-shift)/4)+floor(y/4)) mod 2)*130, Cb=105, Cr=147, shift=0,4,8,12.
-Vertical Main10 swaps x/y displacement and multiplies all original values by four, stored little-endian samples.
-FFmpeg libx265 medium ctu=16:min-cu-size=16:tu-intra-depth=1:tu-inter-depth=1:bframes=0:ref=1:keyint=20:min-keyint=20:scenecut=0:weightp=0:weightb=0:temporal-mvp=0:max-merge=5:sao=0:no-deblock=1:repeat-headers=1:wpp=0:pools=1:frame-threads=1:info=0:qp=28:rect=0:amp=0
-Independent FFmpeg decoded raw yuv420p / yuv420p10le reference; initial IDR supplied. Three horizontal P and two vertical 10-bit P contain explicit nonzero MVD and skip merge; remaining vertical frame contains unsupported intra CU and must reject without mutating stored references. This is opt-in experimental decoder, not full residual or production playback.
-Normative syntax/CABAC tables: ITU-T H.265 clauses 7.3.8, 8.5.3.2 and 9.3 (https://www.itu.int/rec/T-REC-H.265).
-Residual rejection fixture uses the horizontal pattern's first two frames at QP18 with a +26 luma patch for 16<=x<20 and 4<=y<8 in the second picture. Actual compressed residual CU rejects without mutating reference state; no samples from that frame counted.
