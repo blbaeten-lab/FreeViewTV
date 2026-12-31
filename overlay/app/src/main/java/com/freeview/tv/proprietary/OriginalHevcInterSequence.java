@@ -3,7 +3,7 @@ import java.util.*;
 /** Experimental reconstruction of complete pictures from parsed inter blocks, not compressed slice syntax. */
 public final class OriginalHevcInterSequence {
  private final OriginalHevcInterPicture refs;
- private final OriginalHevcDisplayQueue display; private int strongFiltered,strongChanged;
+ private final OriginalHevcDisplayQueue display; private final Map<Integer,OriginalHevcMotionGrid.Snapshot> motion=new HashMap<>(); private final Set<Integer> intraPocs=new HashSet<>(); private int strongFiltered,strongChanged;
  public OriginalHevcInterSequence(int w,int h,int depth,int capacity,int reorder,long displayBytes){refs=new OriginalHevcInterPicture(w,h,depth,capacity);display=new OriginalHevcDisplayQueue(w,h,depth,reorder,displayBytes);}
  public static final class Block {
   final int plane,x,y,w,h,a,ax,ay,b,bx,by,intraMode,intraQp; final int[] residual,weights; final boolean strong;
@@ -27,7 +27,7 @@ public final class OriginalHevcInterSequence {
   int[] vb=b<0?new int[2]:OriginalHevcMotionSyntax.resolve(bx,by,db==null?new int[2]:OriginalHevcMotionSyntax.difference(db));
   return new Block(plane,x,y,w,h,a,va[0],va[1],b,vb[0],vb[1],residual,weights);
  }
- public List<OriginalHevcDisplayQueue.Frame> intra(int poc,OriginalHevcShortTermRps rps,boolean reference,boolean output,int[][] planes){return display.commit(refs,poc,rps,reference,output,planes);}
+ public List<OriginalHevcDisplayQueue.Frame> intra(int poc,OriginalHevcShortTermRps rps,boolean reference,boolean output,int[][] planes){var result=display.commit(refs,poc,rps,reference,output,planes);pruneMotion();if(reference)intraPocs.add(poc);return result;}
  public List<OriginalHevcDisplayQueue.Frame> inter(int poc,OriginalHevcShortTermRps rps,boolean reference,boolean output,int count0,int[] mod0,int count1,int[] mod1,List<Block> blocks){
   return inter(poc,rps,reference,output,count0,mod0,count1,mod1,blocks,null);
  }
@@ -42,11 +42,14 @@ public final class OriginalHevcInterSequence {
     if(t.weights==null)refs.block(t.plane,t.x,t.y,t.w,t.h,a,ax,ay,b,t.bx,t.by,t.residual);
     else {int[] v=t.weights;refs.weightedBlock(t.plane,t.x,t.y,t.w,t.h,a,ax,ay,b,t.bx,t.by,t.residual,v[0],v[left?1:3],v[left?2:4],v[3],v[4]);}
    }
-   int[][] picture=refs.finish();return display.commit(refs,poc,rps,reference,output,filter==null?picture:filter.filter(picture));
+   int[][] picture=refs.finish();var result=display.commit(refs,poc,rps,reference,output,filter==null?picture:filter.filter(picture));pruneMotion();return result;
   }finally{refs.begin();}
  }
+ private void pruneMotion(){motion.keySet().retainAll(refs.referencePocs());intraPocs.retainAll(refs.referencePocs());}
+ void recordMotion(int poc,OriginalHevcMotionGrid.Snapshot snapshot){if(refs.referencePocs().contains(poc))motion.put(poc,snapshot);}
+ OriginalHevcMotionGrid.Snapshot collocated(int poc)throws java.io.IOException{if(intraPocs.contains(poc))return null;var result=motion.get(poc);if(result==null)throw new java.io.IOException("collocated motion not available");return result;}
  int strongFiltered(){return strongFiltered;} int strongChanged(){return strongChanged;}
  public Set<Integer> references(){return refs.referencePocs();}
  public List<OriginalHevcDisplayQueue.Frame> finish(){return display.finish();}
- public void reset(){display.reset(refs);}
+ public void reset(){display.reset(refs);motion.clear();intraPocs.clear();}
 }
