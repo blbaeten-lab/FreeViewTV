@@ -6,6 +6,7 @@ import json
 import re
 import subprocess
 import sys
+import struct
 import threading
 from pathlib import Path
 
@@ -13,7 +14,7 @@ def assert_license_config(buildconf, license_text):
     for flag in ("--enable-gpl", "--enable-nonfree", "--enable-version3", "--enable-libx264", "--enable-libx265"):
         if re.search(r"(?<!\S)" + re.escape(flag) + r"(?!\S)", buildconf):
             raise ValueError("Prohibited configure flag: " + flag)
-    for flag in ("--disable-gpl", "--disable-nonfree", "--disable-version3", "--disable-autodetect", "--enable-schannel", "--enable-mediafoundation"):
+    for flag in ("--disable-gpl", "--disable-nonfree", "--disable-version3", "--disable-autodetect", "--enable-schannel", "--enable-mediafoundation", "--enable-libkvazaar"):
         if flag not in buildconf:
             raise ValueError("Missing pinned configure flag: " + flag)
     license_text = re.sub(r"\s+", " ", license_text)
@@ -23,9 +24,10 @@ def assert_license_config(buildconf, license_text):
         raise ValueError("GPL license output")
 
 class Probe:
-    def __init__(self, ffmpeg, ffprobe, out):
+    def __init__(self, ffmpeg, ffprobe, kvz8, kvz10, out):
         self.ffmpeg = str(Path(ffmpeg).resolve())
         self.ffprobe = str(Path(ffprobe).resolve())
+        self.kvz={8:str(Path(kvz8).resolve()),10:str(Path(kvz10).resolve())}
         self.out = Path(out).resolve()
         self.out.mkdir(parents=True, exist_ok=False)
         self.results = {}
@@ -88,28 +90,60 @@ class Probe:
         source=self.out/"archive-source.mkv"
         self.ff("archive-fixture",["-v","error","-f","lavfi","-i","testsrc2=size=640x360:rate=24","-f","lavfi","-i","sine=frequency=1000:sample_rate=48000","-i",subs,"-map","0:v","-map","1:a","-map","2:s","-t","2","-c:v","mpeg4","-q:v","1","-c:a","aac","-ac","2","-c:s","srt","-attach",attachment,"-metadata:s:t","mimetype=text/plain","-metadata","title=synthetic test archive","-y",source])
         old=self.probe("archive-source-probe",source)
-        for hw in (0,1):
-            dest=self.out/f"archive-hevc-mf-{hw}.mkv"
-            code,_=self.ff(f"archive-hevc-encode-mode-{hw}",["-nostdin","-v","error","-i",source,"-map","0:v","-map","0:a?","-map","0:s?","-map","0:t?","-map_metadata","0","-map_chapters","0","-c","copy","-c:v","hevc_mf","-hw_encoding",str(hw),"-b:v","250k","-y",dest],required=False)
-            if code!=0: continue
-            new=self.probe(f"archive-target-probe-{hw}",dest)
-            def streams(probe):
-                return {s["codec_type"]:s for s in probe["streams"]}
-            original,final=streams(old),streams(new)
-            if original.keys()!=final.keys() or final["video"]["codec_name"]!="hevc":continue
-            if (final["video"]["width"],final["video"]["height"])!=(original["video"]["width"],original["video"]["height"]):continue
-            if any(final[t].get("codec_name")!=original[t].get("codec_name") for t in ("audio","subtitle","attachment")):continue
-            if final["attachment"].get("tags",{}).get("mimetype")!=original["attachment"].get("tags",{}).get("mimetype"):continue
-            if final["attachment"].get("extradata_size")!=original["attachment"].get("extradata_size"):continue
-            if final["audio"]["sample_rate"]!=original["audio"]["sample_rate"] or final["audio"]["channels"]!=original["audio"]["channels"]:continue
-            if new["format"].get("tags",{}).get("title")!="synthetic test archive":continue
-            if not (0<dest.stat().st_size<source.stat().st_size):continue
-            self.decode(f"archive-hevc-full-decode-{hw}",dest)
-            self.results["archive_hevc"]="PASS synthetic smaller HEVC MKV, audio/subtitle/attachment mapped, title metadata; hw_encoding="+str(hw)+"; not CRF/quality/HDR/Main10 parity"
-            self.results["archive_size_bytes"]=[source.stat().st_size,dest.stat().st_size]
-            return
-        self.results["archive_hevc"]="FAIL no smaller valid HEVC transform output with preserved synthetic streams on this host"
-        raise RuntimeError(self.results["archive_hevc"])
+        # 8-bit exact wrapper preflight: never silently reduce depth or scale dimensions.
+        original={s["codec_type"]:s for s in old["streams"]}
+        video=original["video"]
+        if video["pix_fmt"]!="yuv420p" or video["width"]%8 or video["height"]%8:
+            raise RuntimeError("Source unsupported by stock 8-bit Kvazaar wrapper")
+        sizes={}
+        for qp in (22,26,30):
+            dest=self.out/f"archive-hevc-kvazaar-qp{qp}.mkv"
+            code,log=self.ff(f"archive-hevc-kvazaar-qp{qp}",["-nostdin","-v","warning","-i",source,"-map","0:v","-map","0:a?","-map","0:s?","-map","0:t?","-map_metadata","0","-map_chapters","0","-c","copy","-c:v","libkvazaar","-pix_fmt","+yuv420p","-kvazaar-params",f"preset=fast,qp={qp},threads=2","-y",dest],required=False)
+            if code or "Invalid option:" in log: raise RuntimeError("Kvazaar encode/parameter rejection")
+            new=self.probe(f"archive-target-probe-qp{qp}",dest)
+            final={s["codec_type"]:s for s in new["streams"]}
+            if original.keys()!=final.keys() or final["video"]["codec_name"]!="hevc" or final["video"]["pix_fmt"]!="yuv420p":raise RuntimeError("Archive stream set/depth differs")
+            if (final["video"]["width"],final["video"]["height"])!=(video["width"],video["height"]):raise RuntimeError("Archive dimensions changed")
+            if any(final[t].get("codec_name")!=original[t].get("codec_name") for t in ("audio","subtitle","attachment")):raise RuntimeError("Original copied codecs differ")
+            if final["attachment"].get("tags",{}).get("mimetype")!=original["attachment"].get("tags",{}).get("mimetype"):raise RuntimeError("Attachment metadata changed")
+            if final["attachment"].get("extradata_size")!=original["attachment"].get("extradata_size"):raise RuntimeError("Attachment size changed")
+            if final["audio"]["sample_rate"]!=original["audio"]["sample_rate"] or final["audio"]["channels"]!=original["audio"]["channels"]:raise RuntimeError("Audio format changed")
+            if new["format"].get("tags",{}).get("title")!="synthetic test archive":raise RuntimeError("Title lost")
+            if not (0<dest.stat().st_size<source.stat().st_size):raise RuntimeError("Synthetic archive not smaller")
+            self.decode(f"archive-kvazaar-full-decode-qp{qp}",dest)
+            sizes[str(qp)]=dest.stat().st_size
+        self.results["archive_hevc"]="PASS three explicit 8-bit software Kvazaar QP outputs smaller; video/audio/subtitle/attachment/title retained; QP is not x265 CRF"
+        self.results["archive_size_bytes"]={"original":source.stat().st_size,**sizes}
+    def depth_cli(self):
+        # Two independently compiled CLI variants. No implicit 8->10 expansion:
+        # synthetic source contains actual values at each bit depth.
+        pinned={8:"cd23cea6dd69ac788d5fd10363e0f471acb8dc6b1b572c4f0d8c0d3743edb491",10:"8a6d2c8e0357c478046e663fb26ea2277e7d7f249e0480b86a3ea01d0aea052a"}
+        depth_results={}
+        for depth in (8,10):
+            raw=bytearray()
+            for frame in range(6):
+                for plane,(w,h) in enumerate(((64,64),(32,32),(32,32))):
+                    for y in range(h):
+                        for x in range(w):
+                            v=(x*17+y*13+frame*23+plane*65)%((1<<depth)-32)+16
+                            raw.extend(bytes([v]) if depth==8 else struct.pack("<H",v))
+            source=self.out/f"independent-raw-{depth}.yuv";source.write_bytes(raw)
+            if hashlib.sha256(raw).hexdigest()!=pinned[depth]:raise RuntimeError("Independent fixture hash drift")
+            output=self.out/f"kvazaar-lossless-{depth}.hevc"
+            self.run(f"kvazaar-cli-version-{depth}",self.kvz[depth],["--version"])
+            self.run(f"kvazaar-cli-lossless-{depth}",self.kvz[depth],["-i",source,"--input-res","64x64","--input-fps","24","--input-bitdepth",str(depth),"--frames","6","--preset","ultrafast","--lossless","--threads","2","-o",output])
+            pix="yuv420p" if depth==8 else "yuv420p10le"
+            profile="Main" if depth==8 else "Main 10"
+            _,text=self.run(f"kvazaar-cli-probe-{depth}",self.ffprobe,["-v","error","-count_frames","-show_streams","-of","json",output])
+            stream=json.loads(text)["streams"][0]
+            if (stream["codec_name"],stream["profile"],stream["pix_fmt"],stream["width"],stream["height"],stream["nb_read_frames"])!=("hevc",profile,pix,64,64,"6"):
+                raise RuntimeError("HEVC profile/depth/frame-count mismatch")
+            read=self.out/f"kvazaar-lossless-readback-{depth}.yuv"
+            self.ff(f"kvazaar-cli-decode-{depth}",["-v","error","-xerror","-i",output,"-pix_fmt","+"+pix,"-f","rawvideo","-y",read])
+            if read.read_bytes()!=raw:raise RuntimeError("Lossless decode differs from exact independent input")
+            depth_results[str(depth)]={"profile":profile,"pix_fmt":pix,"frames":6,"source_readback_sha256":pinned[depth],"exact_samples":6*64*64*3//2}
+        self.results["separate_depth_cli"]=depth_results
+        self.results["main10_scope"]="PASS independent true 10-bit lossless raw CFR proof via separately compiled Kvazaar CLI, not stock FFmpeg wrapper or arbitrary timestamp/HDR archive integration"
     def execute(self):
         errors=[]
         try:
@@ -118,7 +152,7 @@ class Probe:
             assert_license_config(conf,license_)
             _,enc=self.ff("encoders",["-encoders"])
             _,protos=self.ff("protocols",["-protocols"])
-            for needed in ("h264_mf","hevc_mf","aac","mpeg4","mpeg2video"):
+            for needed in ("h264_mf","libkvazaar","aac","mpeg4","mpeg2video"):
                 if not re.search(r"(?m)^\s*[A-Z.]+\s+"+re.escape(needed)+r"\s",enc):
                     raise RuntimeError("Required encoder not compiled: "+needed)
             for needed in ("http","https","tcp","tls"):
@@ -128,7 +162,7 @@ class Probe:
         except Exception as e:
             errors.append(str(e))
         if not errors:
-            for test in (self.hls,self.tutorial,self.archive):
+            for test in (self.hls,self.tutorial,self.archive,self.depth_cli):
                 try:test()
                 except Exception as e:errors.append(f"{test.__name__}: {e}")
         self.results.update({"errors":errors,"passed":not errors,"scope":"Windows host synthetic probe; no stable application, actual provider, Main10/HDR, physical playback or legal clearance"})

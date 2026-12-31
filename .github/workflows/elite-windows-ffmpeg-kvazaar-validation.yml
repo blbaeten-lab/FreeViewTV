@@ -1,21 +1,21 @@
-name: Windows FFmpeg 7.1 native alternative validation (artifact only)
+name: Windows FFmpeg 7.1 + Kvazaar software HEVC validation (artifact only)
 on:
   push:
-    branches: ['dot/elite-windows-ffmpeg-alternative-validation-20261231']
+    branches: ['dot/elite-windows-ffmpeg-kvazaar-validation-20261231']
     paths:
-      - '.github/workflows/elite-windows-ffmpeg-alternative-validation.yml'
-      - 'tools/win-ffmpeg-alt/**'
+      - '.github/workflows/elite-windows-ffmpeg-kvazaar-validation.yml'
+      - 'tools/win-ffmpeg-kvazaar/**'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: elite-windows-ffmpeg-alternative-${{ github.ref }}
+  group: elite-windows-ffmpeg-kvazaar-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   fresh-ffmpeg-source:
-    if: github.ref == 'refs/heads/dot/elite-windows-ffmpeg-alternative-validation-20261231'
+    if: github.ref == 'refs/heads/dot/elite-windows-ffmpeg-kvazaar-validation-20261231'
     runs-on: windows-2022
-    timeout-minutes: 100
+    timeout-minutes: 135
     steps:
       - shell: pwsh
         run: git config --global core.autocrlf false
@@ -42,30 +42,35 @@ jobs:
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-binutils
             mingw-w64-ucrt-x86_64-nasm
-      - name: Build exact pinned FFmpeg source without external codec libraries
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+      - name: Build exact pinned FFmpeg source and BSD Kvazaar 8/10 variants
         shell: msys2 {0}
-        run: bash tools/win-ffmpeg-alt/build-ffmpeg.sh
+        run: bash tools/win-ffmpeg-kvazaar/build-ffmpeg.sh
       - name: Run native Windows capability gates (no provider files)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          python tools/win-ffmpeg-alt/probe-ffmpeg.py ffmpeg-work/ffmpeg.exe ffmpeg-work/ffprobe.exe evidence/capabilities
+          python tools/win-ffmpeg-kvazaar/probe-ffmpeg.py ffmpeg-work/ffmpeg.exe ffmpeg-work/ffprobe.exe kvz8-install/bin/kvazaar.exe kvz10-install/bin/kvazaar.exe evidence/capabilities
           if ($LASTEXITCODE -ne 0) { throw 'Standalone alternative capability gate failed; no candidate binary will be uploaded' }
           New-Item -ItemType Directory candidate | Out-Null
           Copy-Item ffmpeg-work/ffmpeg.exe,ffmpeg-work/ffprobe.exe,ffmpeg-work/COPYING.LGPLv2.1,ffmpeg-work/LICENSE.md candidate/
-          Get-FileHash candidate/ffmpeg.exe,candidate/ffprobe.exe -Algorithm SHA256 | Format-List | Out-File candidate/sha256.txt
+          Copy-Item kvz10-install/bin/kvazaar.exe candidate/kvazaar-main10-VALIDATION.exe
+          Copy-Item evidence/KVAZAAR-LICENSE,evidence/KVAZAAR-THREADWRAPPER-LICENSE,evidence/KVAZAAR-GREATEST-LICENSE,evidence/KVAZAAR-MD5-SOURCE-NOTICE candidate/
+          Get-FileHash candidate/ffmpeg.exe,candidate/ffprobe.exe,candidate/kvazaar-main10-VALIDATION.exe -Algorithm SHA256 | Format-List | Out-File candidate/sha256.txt
           'Native runner feature probes only; legal, corresponding-source, actual end-user Main10/HEVC/H.264/quality and stable integration gates remain outstanding.' | Set-Content candidate/VALIDATION-ONLY.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Windows-FFmpeg-7.1-alternative-evidence
+          name: Windows-FFmpeg-7.1-Kvazaar-evidence
           path: evidence/
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: Windows-FFmpeg-7.1-alternative-validation-candidate
+          name: Windows-FFmpeg-7.1-Kvazaar-validation-candidate
           path: candidate/
           if-no-files-found: error
           retention-days: 14
