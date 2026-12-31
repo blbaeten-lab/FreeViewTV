@@ -50,14 +50,14 @@ const xml='<tv><channel id="synthetic"><display-name>Test Channel</display-name>
  // A delayed manual file must not repopulate a guide the user explicitly cleared.
  let finish;
  Object.defineProperty(file,'files',{configurable:true,value:[{text:()=>new Promise(r=>{finish=r;})}]});
- file.dispatchEvent(new w.Event('change'));
+ file.dispatchEvent(new w.Event('change'));await wait(0);
  q('epgClear202').click();
  finish(xml);await wait(25);
  assert.equal(q('items').querySelectorAll('.epgCell202').length,0);
  assert.equal(q('epgStatus202').textContent,'Guide cleared.');
  let reject;
  Object.defineProperty(file,'files',{configurable:true,value:[{text:()=>new Promise((_,r)=>{reject=r;})}]});
- file.dispatchEvent(new w.Event('change'));
+ file.dispatchEvent(new w.Event('change'));await wait(0);
  q('epgClear202').click();
  reject(new Error('stale failure'));await wait(25);
  assert.equal(q('epgStatus202').textContent,'Guide cleared.');
