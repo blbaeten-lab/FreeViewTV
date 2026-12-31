@@ -1,4 +1,4 @@
-name: Elite Vision Windows 504 commercial promotion
+name: Elite Vision Windows 505 commercial promotion
 on:
   push:
     branches: ['dot/elite-win503-publish-20261231']
@@ -6,7 +6,7 @@ permissions:
   contents: write
   actions: read
 concurrency:
-  group: elite-windows-commercial-504
+  group: elite-windows-commercial-505
   cancel-in-progress: false
 jobs:
   promote:
@@ -18,12 +18,12 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: EliteVision-504-Windows-validation-only
-          run-id: 52976088331
+          name: EliteVision-505-Windows-validation-only
+          run-id: 52987979335
           github-token: ${{ github.token }}
           repository: blbaeten-lab/FreeViewTV
           path: ${{ runner.temp }}/candidate
-      - name: Promote only the validated Windows 504 runtime, manifest last
+      - name: Promote only the validated Windows 505 runtime, manifest last
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
