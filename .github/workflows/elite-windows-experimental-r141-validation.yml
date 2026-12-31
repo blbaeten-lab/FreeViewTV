@@ -1,0 +1,103 @@
+name: Elite Vision Windows original decoder R141 (validation only)
+on:
+  push:
+    branches: ['dot/elite-windows-experimental-r141-validation-20261231']
+    paths:
+      - '.github/workflows/elite-windows-experimental-r141-validation.yml'
+      - 'tools/windows-experimental/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: elite-windows-experimental-r141-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  assemble-pinned-r141:
+    if: github.ref == 'refs/heads/dot/elite-windows-experimental-r141-validation-20261231'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: be6256e5053bbe57202937c7e3515707d770363d
+          path: pinned-r141
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Assemble only exact pinned R141 decoder source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p source-evidence
+          test "$(git -C pinned-r141 rev-parse HEAD)" = be6256e5053bbe57202937c7e3515707d770363d
+          test "$(git -C pinned-r141 rev-parse 'HEAD^{tree}')" = 35f6a6cedeefe5aa62c0726120f459aff431c36f
+          git -C pinned-r141 rev-parse HEAD 'HEAD^{tree}' > source-evidence/r141-git-pin.txt
+          curl --fail --location --retry 2 --silent --show-error 'https://raw.githubusercontent.com/blbaeten-lab/FreeViewTV/674a7f3e662bec29f42b6326799adcbf81458787/experimental/EliteVision-4364-R67-Android-Project.zip' -o "$RUNNER_TEMP/R67.zip"
+          printf '%s  %s\n' '8516caafb33426ac502d78c52c28c2fc70f9dfd97cb51f0b619e083c70f657c6' "$RUNNER_TEMP/R67.zip" | sha256sum --check
+          python pinned-r141/tools/assemble_candidate.py "$RUNNER_TEMP/R67.zip" source-evidence/EliteVision-4364-R141-pinned-source.zip | tee source-evidence/assemble.txt
+          python tools/windows-experimental/verify-r141.py source-evidence/EliteVision-4364-R141-pinned-source.zip "$RUNNER_TEMP/verified-r141" source-evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exact-R141-source
+          path: source-evidence/
+          if-no-files-found: error
+          retention-days: 14
+
+  windows-native-headless:
+    needs: assemble-pinned-r141
+    if: github.ref == 'refs/heads/dot/elite-windows-experimental-r141-validation-20261231'
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: exact-R141-source
+          path: pinned-source
+      - name: Verify exact source, compile original decoder and headless Windows adapter, compare independent R141 samples
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $Adapter = Join-Path $PWD 'tools/windows-experimental'
+          $Evidence = Join-Path $PWD 'windows-evidence'
+          $Source = Join-Path $env:RUNNER_TEMP 'exact-R141-windows-source'
+          $Classes = Join-Path $env:RUNNER_TEMP 'R141-windows-classes'
+          New-Item -ItemType Directory -Path $Evidence,$Classes | Out-Null
+          Get-Content pinned-source/r141-git-pin.txt | Set-Content (Join-Path $Evidence 'r141-git-pin.txt')
+          $OS = Get-CimInstance Win32_OperatingSystem
+          "$($OS.Caption) $($OS.Version); $($OS.OSArchitecture)" | Set-Content (Join-Path $Evidence 'platform.txt')
+          & java '-version' 2>&1 | Tee-Object -FilePath (Join-Path $Evidence 'java-version.txt')
+          if ($LASTEXITCODE -ne 0) { throw 'Java preflight failed' }
+          & python (Join-Path $Adapter 'verify-r141.py') 'pinned-source/EliteVision-4364-R141-pinned-source.zip' $Source $Evidence
+          if ($LASTEXITCODE -ne 0) { throw 'Exact R141 source verification failed' }
+          & javac '-encoding' 'UTF-8' '-d' $Classes '-sourcepath' (Join-Path $Source 'app/src/main/java') (Join-Path $Adapter 'DesktopOriginalR141.java') (Join-Path $Source 'tests/OriginalHevc4364R141Test.java') (Join-Path $Source 'tests/OriginalHevc4364R103Test.java') 2>&1 | Tee-Object -FilePath (Join-Path $Evidence 'javac.txt')
+          if ($LASTEXITCODE -ne 0) { throw 'Native Windows Java compile failed' }
+          # No Android classes, external codec, Swing display or speakers used.
+          Push-Location $Source
+          try {
+            & java '-ea' '-Djava.awt.headless=true' '-cp' $Classes 'com.freeview.tv.proprietary.OriginalHevc4364R141Test' 2>&1 | Tee-Object -FilePath (Join-Path $Evidence 'R141-original-regression.txt')
+            if ($LASTEXITCODE -ne 0) { throw 'Existing original R141 POC-wrap independent test failed' }
+            & java '-ea' '-Djava.awt.headless=true' '-cp' $Classes 'com.freeview.tv.proprietary.DesktopOriginalR141' $Source (Join-Path $Evidence 'readback') 2>&1 | Tee-Object -FilePath (Join-Path $Evidence 'desktop-readback.txt')
+            if ($LASTEXITCODE -ne 0) { throw 'Windows desktop independent readback validation failed' }
+          } finally { Pop-Location }
+          "Headless Windows-host Java decoder and in-memory/file PNG/WAV validation only; no physical display, speaker, general provider, or stable Qt app acceptance." | Set-Content (Join-Path $Evidence 'scope.txt')
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-R141-original-decoder-headless-validation
+          path: windows-evidence/
+          if-no-files-found: error
+          retention-days: 14
