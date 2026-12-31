@@ -1,22 +1,22 @@
 package com.freeview.tv.proprietary;
 import java.io.IOException;
-/** Restricted original Main/Main10 IDR, CTU16/32/64 with bounded split intra coding and unsplit transforms. */
+/** Restricted original Main/Main10 IDR, CTU16/32/64 with bounded split intra coding and transform trees down to 8x8. */
 public final class OriginalHevcFlatIdr {
  private OriginalHevcFlatIdr(){}
- public record Result(int[][] planes,int saoChanged,int deblockChanged,int splitNodes,int smallCu,int largeCu,int tinyCu,int directionalTransforms,int horizontalTransforms,int verticalTransforms,int strongFiltered,int strongChanged){}
+ public record Result(int[][] planes,int saoChanged,int deblockChanged,int splitNodes,int smallCu,int largeCu,int tinyCu,int directionalTransforms,int horizontalTransforms,int verticalTransforms,int strongFiltered,int strongChanged,int transformSplits,int forcedTransforms,int optionalTransforms){}
  public static int[][] decode(byte[] sps,byte[] pps,byte[] nal)throws IOException{return decodeWithStats(sps,pps,nal).planes();}
  public static Result decodeWithStats(byte[] sps,byte[] pps,byte[] nal)throws IOException {
   var s=OriginalHevcIdrSlice.parse(sps,pps,nal);
   if(!s.singleFlatCu&&!s.variableCuAllowed)throw new IOException("unsupported flat IDR format");
   boolean strong=OriginalHevcInterHeader.parameters(sps,pps).strongSmoothing();
-  int[] init=OriginalHevcIdrResidual.init();int merge=init.length,type=merge+1,split=merge+2;init=java.util.Arrays.copyOf(init,init.length+5);init[merge]=153;init[type]=200;init[split]=139;init[split+1]=141;init[split+2]=157;
+  int[] init=OriginalHevcIdrResidual.init();int merge=init.length,type=merge+1,split=merge+2,transformCtx=split+3,cbDepth1=transformCtx+3,lumaDepth1=cbDepth1+3;init=java.util.Arrays.copyOf(init,init.length+12);init[merge]=153;init[type]=200;init[split]=139;init[split+1]=141;init[split+2]=157;init[transformCtx]=153;init[transformCtx+1]=138;init[transformCtx+2]=138;init[cbDepth1]=138;init[cbDepth1+1]=182;init[cbDepth1+2]=154;init[lumaDepth1]=111;
   var b=new OriginalHevcContextBank(s.arithmetic(),init,s.qp);
   OriginalHevcSaoPicture sao=s.saoLuma||s.saoChroma?new OriginalHevcSaoPicture(s.width,s.height,s.ctuSize,s.depth,s.saoLuma,s.saoChroma,b,merge,type):null;
   int min=s.minCuSize,cols=s.width/min,rows=s.height/min;int[] modes=new int[cols*rows],qps=new int[cols*rows],depths=new int[cols*rows];java.util.Arrays.fill(depths,-1);java.util.Arrays.fill(modes,1);
   var planes=new OriginalHevcIntraPicture[]{new OriginalHevcIntraPicture(s.width,s.height,s.depth),new OriginalHevcIntraPicture(s.width/2,s.height/2,s.depth),new OriginalHevcIntraPicture(s.width/2,s.height/2,s.depth)};
   final int splitCtx=split;
   class Reader{
-   int qp=s.qp,splits,small,large,tiny,directional,horizontal,vertical;
+   int qp=s.qp,splits,small,large,tiny,directional,horizontal,vertical,transformSplits,forcedTransforms,optionalTransforms;
    int depth(int x,int y){return x<0||y<0||x>=cols||y>=rows?-1:depths[y*cols+x];}
    void node(int x,int y,int n,int d)throws IOException{
     if(x>=s.width||y>=s.height)return;
@@ -31,12 +31,23 @@ public final class OriginalHevcFlatIdr {
     int above=y%s.ctuSize==0?1:modes[at-cols];
     int mode=b.lumaMode(x==0?1:modes[at-1],above,1);
     int chroma=mode;if(b.decision(2)!=0){int[] cm={0,26,10,1};chroma=cm[2*b.bypass()+b.bypass()];if(chroma==mode)chroma=34;}
-    boolean cb=b.decision(3)!=0,cr=b.decision(3)!=0;
-    boolean luma=b.decision(4)!=0;
-    if((cb||cr||luma)&&!s.residualAllowed)throw new IOException("unsupported residual configuration");
-    if((cb||cr||luma)&&s.cuQpDelta)qp=OriginalHevcIdrResidual.deltaQp(b,qp,s.depth);
-    transformLeaf(x,y,n,mode,chroma,luma,cb,cr);
+    transformTree(x,y,n,mode,chroma,0,true,true);
     for(int j=cy;j<cy+n/min;j++)for(int i=cx;i<cx+n/min;i++){int z=j*cols+i;if(depths[z]>=0)throw new IOException("overlapping IDR CU");depths[z]=d;modes[z]=mode;qps[z]=qp;}
+   }
+   void transformTree(int x,int y,int n,int mode,int chroma,int d,boolean parentCb,boolean parentCr)throws IOException{
+    if(n<8||d>3)throw new IOException("unsupported 4x4 intra transform subdivision");
+    boolean forced=n>s.maxTuSize,subdivide=forced;
+    if(!subdivide&&n>s.minTuSize&&d<s.intraDepth)subdivide=b.decision(transformCtx+5-Integer.numberOfTrailingZeros(n))!=0;
+    if(subdivide&&n==8)throw new IOException("unsupported 4x4 intra transform subdivision");
+    int cbCtx=d==0?3:cbDepth1+d-1;
+    boolean cb=parentCb&&b.decision(cbCtx)!=0,cr=parentCr&&b.decision(cbCtx)!=0;
+    if(subdivide){if(s.cuQpDelta)throw new IOException("unsupported split TU QP delta");transformSplits++;if(forced)forcedTransforms++;else optionalTransforms++;int half=n/2;for(int j=0;j<2;j++)for(int i=0;i<2;i++)transformTree(x+i*half,y+j*half,half,mode,chroma,d+1,cb,cr);}
+    else{
+     boolean luma=b.decision(d==0?4:lumaDepth1)!=0;
+     if((cb||cr||luma)&&!s.residualAllowed)throw new IOException("unsupported residual configuration");
+     if((cb||cr||luma)&&s.cuQpDelta)qp=OriginalHevcIdrResidual.deltaQp(b,qp,s.depth);
+     transformLeaf(x,y,n,mode,chroma,luma,cb,cr);
+    }
    }
    void transformLeaf(int x,int y,int n,int mode,int chroma,boolean luma,boolean cb,boolean cr)throws IOException{
     if((cb||cr||luma)&&!s.residualAllowed)throw new IOException("unsupported residual configuration");
@@ -59,6 +70,6 @@ public final class OriginalHevcFlatIdr {
    for(int p=0;p<3;p++)for(int i=0;i<picture[p].length;i++)if(picture[p][i]!=filtered[p][i])deblockChanged++;
    picture=filtered;
   }
-  return new Result(sao==null?picture:sao.filter(picture),sao==null?0:sao.changed(),deblockChanged,reader.splits,reader.small,reader.large,reader.tiny,reader.directional,reader.horizontal,reader.vertical,planes[0].strongFiltered(),planes[0].strongChanged());
+  return new Result(sao==null?picture:sao.filter(picture),sao==null?0:sao.changed(),deblockChanged,reader.splits,reader.small,reader.large,reader.tiny,reader.directional,reader.horizontal,reader.vertical,planes[0].strongFiltered(),planes[0].strongChanged(),reader.transformSplits,reader.forcedTransforms,reader.optionalTransforms);
  }
 }
