@@ -11,6 +11,20 @@ BASE = Path(sys.argv[1])
 OUTPUT = Path(sys.argv[2])
 OVERLAY = Path(__file__).resolve().parents[1] / "overlay"
 
+MAIN_ACTIVITY = "app/src/main/java/com/freeview/tv/MainActivity.java"
+MAIN_BEFORE = "bdbe1add9ecc52a4fc71501d2619bceb1f1a185539e95fea9513b6098a69a0d7"
+MAIN_AFTER = "75b1ae184c11405c59f460d062dccc73ee260f78c458f70e5d8d5c6cc432bfa5"
+MAIN_OLD = '  new AlertDialog.Builder(this).setTitle("Offline video player").setItems(new String[]{"Standard player","Native player (experimental)","Original MJPEG/FLAC (experimental)","Original player demo"},(d,i)->{if(i==0)offlineVideo1335(source);else if(i==1)openOfflineNative4217(source);else {stopPlayback();Intent trial=new Intent(this,com.freeview.tv.proprietary.OriginalOutputActivity.class);if(i==2)trial.setData(source).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(trial);}}).setNegativeButton("Cancel",null).show();'
+MAIN_NEW = '  new AlertDialog.Builder(this).setTitle("Offline video player").setItems(new String[]{"Standard player","Native player (experimental)","Original MJPEG/FLAC (experimental)","Original player demo","Original HEVC/FLAC (experimental)","Original HEVC/FLAC demo"},(d,i)->{if(i==0)offlineVideo1335(source);else if(i==1)openOfflineNative4217(source);else {stopPlayback();Intent trial=new Intent(this,com.freeview.tv.proprietary.OriginalOutputActivity.class);if(i==2||i==4)trial.setData(source).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);if(i>=4)trial.putExtra(com.freeview.tv.proprietary.OriginalOutputActivity.EXPERIMENT_HEVC,true);startActivity(trial);}}).setNegativeButton("Cancel",null).show();'
+
+def patch_main_activity(data):
+    if hashlib.sha256(data).hexdigest() != MAIN_BEFORE or data.count(MAIN_OLD.encode()) != 1:
+        raise SystemExit("unexpected baseline MainActivity for exact R85 offline menu patch")
+    patched = data.replace(MAIN_OLD.encode(), MAIN_NEW.encode(), 1)
+    if hashlib.sha256(patched).hexdigest() != MAIN_AFTER:
+        raise SystemExit("R85 MainActivity patch hash mismatch")
+    return patched
+
 if hashlib.sha256(BASE.read_bytes()).hexdigest() != BASE_SHA:
     raise SystemExit("baseline SHA-256 mismatch")
 changes = {p.relative_to(OVERLAY).as_posix(): p for p in OVERLAY.rglob("*") if p.is_file()}
@@ -32,6 +46,9 @@ with zipfile.ZipFile(BASE) as original, zipfile.ZipFile(OUTPUT, "w", zipfile.ZIP
             if data == original.read(entry):
                 raise SystemExit("unchanged overlay: " + name)
             result.writestr(entry, data)
+            changed += 1
+        elif name == MAIN_ACTIVITY:
+            result.writestr(entry, patch_main_activity(original.read(entry)))
             changed += 1
         else:
             result.writestr(entry, original.read(entry))
