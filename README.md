@@ -1,1 +1,2 @@
-# FreeViewTV
+# Elite Vision 4365 commercial-path validation, not a release
+Isolated standalone branch; exact public 4363 source archive pinned by commit and SHA256, patch only known artwork URL paths and version. Reproduced 404 response when a legacy relative poster is resolved from a different video host versus HTTP 200 from the playlist origin. Grid/horizon/title-details/nearby prefetch and old series episodes use a consistent resolver; signed query and absolute art unchanged, no DB or playlist migration. No original experimental decoder changes. Validation compiles unsigned Android APK and runs all standalone tests; no signing, publication or production pointer in this workflow. Real Android/Firestick device acceptance and signing/upgrade gates are separate.
