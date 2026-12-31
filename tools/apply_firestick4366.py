@@ -28,6 +28,11 @@ with zipfile.ZipFile(base) as z:
   assert (sha(old) if old is not None else None)==record['before'],rel
   data=(here.parent/'overlay'/rel).read_bytes();assert sha(data)==record['after'],rel
   changes[rel]=data
+ # The older exact source assertion needs the new live-Spotlight branch.
+ parity='tests/PosterOriginParity4365Test.java';record=pins['poster_parity_test']
+ assert sha(z.read(parity))==record['before']
+ changes[parity]=(here/'firestick-ui/PosterOriginParity4365Test.java').read_bytes()
+ assert sha(changes[parity])==record['after']
  expected=set(changes)
  with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as dest:
   for item in z.infolist():
