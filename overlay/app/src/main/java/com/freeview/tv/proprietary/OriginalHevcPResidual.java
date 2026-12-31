@@ -47,31 +47,41 @@ final class OriginalHevcPResidual {
             blocks.add(OriginalHevcInterSequence.Block.intra(plane,x/scale,y/scale,size,levels,qp,m,p.strongSmoothing()));
         }
     }
-    record ResidualResult(int[][] residual,int splits){}
+    record ResidualResult(int[][] residual,int splits,int four,int fourChroma){}
     static ResidualResult decode(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n)throws IOException{
-        if(n<8||n>32||n<p.minTransformSize()||p.maxTransformSize()<8||p.interTransformDepth()>2
+        if(n<8||n>32||n<p.minTransformSize()||p.maxTransformSize()<4||p.interTransformDepth()>3
                 ||p.scalingEnabled()||p.transformSkip()||p.qpDelta()||p.chromaOffsets())throw new IOException("unsupported inter transform configuration");
-        int[][] residual=new int[3][];int[] splits={0};
+        int[][] residual=new int[3][];int[] splits={0,0,0};
         interTree(bank,p,h,n,0,0,n,0,true,true,residual,splits);
-        return new ResidualResult(residual,splits[0]);
+        return new ResidualResult(residual,splits[0],splits[1],splits[2]);
     }
     private static void interTree(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int root,int x,int y,int n,int d,boolean parentCb,boolean parentCr,int[][] residual,int[] splits)throws IOException{
         if(n<8||d>2)throw new IOException("unsupported inter 4x4 transform");
         boolean split=n>p.maxTransformSize();
         if(!split&&n>p.minTransformSize()&&d<p.interTransformDepth())split=bank.decision(BASE+123+5-Integer.numberOfTrailingZeros(n))!=0;
-        if(split&&n<=8)throw new IOException("unsupported inter 4x4 transform");
+        
         int ctx=d==0?14:BASE+125+d;
         boolean cb=parentCb&&bank.decision(ctx)==1,cr=parentCr&&bank.decision(ctx)==1;
-        if(split){splits[0]++;int half=n/2;for(int j=0;j<2;j++)for(int i=0;i<2;i++)interTree(bank,p,h,root,x+i*half,y+j*half,half,d+1,cb,cr,residual,splits);return;}
+        if(split){splits[0]++;
+            if(n==8){
+                for(int i=0;i<4;i++){
+                    boolean luma=bank.decision(BASE+128)==1;
+                    if(luma){writeResidual(bank,p,h,root,x+(i&1)*4,y+(i>>1)*4,4,0,residual);splits[1]++;}
+                    if(i==3){if(cb){writeResidual(bank,p,h,root,x,y,4,1,residual);splits[2]++;}if(cr){writeResidual(bank,p,h,root,x,y,4,2,residual);splits[2]++;}}
+                }
+            }else{int half=n/2;for(int j=0;j<2;j++)for(int i=0;i<2;i++)interTree(bank,p,h,root,x+i*half,y+j*half,half,d+1,cb,cr,residual,splits);}
+            return;
+        }
         boolean luma=d==0&&!cb&&!cr||bank.decision(d==0?15:BASE+128)==1;
         boolean[] coded={luma,cb,cr};
-        for(int plane=0;plane<3;plane++)if(coded[plane]){
-            int scale=plane==0?1:2,size=n/scale,stride=root/scale;
-            int qp=plane==0?h.qp()+6*(p.depth()-8):OriginalHevcIdrResidual.chromaQp(h.qp(),plane==1?p.cbOffset():p.crOffset(),p.depth());
-            int[] levels=OriginalHevcIdrResidual.decode(bank,size,plane==0,p.signHiding(),BASE);
-            int[] block=OriginalHevcReconstruction.inverse(OriginalHevcReconstruction.dequantize(levels,size,p.depth(),qp),size,p.depth(),false);
-            if(residual[plane]==null)residual[plane]=new int[stride*stride];
-            for(int j=0;j<size;j++)System.arraycopy(block,j*size,residual[plane],(y/scale+j)*stride+x/scale,size);
-        }
+        for(int plane=0;plane<3;plane++)if(coded[plane])writeResidual(bank,p,h,root,x,y,plane==0?n:n/2,plane,residual);
+    }
+    private static void writeResidual(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int root,int x,int y,int size,int plane,int[][] residual)throws IOException{
+        int scale=plane==0?1:2,stride=root/scale;
+        int qp=plane==0?h.qp()+6*(p.depth()-8):OriginalHevcIdrResidual.chromaQp(h.qp(),plane==1?p.cbOffset():p.crOffset(),p.depth());
+        int[] levels=OriginalHevcIdrResidual.decode(bank,size,plane==0,p.signHiding(),BASE);
+        int[] block=OriginalHevcReconstruction.inverse(OriginalHevcReconstruction.dequantize(levels,size,p.depth(),qp),size,p.depth(),false);
+        if(residual[plane]==null)residual[plane]=new int[stride*stride];
+        for(int j=0;j<size;j++)System.arraycopy(block,j*size,residual[plane],(y/scale+j)*stride+x/scale,size);
     }
 }
