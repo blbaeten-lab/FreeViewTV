@@ -14,15 +14,21 @@ public final class OriginalHevcMotion {
   }
   private int at(long x,long y){return samples[(int)Math.max(0,Math.min(height-1L,y))*width+(int)Math.max(0,Math.min(width-1L,x))];}
   private int horizontal(long x,long y,int[] coeff,int offset){int a=0;for(int i=0;i<coeff.length;i++)a+=coeff[i]*at(x+i-offset,y);return a;}
-  // Return a numerator at scale 2^(20-depth). Retain the second-stage low bits for uniprediction rounding.
-  private int numerator(long qx,long qy,boolean chroma){
+  // Numerator at scale 2^(20-depth). Fractional phase is constant
+  // throughout a partition; separable two-axis filtering reuses a horizontal
+  // intermediate row instead of recomputing it for every vertical tap.
+  private int[] blockNumerators(int x,int y,int mvX,int mvY,int w,int h,boolean chroma){
    int scale=chroma?8:4,off=chroma?1:3;int[][] taps=chroma?C:L;
-   long x=Math.floorDiv(qx,scale),y=Math.floorDiv(qy,scale);int fx=Math.floorMod(qx,scale),fy=Math.floorMod(qy,scale);
-   int shift=depth-8;
-   if(fx==0&&fy==0)return at(x,y)<<(20-depth);
-   if(fy==0)return (horizontal(x,y,taps[fx],off)>>shift)<<6;
-   if(fx==0){int s=0;for(int j=0;j<taps[fy].length;j++)s+=taps[fy][j]*at(x,y+j-off);return (s>>shift)<<6;}
-   int s=0;for(int j=0;j<taps[fy].length;j++)s+=taps[fy][j]*(horizontal(x,y+j-off,taps[fx],off)>>shift);return s;
+   long sx=(long)x+Math.floorDiv(mvX,scale),sy=(long)y+Math.floorDiv(mvY,scale);
+   int fx=Math.floorMod(mvX,scale),fy=Math.floorMod(mvY,scale),shift=depth-8;
+   int[] out=new int[w*h];
+   if(fx==0&&fy==0){for(int j=0;j<h;j++)for(int i=0;i<w;i++)out[j*w+i]=at(sx+i,sy+j)<<(20-depth);return out;}
+   if(fy==0){for(int j=0;j<h;j++)for(int i=0;i<w;i++)out[j*w+i]=(horizontal(sx+i,sy+j,taps[fx],off)>>shift)<<6;return out;}
+   if(fx==0){int[] c=taps[fy];for(int j=0;j<h;j++)for(int i=0;i<w;i++){int v=0;for(int k=0;k<c.length;k++)v+=c[k]*at(sx+i,sy+j+k-off);out[j*w+i]=(v>>shift)<<6;}return out;}
+   int[] hc=taps[fx],vc=taps[fy],rows=new int[w*(h+vc.length-1)];
+   for(int j=0;j<h+vc.length-1;j++)for(int i=0;i<w;i++)rows[j*w+i]=horizontal(sx+i,sy+j-off,hc,off)>>shift;
+   for(int j=0;j<h;j++)for(int i=0;i<w;i++){int v=0;for(int k=0;k<vc.length;k++)v+=vc[k]*rows[(j+k)*w+i];out[j*w+i]=v;}
+   return out;
   }
   private static int clip(int x,int depth){return Math.max(0,Math.min((1<<depth)-1,x));}
   public int[] predict(int x,int y,int mvX,int mvY,int w,int h,boolean chroma){
@@ -36,14 +42,12 @@ public final class OriginalHevcMotion {
     }else for(int j=0;j<h;j++)for(int i=0;i<w;i++)out[j*w+i]=at(sx+i,sy+j);
     return out;
    }
-   for(int j=0;j<h;j++)for(int i=0;i<w;i++){
-    long qx=((long)x+i)*scale+mvX,qy=((long)y+j)*scale+mvY;
-    // Single-axis filters round directly from the original sample precision.
-    int fx=Math.floorMod(qx,scale),fy=Math.floorMod(qy,scale),off=chroma?1:3;int[][] taps=chroma?C:L;
-    if(fy==0&&fx!=0)out[j*w+i]=clip((horizontal(Math.floorDiv(qx,scale),Math.floorDiv(qy,scale),taps[fx],off)+32)>>6,depth);
-    else if(fx==0&&fy!=0){int s=0;for(int k=0;k<taps[fy].length;k++)s+=taps[fy][k]*at(Math.floorDiv(qx,scale),Math.floorDiv(qy,scale)+k-off);out[j*w+i]=clip((s+32)>>6,depth);}
-    else out[j*w+i]=clip((numerator(qx,qy,chroma)+(1<<(shift-1)))>>shift,depth);
-   }return out;
+   int fx=Math.floorMod(mvX,scale),fy=Math.floorMod(mvY,scale),off=chroma?1:3;int[][] taps=chroma?C:L;
+   long sx=(long)x+Math.floorDiv(mvX,scale),sy=(long)y+Math.floorDiv(mvY,scale);
+   // Single-axis uniprediction rounds directly from original sample precision.
+   if(fy==0){for(int j=0;j<h;j++)for(int i=0;i<w;i++)out[j*w+i]=clip((horizontal(sx+i,sy+j,taps[fx],off)+32)>>6,depth);return out;}
+   if(fx==0){int[] c=taps[fy];for(int j=0;j<h;j++)for(int i=0;i<w;i++){int v=0;for(int k=0;k<c.length;k++)v+=c[k]*at(sx+i,sy+j+k-off);out[j*w+i]=clip((v+32)>>6,depth);}return out;}
+   int[] filtered=blockNumerators(x,y,mvX,mvY,w,h,chroma);for(int i=0;i<out.length;i++)out[i]=clip((filtered[i]+(1<<(shift-1)))>>shift,depth);return out;
   }
   public int[] bipredict(Plane other,int x,int y,int ax,int ay,int bx,int by,int w,int h,boolean chroma){
    if(other==null||other.depth!=depth)throw new IllegalArgumentException("reference depth mismatch");checkBlock(w,h);int[] out=new int[w*h];int scale=chroma?8:4,shift=15-depth;
@@ -56,7 +60,8 @@ public final class OriginalHevcMotion {
     }else for(int j=0;j<h;j++)for(int i=0;i<w;i++)out[j*w+i]=(at(sx+i,sy+j)+other.at(tx+i,ty+j)+1)>>1;
     return out;
    }
-   for(int j=0;j<h;j++)for(int i=0;i<w;i++){long qx=((long)x+i)*scale,qy=((long)y+j)*scale;int a=numerator(qx+ax,qy+ay,chroma)>>6,b=other.numerator(qx+bx,qy+by,chroma)>>6;out[j*w+i]=clip((a+b+(1<<(shift-1)))>>shift,depth);}return out;
+   int[] an=blockNumerators(x,y,ax,ay,w,h,chroma),bn=other.blockNumerators(x,y,bx,by,w,h,chroma);
+   for(int i=0;i<out.length;i++)out[i]=clip(((an[i]>>6)+(bn[i]>>6)+(1<<(shift-1)))>>shift,depth);return out;
   }
   /** Weighted prediction from resolved slice weights and offsets (8/10-bit, 4:2:0).
    * Offsets are the final signed 8-bit-domain offsets, not coded chroma deltas. */
@@ -79,11 +84,11 @@ public final class OriginalHevcMotion {
      out[j*w+i]=(int)Math.max(0,Math.min((1<<depth)-1,v));
     }return out;
    }
-   for(int j=0;j<h;j++)for(int i=0;i<w;i++){
-    long qx=((long)x+i)*scale,qy=((long)y+j)*scale;
-    long a=(numerator(qx+ax,qy+ay,chroma)>>6)*(long)weightA;
-    long v=other==null?((a+round)>>shift)+oa:(a+(other.numerator(qx+bx,qy+by,chroma)>>6)*(long)weightB+(oa+ob+1)*round)>>shift;
-    out[j*w+i]=(int)Math.max(0,Math.min((1<<depth)-1,v));
+   int[] an=blockNumerators(x,y,ax,ay,w,h,chroma),bn=other==null?null:other.blockNumerators(x,y,bx,by,w,h,chroma);
+   for(int i=0;i<out.length;i++){
+    long a=(an[i]>>6)*(long)weightA;
+    long v=other==null?((a+round)>>shift)+oa:(a+(bn[i]>>6)*(long)weightB+(oa+ob+1)*round)>>shift;
+    out[i]=(int)Math.max(0,Math.min((1<<depth)-1,v));
    }return out;
   }
   private static void checkBlock(int w,int h){if(w<1||h<1||w>64||h>64)throw new IllegalArgumentException("block size");}
