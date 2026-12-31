@@ -1,0 +1,208 @@
+name: Elite Vision dual ARM integration and x86_64 native smoke (artifact only)
+on:
+  push:
+    branches: ['dot/elite-libvlc-dual-arm-x86-validation-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: elite-libvlc-dual-arm-x86-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  dual-arm-stable4365:
+    if: github.ref == 'refs/heads/dot/elite-libvlc-dual-arm-x86-validation-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble exact 4365 candidate from verified public 4363 baseline
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/app-evidence"
+          curl --fail --location --retry 2 --silent --show-error 'https://raw.githubusercontent.com/blbaeten-lab/FreeViewTV/674a7f3e662bec29f42b6326799adcbf81458787/EliteVision-4363-Android-Project.zip' -o "$RUNNER_TEMP/4363.zip"
+          python3 tools/assemble_commercial4365.py "$RUNNER_TEMP/4363.zip" "$RUNNER_TEMP/EliteVision-4365-Android-Project.zip"
+          unzip -q "$RUNNER_TEMP/EliteVision-4365-Android-Project.zip" -d "$RUNNER_TEMP/elite-source"
+      - name: Retrieve audited ARM64 source candidate
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53013692458
+          repository: blbaeten-lab/FreeViewTV
+          name: LibVLC-3.6.5-arm64-license-l-validation-only
+          path: ${{ runner.temp }}/arm64-validated
+      - name: Retrieve audited ARMv7 source candidate
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53017571218
+          repository: blbaeten-lab/FreeViewTV
+          name: LibVLC-3.6.5-armv7-license-l-validation-only
+          path: ${{ runner.temp }}/armv7-validated
+      - name: Assemble one dual ARM AAR and verify actual byte provenance
+        run: |
+          set -euo pipefail
+          python3 tools/prepare-alt-multi.py merge "$RUNNER_TEMP/arm64-validated" "$RUNNER_TEMP/armv7-validated" "$RUNNER_TEMP/dual-arm.aar" "$RUNNER_TEMP/app-evidence/dual-aar.json"
+          python3 tools/prepare-alt-multi.py prepare "$RUNNER_TEMP/elite-source" "$RUNNER_TEMP/dual-arm.aar"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install required SDK
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK"
+          if [[ ! -f "$SDK/platforms/android-35/android.jar" || ! -x "$SDK/build-tools/35.0.0/aapt" ]]; then
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            if [[ ! -x "$MANAGER" ]]; then MANAGER=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1); fi
+            test -x "$MANAGER"
+            "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
+          fi
+          test -f "$SDK/platforms/android-35/android.jar"
+          test -x "$SDK/build-tools/35.0.0/aapt"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+      - name: Compile stable4365 isolated unsigned APK
+        run: |
+          set -euo pipefail
+          gradle -p "$RUNNER_TEMP/elite-source" :app:assembleRelease --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/app-evidence/compile.txt"
+      - name: Verify package metadata and exact six native payloads
+        run: |
+          set -euo pipefail
+          APK="$RUNNER_TEMP/elite-source/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/app-evidence/badging.txt"
+          python3 "$RUNNER_TEMP/elite-source/tools/verify-apk.py" "$RUNNER_TEMP/app-evidence/badging.txt" 4365
+          python3 tools/prepare-alt-multi.py audit-arm "$RUNNER_TEMP/dual-arm.aar" "$APK" "$RUNNER_TEMP/app-evidence/native-apk.json"
+      - name: Full standalone stable4365 regression
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/elite-source"
+          bash tools/run-regression.sh 2>&1 | tee "$RUNNER_TEMP/app-evidence/regression.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Elite-4365-dual-arm-alternate-unsigned-validation-only
+          path: |
+            ${{ runner.temp }}/elite-source/app/build/outputs/apk/release/app-release-unsigned.apk
+            ${{ runner.temp }}/dual-arm.aar
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Elite-4365-dual-arm-alternate-validation-logs
+          path: ${{ runner.temp }}/app-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+  x86-emulator-smoke:
+    if: github.ref == 'refs/heads/dot/elite-libvlc-dual-arm-x86-validation-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve actual validated x86_64 AAR
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53017571218
+          repository: blbaeten-lab/FreeViewTV
+          name: LibVLC-3.6.5-x86_64-license-l-validation-only
+          path: ${{ runner.temp }}/x86-validated
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare isolated x86_64 harness and original synthetic codec fixture
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/smoke-evidence"
+          cp -a tools/libvlc-smoke "$RUNNER_TEMP/native-smoke"
+          python3 tools/prepare-alt-multi.py prepare-x86 "$RUNNER_TEMP/x86-validated" "$RUNNER_TEMP/native-smoke/app/libs/libvlc-x86_64-validated.aar"
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version > "$RUNNER_TEMP/smoke-evidence/fixture-generator-version.txt"
+          bash "$RUNNER_TEMP/native-smoke/generate-fixture.sh" 2>&1 | tee "$RUNNER_TEMP/smoke-evidence/fixture-generation.txt"
+          ffprobe -v error -show_streams -show_format -of json "$RUNNER_TEMP/native-smoke/app/src/main/assets/synthetic.mp4" > "$RUNNER_TEMP/smoke-evidence/fixture-probe.json"
+          python3 - "$RUNNER_TEMP/smoke-evidence/fixture-probe.json" <<'PY'
+          import json,sys
+          p=json.load(open(sys.argv[1]))
+          assert {s['codec_name'] for s in p['streams']}=={'h264','aac'}
+          assert 7.5<=float(p['format']['duration'])<=8.5
+          PY
+      - name: Install emulator and x86_64 system image
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$MANAGER" ]]; then MANAGER=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1); fi
+          test -x "$MANAGER"
+          "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
+          test -x "$SDK/emulator/emulator"
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          "$SDK/emulator/emulator" -accel-check | tee "$RUNNER_TEMP/smoke-evidence/acceleration.txt"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "AVD_MANAGER=$(dirname "$MANAGER")/avdmanager" >> "$GITHUB_ENV"
+      - name: Compile isolated debug harness; verify exact native APK bytes
+        run: |
+          set -euo pipefail
+          gradle -p "$RUNNER_TEMP/native-smoke" :app:assembleDebug --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/smoke-evidence/compile.txt"
+          APK="$RUNNER_TEMP/native-smoke/app/build/outputs/apk/debug/app-debug.apk"
+          python3 tools/prepare-alt-multi.py audit-x86 "$RUNNER_TEMP/native-smoke/app/libs/libvlc-x86_64-validated.aar" "$APK" "$RUNNER_TEMP/smoke-evidence/native-apk.json"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/smoke-evidence/badging.txt"
+          grep -F "name='com.elitevision.nativecheck'" "$RUNNER_TEMP/smoke-evidence/badging.txt"
+      - name: Actual x86_64 emulator local synthetic playback smoke
+        run: |
+          set -euo pipefail
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/smoke-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$AVD_MANAGER" create avd --force --name elite-native-smoke --package 'system-images;android-35;google_apis;x86_64'
+          "$ANDROID_HOME/emulator/emulator" -avd elite-native-smoke -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -accel on > "$RUNNER_TEMP/smoke-evidence/emulator.txt" 2>&1 &
+          EMU=$!
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          trap 'adb logcat -d > "$RUNNER_TEMP/smoke-evidence/logcat.txt" 2>&1 || true; adb emu kill >/dev/null 2>&1 || true; kill "$EMU" 2>/dev/null || true' EXIT
+          timeout 180 adb wait-for-device
+          for _ in $(seq 1 90); do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell getprop ro.product.cpu.abi | tee "$RUNNER_TEMP/smoke-evidence/emulator-abi.txt"
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb install -r "$RUNNER_TEMP/native-smoke/app/build/outputs/apk/debug/app-debug.apk"
+          adb logcat -c
+          adb shell am start -W -n com.elitevision.nativecheck/.SmokeActivity | tee "$RUNNER_TEMP/smoke-evidence/activity-start.txt"
+          sleep 3
+          adb exec-out screencap -p > "$RUNNER_TEMP/smoke-evidence/emulator-frame.png" || true
+          for _ in $(seq 1 45); do
+            adb logcat -d -s EliteVlcSmoke:I '*:S' > "$RUNNER_TEMP/smoke-evidence/native-events.txt"
+            if grep -Eq 'EliteVlcSmoke[[:space:]]*:[[:space:]]*(PASS|FAIL) ' "$RUNNER_TEMP/smoke-evidence/native-events.txt"; then break; fi
+            sleep 1
+          done
+          python3 "$RUNNER_TEMP/native-smoke/verify-smoke-log.py" "$RUNNER_TEMP/smoke-evidence/native-events.txt" "$RUNNER_TEMP/smoke-evidence/playback-result.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Elite-LibVLC-x86_64-emulator-validation-logs
+          path: ${{ runner.temp }}/smoke-evidence/
+          if-no-files-found: warn
+          retention-days: 14

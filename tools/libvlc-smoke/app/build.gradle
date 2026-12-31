@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.elitevision.nativecheck'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.elitevision.nativecheck'
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName 'validation-only'
+        ndk { abiFilters 'x86_64' }
+    }
+    packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += ['**/*.so'] } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation files('libs/libvlc-x86_64-validated.aar')
+    implementation 'androidx.annotation:annotation:1.7.1'
+    implementation 'androidx.legacy:legacy-support-v4:1.0.0'
+}
