@@ -1,7 +1,7 @@
-name: Elite Vision iOS377 combined private attribution and membership review
+name: Elite Vision iOS377 combined private attribution and Apple-specific trial deadline review
 on:
   push:
-    branches: ['dot/elite-ios377-combined-validation-20261231']
+    branches: ['dot/elite-ios377-apple-deadline-validation-20261231']
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   audit:
-    if: github.ref == 'refs/heads/dot/elite-ios377-combined-validation-20261231'
+    if: github.ref == 'refs/heads/dot/elite-ios377-apple-deadline-validation-20261231'
     runs-on: macos-15
     timeout-minutes: 60
     steps:

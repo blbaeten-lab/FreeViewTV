@@ -12,7 +12,7 @@
 
   function planText(plan) {
     if (!PLANS.includes(plan)) throw Error('Unknown plan');
-    if (recurring(plan)) return 'Eligible new customers: 14 days of full-feature trial access. A payment method and explicit consent would be required at signup. After the trial, billing repeats every ' + PERIOD[plan] + ' unless canceled before the trial ends. Exact eligibility, price and dates must be confirmed by the approved purchase platform.';
+    if (recurring(plan)) return 'Eligible new customers: 14 days of full-feature trial access. A payment method and explicit consent would be required at signup. After the trial, billing repeats every ' + PERIOD[plan] + ' unless canceled by the billing platform’s deadline. If billed through the App Store, cancel at least 24 hours before the trial ends to avoid renewal. Exact eligibility, price and dates must be confirmed by the approved purchase platform.';
     return 'Lifetime is a separate one-time purchase with no trial or automatic renewal. Exact price and purchase terms must be approved.';
   }
   // Contract parity with the frozen sandbox catalog. This validates local test

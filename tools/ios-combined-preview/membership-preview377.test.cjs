@@ -12,6 +12,8 @@ test('strict current sandbox quote and affirmative consent; never checkout/grant
  assert.equal(p.validateOffer(catalog.offers[0]).amountMinor,123);
  assert.match(p.planText('MONTHLY'),/14 days/);assert.match(p.planText('YEARLY'),/every year/);
  assert.match(p.planText('LIFETIME'),/no trial or automatic renewal/);
+ for(const name of ['MONTHLY','YEARLY']){assert.match(p.planText(name),/If billed through the App Store, cancel at least 24 hours before the trial ends/);assert.match(p.planText(name),/Exact eligibility, price and dates/);}
+ assert.doesNotMatch(p.planText('LIFETIME'),/24 hours|App Store/);
  assert.deepEqual(p.readiness(catalog,'MONTHLY','a'.repeat(64),true),{testTermsValid:true,checkoutEnabled:false,grantAccess:false});
  for(const [c,n,i,a] of [[catalog,'MONTHLY','b'.repeat(64),true],[catalog,'MONTHLY','a'.repeat(64),false],[catalog,'MONTHLY','a'.repeat(64),'true'],[{...catalog,mode:'live'},'MONTHLY','a'.repeat(64),true],[null,'MONTHLY','a'.repeat(64),true],[catalog,'FREE','a'.repeat(64),true]]) {
   assert.deepEqual(p.readiness(c,n,i,a),{testTermsValid:false,checkoutEnabled:false,grantAccess:false});
@@ -54,6 +56,7 @@ test('actual local WebView DOM mount, demo plan acknowledgement resets and never
  try{
   assert.equal(q('membershipPreview377').hidden,false);assert.equal(q('membershipAck377').checked,false);
   assert.match(q('membershipReadiness377').textContent,/no approved prices/);
+  assert.match(q('membershipTerms377').textContent,/If billed through the App Store, cancel at least 24 hours before the trial ends/);
   q('membershipAck377').checked=true;change(q('membershipAck377'));assert.match(q('membershipReadiness377').textContent,/Demo acknowledgement only/);
   q('membershipPlan377').value='YEARLY';change(q('membershipPlan377'));
   assert.equal(q('membershipAck377').checked,false);assert.match(q('membershipTerms377').textContent,/every year/);
