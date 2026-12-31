@@ -1,0 +1,80 @@
+name: Elite Vision LibVLC ARMv7 corresponding-source capture and byte comparison (artifact only)
+on:
+  push:
+    branches: ['dot/elite-libvlc-armv7-source-capture-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: elite-libvlc-armv7-source-capture-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  armv7-source-capture:
+    if: github.ref == 'refs/heads/dot/elite-libvlc-armv7-source-capture-20261231'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      IMAGE: registry.videolan.org/vlc-debian-android-3.0@sha256:f29ed632a96e3df06716e185aff3d7927036c6c526d0bef2feba3ee7dd2413b6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pull pinned image and prepare four independent artifact directories
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p capture/{evidence,source-core,source-contrib,relink-inputs}
+          printf '%s\n' 'Container pull not yet passed' > capture/evidence/runner-gate.txt
+          df -h > capture/evidence/runner-disk.txt
+          printf '%s\n' "$IMAGE" > capture/evidence/container-requested.txt
+          docker pull "$IMAGE" 2>&1 | tee capture/evidence/container-pull.log
+          docker image inspect --format '{{.Id}} {{json .RepoDigests}} {{.Os}} {{.Architecture}}' "$IMAGE" > capture/evidence/container-identity.txt
+          grep -F 'sha256:f29ed632a96e3df06716e185aff3d7927036c6c526d0bef2feba3ee7dd2413b6' capture/evidence/container-identity.txt
+          printf '%s\n' 'Container pull passed; native/source validation not yet passed' > capture/evidence/runner-gate.txt
+      - name: Rebuild same ARMv7 target and capture source, selected relink inputs and baseline comparison
+        shell: bash
+        run: |
+          set -euo pipefail
+          # No app checkout, repository credentials, release keys or publication permissions are mounted.
+          docker run --rm --platform linux/amd64 --user 0:0 \
+            --mount "type=bind,source=$PWD/tools/libvlc-armv7-source-capture,target=/validation,readonly" \
+            --mount "type=bind,source=$PWD/capture/evidence,target=/evidence" \
+            --mount "type=bind,source=$PWD/capture/source-core,target=/source-core" \
+            --mount "type=bind,source=$PWD/capture/source-contrib,target=/source-contrib" \
+            --mount "type=bind,source=$PWD/capture/relink-inputs,target=/relink-inputs" \
+            --entrypoint /bin/bash "$IMAGE" /validation/build-armv7-source-capture.sh
+      - name: Upload validation and comparison evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LibVLC-3.6.5-armv7-source-capture-evidence
+          path: capture/evidence/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload exact core source archives and notices
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LibVLC-3.6.5-armv7-core-source-review
+          path: capture/source-core/
+          compression-level: 0
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload captured exact contrib source downloads
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LibVLC-3.6.5-armv7-contrib-source-review
+          path: capture/source-contrib/
+          compression-level: 0
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload selected native relink evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LibVLC-3.6.5-armv7-relink-input-review
+          path: capture/relink-inputs/
+          compression-level: 0
+          if-no-files-found: warn
+          retention-days: 14
