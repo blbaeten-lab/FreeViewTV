@@ -20,12 +20,12 @@ final class OriginalHevcPResidual {
         out[base.length+table.length]=154;out[base.length+table.length+1]=152;out[base.length+table.length+2]=153;out[base.length+table.length+3]=185;return out;
     }
     static final int INTRA_LUMA=BASE+119,INTRA_CHROMA=BASE+120,SAO_MERGE=BASE+121,SAO_TYPE=BASE+122;
-    static int[][] decodeIntra(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n)throws IOException{
-        if(n!=16||p.ctuSize()!=16||p.minCbSize()!=16||p.intraTransformDepth()!=0||n<p.minTransformSize()||n>p.maxTransformSize()||p.scalingEnabled()||p.transformSkip()||p.qpDelta()||p.chromaOffsets())throw new IOException("unsupported P intra transform configuration");
+    static int[][] decodeIntra(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n,int mode,int chroma)throws IOException{
+        if(n<8||n>32||(n==32&&p.strongSmoothing())||p.intraTransformDepth()!=0||n<p.minTransformSize()||n>p.maxTransformSize()||p.scalingEnabled()||p.transformSkip()||p.qpDelta()||p.chromaOffsets())throw new IOException("unsupported P intra transform configuration");
         // Chroma root CBF and luma depth-0 CBF share already adapted P contexts.
         boolean cb=bank.decision(14)==1,cr=bank.decision(14)==1,luma=bank.decision(15)==1;
         int[][] levels=new int[3][];boolean[] coded={luma,cb,cr};
-        for(int plane=0;plane<3;plane++){int size=plane==0?n:n/2;levels[plane]=coded[plane]?OriginalHevcIdrResidual.decode(bank,size,plane==0,p.signHiding(),BASE):new int[size*size];}
+        for(int plane=0;plane<3;plane++){int size=plane==0?n:n/2;levels[plane]=coded[plane]?OriginalHevcIdrResidual.decode(bank,size,plane==0,p.signHiding(),BASE,OriginalHevcCoefficientSyntax.intraScan(size,plane==0,plane==0?mode:chroma)):new int[size*size];}
         return levels;
     }
     static int[][] decode(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n)throws IOException{
