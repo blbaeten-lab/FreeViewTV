@@ -1,0 +1,15 @@
+{
+  "commit": "750f12c6283ac13ffb9eba01ac067e124ce2f3f2",
+  "tree": "fa6af1322d50b133d07e580da20530fe3724d23f",
+  "files": {
+    "tools/assemble-attribution-private.py": "a10fdbba16f61c806fc142130cd86688ed3ef0b8a496def2adbc10bb8239a77c",
+    "tools/attribution-source-recipe.json": "98f987f5b658bd0fa7be706349ae9118dd824b2826b19b1d8e35987021b00c68",
+    "tools/attribution-ui/attribution.css": "3ada532cb935254bbaeec6a14f73a3b1d4e0472644b242a78be5ecf2c70a006e",
+    "tools/attribution-ui/attribution.js": "b89a3ceee6c6fd6fd53237dce175bc3d6369ff0f3741501126a41bdb4b347ad2",
+    "tools/baseline-member-sha.json": "30f9c2ff22244fc9c6e018e72a1ce24d9277356b5efb9e6a7eb498dd7e850405",
+    "tools/ios377-overlay-pins.json": "eee9ccd068ae594b326ef1eb2557d44d4a3dd0f6327ca2bc5eea3b97dbcdd485",
+    "tools/expected-final-source-members.json": "6022d6ad3881315d009aae9c2053363c48c5ac2ede0511b751eedda68ece4377",
+    "tools/test-attribution.cjs": "2ee97f5ab889a5df2c30d39b1f034a4260eb500df7c444e7a8f053d33e5cffaa",
+    "tools/AttributionWebKitProbe.swift": "41353dc9a949fc428a8494ae4d7c95d221bbbcff71c9383fb87984466739197d"
+  }
+}

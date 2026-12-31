@@ -1,0 +1,80 @@
+name: Elite Vision iOS377 combined private attribution and membership review
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: elite-ios377-combined-private-review-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/dot/elite-ios377-combined-validation-20261231'
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact successful attribution base and reconstruct combined source privately
+        run: |
+          set -euo pipefail
+          E="$RUNNER_TEMP/combined-evidence"; mkdir -p "$E"
+          T="$GITHUB_WORKSPACE/tools/ios-combined-preview"
+          python3 "$T/verify-base.py" "$GITHUB_WORKSPACE" | tee "$E/base-pin-check.txt"
+          python3 "$GITHUB_WORKSPACE/tools/assemble-attribution-private.py" "$RUNNER_TEMP/combined-work" "$RUNNER_TEMP/combined-source" 2>&1 | tee "$E/private-source-assembly.log"
+          cp -R "$RUNNER_TEMP/combined-source" "$RUNNER_TEMP/attribution-only-source"
+          python3 "$T/integrate-membership.py" "$RUNNER_TEMP/combined-source" | tee "$E/combined-member-check.txt"
+          node "$GITHUB_WORKSPACE/tools/test-attribution.cjs" "$RUNNER_TEMP/combined-source" | tee "$E/local-attribution-tests.txt"
+          mkdir "$RUNNER_TEMP/combined-jsdeps"; cd "$RUNNER_TEMP/combined-jsdeps"
+          printf '{"private":true,"dependencies":{"jsdom":"26.1.0","fake-indexeddb":"6.2.4"}}\n' > package.json
+          npm install --ignore-scripts --no-audit --no-fund
+          export NODE_PATH="$RUNNER_TEMP/combined-jsdeps/node_modules"
+          cd "$RUNNER_TEMP/combined-source"
+          node --test tests/membership-preview377.test.cjs | tee "$E/local-membership-tests.txt"
+          # Rebuild exact attribution-free original baseline from the exact previously verified source.
+          BASE="$RUNNER_TEMP/combined-baseline"
+          cp -R "$RUNNER_TEMP/attribution-only-source" "$BASE"
+          rm -r "$BASE/FreeViewElite/Web/ThirdParty"
+          cp "$RUNNER_TEMP/combined-work/baseline-index.html" "$BASE/FreeViewElite/Web/index.html"
+          python3 - "$BASE" "$GITHUB_WORKSPACE/tools/baseline-member-sha.json" <<'PY'
+          from pathlib import Path
+          import hashlib,json,sys
+          p=Path(sys.argv[1]);expected=json.loads(Path(sys.argv[2]).read_text())
+          assert {f.relative_to(p).as_posix():hashlib.sha256(f.read_bytes()).hexdigest() for f in p.rglob('*') if f.is_file()}==expected
+          PY
+          python3 "$T/compare-existing-tests.py" "$BASE" "$RUNNER_TEMP/combined-source" "$E/existing-tests-comparison.json" | tee "$E/existing-tests.txt"
+      - name: Compile exact combined iOS377 source unsigned and verify all final bundled Web bytes
+        run: |
+          set -euo pipefail
+          E="$RUNNER_TEMP/combined-evidence"
+          cp -R "$RUNNER_TEMP/combined-source" "$RUNNER_TEMP/combined-build"
+          cd "$RUNNER_TEMP/combined-build"
+          grep -F "CURRENT_PROJECT_VERSION: '377'" project.yml
+          grep -F "pod 'MobileVLCKit', '3.6.0'" Podfile
+          xcodebuild -version | tee "$E/xcode-version.txt"
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          command -v pod >/dev/null || brew install cocoapods
+          xcodegen generate
+          pod install --repo-update 2>&1 | tee "$E/pod-install.txt"
+          grep -F 'MobileVLCKit: 8fe98ae53b7464f32e4bdf527cc7d53053e4d3a5' Podfile.lock
+          cp Podfile.lock "$E/"
+          cmp Pods/MobileVLCKit/COPYING.txt "$RUNNER_TEMP/combined-source/FreeViewElite/Web/ThirdParty/notices/primary/VLCKit-COPYING.txt"
+          xcodebuild -workspace FreeViewElite.xcworkspace -scheme FreeViewElite -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/combined-derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee "$E/unsigned-build.txt"
+          APP="$RUNNER_TEMP/combined-derived/Build/Products/Debug-iphoneos/FreeViewElite.app"
+          python3 "$GITHUB_WORKSPACE/tools/ios-combined-preview/verify-combined-app.py" "$RUNNER_TEMP/combined-source" "$APP" "$GITHUB_WORKSPACE/tools/baseline-member-sha.json" "$E/final-combined-web-inventory.json"
+      - name: Native WebKit attribution and membership probes using real final app bundled resources
+        run: |
+          set -euo pipefail
+          E="$RUNNER_TEMP/combined-evidence"
+          APP="$RUNNER_TEMP/combined-derived/Build/Products/Debug-iphoneos/FreeViewElite.app"
+          swiftc -swift-version 5 -framework AppKit -framework WebKit "$GITHUB_WORKSPACE/tools/AttributionWebKitProbe.swift" -o "$RUNNER_TEMP/combined-attribution-probe"
+          "$RUNNER_TEMP/combined-attribution-probe" "$APP" 2>&1 | tee "$E/native-webkit-attribution.log"
+          swiftc -swift-version 5 -framework AppKit -framework WebKit "$GITHUB_WORKSPACE/tools/ios-combined-preview/MembershipWebKitProbe.swift" -o "$RUNNER_TEMP/combined-membership-probe"
+          "$RUNNER_TEMP/combined-membership-probe" "$APP" 2>&1 | tee "$E/native-webkit-membership-coexistence.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Elite-iOS377-combined-private-technical-evidence
+          path: ${{ runner.temp }}/combined-evidence/
+          if-no-files-found: error
+          retention-days: 14
