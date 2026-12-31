@@ -61,9 +61,15 @@ final class OriginalHevcMotionGrid {
         return new Vector[]{a==null?zero:a,b==null?zero:b};
     }
     static final class Snapshot {
-        final int w,h,columns,poc;final OriginalHevcTemporalMerge.Collocated[] cells;
-        Snapshot(int w,int h,int poc,OriginalHevcTemporalMerge.Collocated[] cells){this.w=w;this.h=h;this.poc=poc;columns=(w+15)/16;this.cells=cells;}
-        OriginalHevcTemporalMerge.Collocated at(int x,int y){return x<0||y<0||x>=w||y>=h?null:cells[(y/16)*columns+x/16];}
+        final int w,h,columns,poc;final OriginalHevcTemporalMerge.Collocated[] cells,second;
+        Snapshot(int w,int h,int poc,OriginalHevcTemporalMerge.Collocated[] cells){this(w,h,poc,cells,null);}
+        Snapshot(int w,int h,int poc,OriginalHevcTemporalMerge.Collocated[] cells,OriginalHevcTemporalMerge.Collocated[] second){this.w=w;this.h=h;this.poc=poc;columns=(w+15)/16;this.cells=cells;this.second=second;}
+        OriginalHevcTemporalMerge.Collocated at(int x,int y,boolean currentList1,boolean noFuture,boolean collocatedL0){
+            if(x<0||y<0||x>=w||y>=h)return null;
+            int index=(y/16)*columns+x/16;var a=cells[index];var b=second==null?null:second[index];
+            if(a==null)return b;if(b==null)return a;
+            return (noFuture?currentList1:collocatedL0)?b:a;
+        }
     }
     Snapshot snapshot(){
         int cols=(width+15)/16,rows=(height+15)/16;
@@ -76,8 +82,9 @@ final class OriginalHevcMotionGrid {
     private Vector temporal(int x,int y,int w,int h,int ref){
         if(colocated==null)return null;
         int brX=x+w,brY=y+h;
-        var v=brX<width&&brY<height&&brY/ctu==y/ctu?colocated.at(brX,brY):null;
-        if(v==null)v=colocated.at(x+w/2,y+h/2);
+        boolean noFuture=true;for(int r:refs)if(r>poc){noFuture=false;break;}
+        var v=brX<width&&brY<height&&brY/ctu==y/ctu?colocated.at(brX,brY,false,noFuture,true):null;
+        if(v==null)v=colocated.at(x+w/2,y+h/2,false,noFuture,true);
         if(v==null)return null;
         var m=OriginalHevcTemporalMerge.project(poc,refs[ref],v);
         return new Vector(ref,m.x,m.y,false,true);

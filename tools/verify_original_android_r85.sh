@@ -254,4 +254,4 @@ for depth in 8 10; do
  restart "b-reorder-hls-$depth"
  complete "b-reorder-hls-$depth-replay" 2 'Live demo' 9 88064 64x64
 done
-echo 'Exact R133 Android original low-res/full-HD/multi-GOP and complex/actual moving, multi-reference, weighted, temporal and combined P / reordered B Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'
+echo 'Exact R134 Android original low-res/full-HD/multi-GOP and complex/actual moving, multi-reference, weighted, temporal and combined P / reordered B Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'
