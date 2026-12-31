@@ -1,0 +1,59 @@
+name: Publish exact verified Android and Firestick 4365
+on:
+  push:
+    branches: ['dot/elite-commercial4365-publish-20261231']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: elite-4365-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-4365-signed-validation-only
+          run-id: 52978997962
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+          path: ${{ runner.temp }}/verified
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-4365-emulator-evidence
+          run-id: 52984728510
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+          path: ${{ runner.temp }}/evidence
+      - name: Verify exact signing and emulator acceptance, then publish same bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: blbaeten-lab/FreeViewTV
+        run: |
+          set -euo pipefail
+          for spec in '52978377782:a50d0aa60ea55ed0ebe3acf429840b74eff3794a:success' '52984728510:09bca866e9153cdc5dc99b3a41ee5a25001f7c91:success';do
+            IFS=: read -r id sha conclusion <<< "$spec"
+            gh run view "$id" --json status,conclusion,headSha | python3 -c 'import json,sys; assert json.load(sys.stdin)==dict(status="completed",conclusion=sys.argv[1],headSha=sys.argv[2])' "$conclusion" "$sha"
+          done
+          gh api repos/blbaeten-lab/FreeViewTV/actions/jobs/164033242584 --jq '.conclusion' | grep -Fx success
+          cd "$RUNNER_TEMP/verified"
+          sha256sum -c EliteVision-4365.apk.sha256
+          echo "8afe679404045e455e85834f1cb66ba3ad7342fa3d3d7f8fbbea0478729990eb  EliteVision-4363.apk" | sha256sum -c -
+          cmp "$RUNNER_TEMP/evidence/before.txt" "$RUNNER_TEMP/evidence/after-install.txt"
+          grep -F 'versionCode=4365' "$RUNNER_TEMP/evidence/package-after.txt"
+          grep -F 'Synthetic Poster Movie' "$RUNNER_TEMP/evidence/ui-after.xml" >/dev/null
+          grep -F 'Exact 4363-to-4365 signed install, encrypted playlist settings and SQLite/offline hashes preserved, upgraded app launched and existing synthetic title visible.' "$RUNNER_TEMP/evidence/upgrade.txt"
+          gh api repos/blbaeten-lab/FreeViewTV/releases/latest --jq '.tag_name' | grep -Fx v4363
+          if gh release view v4365 >/dev/null 2>&1;then echo 'Refusing to overwrite existing v4365 release';exit 1;fi
+          mkdir -p "$RUNNER_TEMP/publish" "$RUNNER_TEMP/download-check"
+          cp EliteVision-4365.apk "$RUNNER_TEMP/publish/FreeViewTV.apk"
+          (cd "$RUNNER_TEMP/publish";sha256sum FreeViewTV.apk)
+          gh release create v4365 "$RUNNER_TEMP/publish/FreeViewTV.apk" --draft --target a50d0aa60ea55ed0ebe3acf429840b74eff3794a --title 'Elite Vision 4365' --notes 'Signed Android and Firestick release. Fixes incorrect relative poster and episode artwork resolution for M3U/Xtream catalogs. Existing stored catalog, playlist preferences and offline files remain intact in the exact signed 4363-to-4365 Android emulator upgrade test. 870 automated suites passed. Experimental decoder work is not included. Physical Firestick/provider acceptance remains outstanding.'
+          gh release download v4365 --pattern FreeViewTV.apk --dir "$RUNNER_TEMP/download-check"
+          cmp "$RUNNER_TEMP/publish/FreeViewTV.apk" "$RUNNER_TEMP/download-check/FreeViewTV.apk"
+          gh release edit v4365 --draft=false --latest
+          gh api repos/blbaeten-lab/FreeViewTV/releases/latest --jq '.tag_name' | grep -Fx v4365
+          sha256sum "$RUNNER_TEMP/publish/FreeViewTV.apk"
