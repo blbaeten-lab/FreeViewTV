@@ -66,7 +66,7 @@ final class OriginalHevcPacketDecoder {
                 remember(0,ptsNs);
                 output=sequence.intra(0,OriginalHevcShortTermRps.empty(),true,true,seed);
                 lastPoc=0;
-            }else if(vcl.type==0||vcl.type==1||vcl.type==2){
+            }else if(vcl.type==0||vcl.type==1||vcl.type==2||vcl.type==3){
                 if(sequence==null)throw new IOException("initial HEVC keyframe required");
                 var h=OriginalHevcInterHeader.parse(parameters,vcl.bytes);
                 boolean b=h.sliceType()==0;

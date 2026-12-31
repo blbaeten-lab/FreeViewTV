@@ -45,7 +45,7 @@ public final class OriginalHevcMovingStream {
         return frame.cropped(parameters.cropLeft(),parameters.cropTop(),parameters.displayWidth(),parameters.displayHeight());
     }
     private void picture(OriginalHevcAccessStream.Picture p,Sink sink)throws IOException{
-        if(p.slices!=1||p.temporalId>1||(p.type!=19&&p.type!=20&&p.type!=0&&p.type!=1&&p.type!=2)||p.type==2&&p.temporalId!=1||p.type!=2&&p.temporalId!=0)throw new IOException("unsupported moving-stream access unit");
+        if(p.slices!=1||p.temporalId>2||(p.type!=19&&p.type!=20&&p.type!=0&&p.type!=1&&p.type!=2&&p.type!=3)||p.type==2&&p.temporalId==0||p.type==3&&p.temporalId!=1||p.type!=2&&p.type!=3&&p.temporalId!=0)throw new IOException("unsupported moving-stream access unit");
         byte[] nextSps=sps,nextPps=pps,slice=null;boolean gotSps=false,gotPps=false;
         var units=new ArrayList<OriginalHevcPackets.Nal>();
         var parser=new OriginalHevcByteStream(nalLimit);

@@ -104,7 +104,7 @@ final class OriginalHevcBExplicit {
      if(deblock!=null){int[][] out=deblock.filter(picture,p.depth(),h.betaOffset(),h.tcOffset(),p.cbOffset(),p.crOffset());for(int k=0;k<3;k++)for(int j=0;j<picture[k].length;j++)if(picture[k][j]!=out[k][j])changed[0]++;picture=out;}
      return sao==null?picture:sao.filter(picture);
    };
-   var frames=seq.inter(poc,h.references(),h.nalType()==1,h.output(),h.l0Count(),mod0,h.l1Count(),mod1,blocks,filter);if(p.temporal())seq.recordMotion(poc,grid.snapshot());
+   var frames=seq.inter(poc,h.references(),(h.nalType()==1||h.nalType()==3),h.output(),h.l0Count(),mod0,h.l1Count(),mod1,blocks,filter);if(p.temporal())seq.recordMotion(poc,grid.snapshot());
    return new Result(frames,stat[0],stat[1],stat[2],stat[3],stat[4],stat[5],stat[6],stat[7],stat[8],stat[9],stat[10],stat[11],stat[12],stat[13],stat[14],stat[15],changed[0],sao==null?0:sao.changed(),deblock==null?0:deblock.strengthOne,deblock==null?0:deblock.strengthTwo,stat[16],stat[17],stat[18],stat[19],stat[20],stat[21],grid.temporalMergePicks,stat[22],bank.transformSkips(),qg.coded(),qg.changed(),stat[23]);}
   catch(IllegalArgumentException|IllegalStateException e){throw new IOException("invalid B prediction state",e);}
  }

@@ -78,11 +78,11 @@ public final class OriginalHevcInterHeader {
     public static Parameters parameters(byte[] sps, byte[] pps) throws IOException {
         Bits s = new Bits(sps, 33);
         s.read(4);
-        int maxTemporalId=s.read(3);if(maxTemporalId>1)throw bad("unsupported temporal sublayer count");
+        int maxTemporalId=s.read(3);if(maxTemporalId>2)throw bad("unsupported temporal sublayer count");
         s.bit();
         int profileIdc=s.read(8)&31; // profile_space, tier_flag, profile_idc
         for (int i = 0; i < 3; i++) s.read(24); s.read(16); // remainder of general profile_tier_level
-        if(maxTemporalId>0){boolean profile=s.flag(),level=s.flag();for(int i=maxTemporalId;i<8;i++){if(s.read(2)!=0)throw bad("reserved temporal profile bits");}if(profile){for(int i=0;i<3;i++)s.read(24);s.read(16);}if(level)s.read(8);}
+        if(maxTemporalId>0){boolean[] profile=new boolean[maxTemporalId],level=new boolean[maxTemporalId];for(int i=0;i<maxTemporalId;i++){profile[i]=s.flag();level[i]=s.flag();}for(int i=maxTemporalId;i<8;i++){if(s.read(2)!=0)throw bad("reserved temporal profile bits");}for(int i=0;i<maxTemporalId;i++){if(profile[i]){for(int j=0;j<3;j++)s.read(24);s.read(16);}if(level[i])s.read(8);}}
         int sid = s.ue(15);
         if (s.ue(3) != 1) throw bad("not 4:2:0");
         int width = s.ue(16384), height = s.ue(16384);
@@ -215,12 +215,12 @@ public final class OriginalHevcInterHeader {
     public static Header parse(Parameters p, byte[] nal) throws IOException {
         if (p == null || nal == null || nal.length < 3) throw bad("missing parameters or slice");
         int type = (nal[0] & 126) >>> 1;
-        int tid=(nal[1]&7)-1;if(type!=0&&type!=1&&type!=2||tid<0||tid>p.maxTemporalId()||type==2&&tid!=1||type!=2&&tid!=0)throw bad("unsupported temporal inter NAL");
+        int tid=(nal[1]&7)-1;if(type>3||tid<0||tid>p.maxTemporalId()||type<=1&&tid!=0||type==2&&tid!=p.maxTemporalId()||type==3&&(tid!=1||p.maxTemporalId()!=2))throw bad("unsupported temporal inter NAL");
         Bits b = new Bits(nal, type);
         if (!b.flag() || b.ue(63) != p.ppsId()) throw bad("not first slice or PPS mismatch");
         for (int i = 0; i < p.extraBits(); i++) b.bit();
         int sliceType = b.ue(2);
-        if(sliceType==2||type==2&&sliceType!=0)throw bad("unsupported temporal slice type");
+        if(sliceType==2||type>=2&&sliceType!=0)throw bad("unsupported temporal slice type");
         boolean isB = sliceType == 0, output = !p.outputFlag() || b.flag();
         int poc = b.read(p.pocBits());
         OriginalHevcShortTermRps references;
