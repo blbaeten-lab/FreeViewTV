@@ -21,7 +21,7 @@ public final class OriginalHevcInterHeader {
         Bits(byte[] nal, int type) throws IOException {
             if (nal == null || nal.length < 3 || nal.length > 8 * 1024 * 1024
                     || (nal[0] & 0x81) != 0 || ((nal[0] & 126) >>> 1) != type
-                    || (nal[1] & 255) != 1) throw bad("NAL header");
+                    || (nal[1] & 248) != 0 || (nal[1] & 7) == 0 || (type>=32&&(nal[1]&7)!=1)) throw bad("NAL header");
             var out = new ByteArrayOutputStream();
             int zeros = 0;
             for (int i = 2; i < nal.length; i++) {
@@ -71,17 +71,18 @@ public final class OriginalHevcInterHeader {
             int extraBits, boolean cabacInit, int defaultL0, int defaultL1, int baseQp,
             boolean chromaOffsets, boolean weightedP, boolean weightedB, boolean listModification,
             boolean acrossSlices, boolean overrideDeblock, boolean deblockDisabled, boolean transquantBypass, boolean headerExtension,
-            int cropLeft,int cropTop,int displayWidth,int displayHeight,int intraTransformDepth,int betaOffset,int tcOffset,boolean strongSmoothing,boolean ampEnabled,int maxDpbPictures,int qpDeltaDepth,boolean wavefront,OriginalHevcScalingList scalingList) {
+            int cropLeft,int cropTop,int displayWidth,int displayHeight,int intraTransformDepth,int betaOffset,int tcOffset,boolean strongSmoothing,boolean ampEnabled,int maxDpbPictures,int qpDeltaDepth,boolean wavefront,OriginalHevcScalingList scalingList,int maxTemporalId) {
         public Parameters { rps = List.copyOf(rps); }
     }
 
     public static Parameters parameters(byte[] sps, byte[] pps) throws IOException {
         Bits s = new Bits(sps, 33);
         s.read(4);
-        if (s.read(3) != 0) throw bad("multiple temporal sublayers");
+        int maxTemporalId=s.read(3);if(maxTemporalId>1)throw bad("unsupported temporal sublayer count");
         s.bit();
         int profileIdc=s.read(8)&31; // profile_space, tier_flag, profile_idc
         for (int i = 0; i < 3; i++) s.read(24); s.read(16); // remainder of general profile_tier_level
+        if(maxTemporalId>0){boolean profile=s.flag(),level=s.flag();for(int i=maxTemporalId;i<8;i++){if(s.read(2)!=0)throw bad("reserved temporal profile bits");}if(profile){for(int i=0;i<3;i++)s.read(24);s.read(16);}if(level)s.read(8);}
         int sid = s.ue(15);
         if (s.ue(3) != 1) throw bad("not 4:2:0");
         int width = s.ue(16384), height = s.ue(16384);
@@ -97,7 +98,7 @@ public final class OriginalHevcInterHeader {
         int depth = 8 + s.ue(2);
         if (depth == 9 || 8 + s.ue(2) != depth) throw bad("unsupported bit depth");
         int pocBits = 4 + s.ue(12);
-        s.bit(); int maxDpbBuffering=s.ue(15);int maxReorder=s.ue(maxDpbBuffering);s.ue(1048575);
+        boolean ordering=s.flag();int maxDpbBuffering=0,maxReorder=0;for(int layer=ordering?0:maxTemporalId;layer<=maxTemporalId;layer++){int dpb=s.ue(15),reorder=s.ue(dpb);s.ue(1048575);if(layer>0&&ordering&&(dpb<maxDpbBuffering||reorder<maxReorder))throw bad("temporal ordering bounds");maxDpbBuffering=dpb;maxReorder=reorder;}
         int minCbLog = 3 + s.ue(3), ctuLog = minCbLog + s.ue(3);
         if (ctuLog > 6) throw bad("coding tree size");
         int minTransformLog=2+s.ue(3),maxTransformLog=minTransformLog+s.ue(3);
@@ -146,7 +147,7 @@ public final class OriginalHevcInterHeader {
         p.requireZero("PPS extension");
         return new Parameters(sid, pid, width, height, depth, pocBits, 1 << minCbLog, 1 << ctuLog, profileIdc, parallelMergeLog2, 1<<minTransformLog,1<<maxTransformLog,interDepth,maxReorder,scalingEnabled,signHiding,transformSkip,qpDelta,cbOffset,crOffset,sets, temporal, sao,
                 output, extra, cabac, default0, default1, base, chroma, weightedP, weightedB,
-                modification, across, override, disabled, transquant, extension,cropLeft,cropTop,displayWidth,displayHeight,intraDepth,betaOffset,tcOffset,strongSmoothing,ampEnabled,maxDpbBuffering+1,qpDeltaDepth,wavefront,scalingList);
+                modification, across, override, disabled, transquant, extension,cropLeft,cropTop,displayWidth,displayHeight,intraDepth,betaOffset,tcOffset,strongSmoothing,ampEnabled,maxDpbBuffering+1,qpDeltaDepth,wavefront,scalingList,maxTemporalId);
     }
 
     private static OriginalHevcScalingList readScaling(Bits b)throws IOException{
@@ -214,12 +215,12 @@ public final class OriginalHevcInterHeader {
     public static Header parse(Parameters p, byte[] nal) throws IOException {
         if (p == null || nal == null || nal.length < 3) throw bad("missing parameters or slice");
         int type = (nal[0] & 126) >>> 1;
-        if (type != 0 && type != 1) throw bad("non-trailing NAL");
+        int tid=(nal[1]&7)-1;if(type!=0&&type!=1&&type!=2||tid<0||tid>p.maxTemporalId()||type==2&&tid!=1||type!=2&&tid!=0)throw bad("unsupported temporal inter NAL");
         Bits b = new Bits(nal, type);
         if (!b.flag() || b.ue(63) != p.ppsId()) throw bad("not first slice or PPS mismatch");
         for (int i = 0; i < p.extraBits(); i++) b.bit();
         int sliceType = b.ue(2);
-        if (sliceType == 2) throw bad("not inter slice");
+        if(sliceType==2||type==2&&sliceType!=0)throw bad("unsupported temporal slice type");
         boolean isB = sliceType == 0, output = !p.outputFlag() || b.flag();
         int poc = b.read(p.pocBits());
         OriginalHevcShortTermRps references;

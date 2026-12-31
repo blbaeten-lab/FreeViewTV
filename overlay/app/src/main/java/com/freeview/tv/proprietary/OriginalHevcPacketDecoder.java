@@ -44,7 +44,7 @@ final class OriginalHevcPacketDecoder {
             OriginalHevcPackets.Nal vcl=null;
             for(var raw:config.sample(packet)){
                 var n=OriginalHevcPackets.singleNal(raw);
-                if(n.layer!=0||n.temporalId!=0)throw new IOException("unsupported packet layer");
+                if(n.layer!=0||n.temporalId>parameters.maxTemporalId()||!n.picture()&&n.temporalId!=0)throw new IOException("unsupported packet layer");
                 if(n.picture()){
                     if(vcl!=null)throw new IOException("multiple HEVC slices in packet");
                     vcl=n;
@@ -58,6 +58,7 @@ final class OriginalHevcPacketDecoder {
             List<OriginalHevcDisplayQueue.Frame> output;
             var ready=new ArrayList<Timed>();
             if(vcl.type==19||vcl.type==20){
+                if(vcl.temporalId!=0)throw new IOException("unsupported IDR temporal layer");
                 if(sequence!=null){append(sequence.finish(),ready);if(!pendingPts.isEmpty())throw new IOException("undisplayed prior GOP timestamp");}
                 var seed=OriginalHevcFlatIdr.decode(sps,pps,vcl.bytes);
                 long bytes=6L*parameters.width()*parameters.height()*(parameters.maxReorder()+1L);
@@ -65,7 +66,7 @@ final class OriginalHevcPacketDecoder {
                 remember(0,ptsNs);
                 output=sequence.intra(0,OriginalHevcShortTermRps.empty(),true,true,seed);
                 lastPoc=0;
-            }else if(vcl.type==0||vcl.type==1){
+            }else if(vcl.type==0||vcl.type==1||vcl.type==2){
                 if(sequence==null)throw new IOException("initial HEVC keyframe required");
                 var h=OriginalHevcInterHeader.parse(parameters,vcl.bytes);
                 boolean b=h.sliceType()==0;
