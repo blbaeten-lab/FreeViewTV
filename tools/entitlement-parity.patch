@@ -1,0 +1,197 @@
+--- a/licensing-server/billing.mjs
++++ b/licensing-server/billing.mjs
+@@ -50,7 +50,7 @@
+    if(phase.phase==='LEGACY'&&e.kind==='SUBSCRIPTION'&&e.active&&e.paidUntil===0)throw Error('Invalid billing snapshot');
+    const fields=PHASE_COLUMNS.map(k=>phase[k]);
+    const a=Number(e.active); db.exec('BEGIN IMMEDIATE');try{
+-    const old=event.get(e.id); if(old){if(old.accountId!==e.accountId||old.revision!==e.revision||old.kind!==e.kind||old.paidUntil!==e.paidUntil||old.active!==a)throw new Error('Conflicting event');db.exec('COMMIT');return false;}
++    const old=event.get(e.id); if(old){if(old.accountId!==e.accountId||old.revision!==e.revision||old.kind!==e.kind||old.paidUntil!==e.paidUntil||old.active!==a||PHASE_COLUMNS.some((k,i)=>old[k]!==fields[i]))throw new Error('Conflicting event');db.exec('COMMIT');return false;}
+     const current=currentPhase.get(e.accountId),priorTrial=originalTrial.get(e.accountId);
+     if(phase.trialStartedAt&&priorTrial&&(priorTrial.trialStartedAt!==phase.trialStartedAt||priorTrial.trialEndsAt!==phase.trialEndsAt))throw Error('Trial duration cannot reset');
+     if(current&&e.revision>current.revision&&current.phase!=='LEGACY'){
+--- /dev/null
++++ b/licensing-server/membership-replay-conflict.test.mjs
+@@ -0,0 +1,32 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {mkdtempSync,rmSync} from 'node:fs';
++import {join} from 'node:path';
++import {tmpdir} from 'node:os';
++import {createHmac} from 'node:crypto';
++import {openAccountStore} from './sqlite-store.mjs';
++import {openBillingStore} from './billing.mjs';
++import {createAccountApi} from './api.mjs';
++import {createBillingReceiver} from './checkout.mjs';
++test('signed sandbox duplicate cannot silently acknowledge different trial window, renewal intent or phase',async()=>{
++ const dir=mkdtempSync(join(tmpdir(),'elite-parity-')),path=join(dir,'db');
++ const accounts=openAccountStore(path);let billing,api;
++ const start=1800000000,end=start+14*86400,now=start+86400,secret=Buffer.alloc(32,12);
++ const token='a'.repeat(64),accountId='test_account';
++ try {
++  accounts.insertAccount({id:accountId,email:'parity@example.test',salt:'s',digest:'d'});accounts.markVerified(accountId);
++  billing=openBillingStore(path,{clock:()=>now});api=createAccountApi({accounts:{authenticate:async t=>t===token?accountId:null},issue:()=>assert.fail('No license issuance'),devices:billing,billingReceiver:createBillingReceiver({secret,billing,clock:()=>now})});
++  const {port}=await api.listen();
++  async function signed(e){const body=JSON.stringify(e),timestamp=String(now),r=await fetch('http://127.0.0.1:'+port+'/internal/sandbox-billing',{method:'POST',headers:{'Content-Type':'application/json','x-billing-timestamp':timestamp,'x-billing-signature':createHmac('sha256',secret).update(timestamp+'.').update(body).digest('hex')},body});return [r.status,await r.json()];}
++  async function snapshot(){const r=await fetch('http://127.0.0.1:'+port+'/v1/membership',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:'{}'});assert.equal(r.status,200);return r.json();}
++  const trial={mode:'sandbox',accountId,id:'trial',revision:1,kind:'SUBSCRIPTION',active:true,paidUntil:0,phase:'TRIALING',trialStartedAt:start,trialEndsAt:end,autoRenew:true};
++  assert.deepEqual(await signed(trial),[200,{status:'applied'}]);assert.deepEqual(await signed(trial),[200,{status:'unchanged'}]);
++  for(const conflicting of [{autoRenew:false},{trialStartedAt:start-60,trialEndsAt:end-60}])assert.deepEqual(await signed({...trial,...conflicting}),[400,{error:'billing_event_rejected'}]);
++  assert.equal((await snapshot()).status,'TRIALING');
++  const canceled={...trial,id:'cancel',revision:2,autoRenew:false};assert.deepEqual(await signed(canceled),[200,{status:'applied'}]);assert.equal((await snapshot()).status,'TRIAL_CANCELED');
++  const ended={...canceled,id:'end',revision:3,phase:'TRIAL_ENDED',active:false};assert.deepEqual(await signed(ended),[200,{status:'applied'}]);assert.equal((await snapshot()).status,'TRIAL_ENDED');
++  // Explicit modern phase versus legacy, both otherwise valid representations of inactive subscription.
++  const legacy={mode:'sandbox',accountId,id:'end',revision:3,kind:'SUBSCRIPTION',active:false,paidUntil:0};
++  assert.deepEqual(await signed(legacy),[400,{error:'billing_event_rejected'}]);assert.equal((await snapshot()).status,'TRIAL_ENDED');
++ }finally{await api?.close();billing?.close();accounts.close();rmSync(dir,{recursive:true,force:true});}
++});
+--- a/app/src/main/java/com/freeview/tv/MembershipDisplay3903.java
++++ b/app/src/main/java/com/freeview/tv/MembershipDisplay3903.java
+@@ -3,7 +3,16 @@
+ /** Presentation only: never infer payment or entitlement from a local clock. */
+ public final class MembershipDisplay3903 {
+  private MembershipDisplay3903() {}
++ /** Check known server states before showing active access. Unknown legacy status remains presentation-only. */
++ public static boolean consistentStatus(String status, boolean active) {
++  switch (status == null ? "" : status) {
++   case "ACTIVE": case "EXPIRING": case "CANCELED": case "LIFETIME": case "TRIALING": case "TRIAL_CANCELED": return active;
++   case "NONE": case "INACTIVE": case "EXPIRED": case "TRIAL_EXPIRED": case "TRIAL_ENDED": case "UNAVAILABLE": return !active;
++   default: return true;
++  }
++ }
+  public static String describe(String status, boolean active) {
++  if(!consistentStatus(status,active))return "Membership status inconsistent; check again.";
+   switch (status == null ? "" : status) {
+    case "NONE": return "No membership recorded. Choose a plan to purchase.";
+    case "INACTIVE": return "Membership is inactive. Contact support if you believe this is incorrect.";
+@@ -25,6 +34,10 @@
+   return paidThrough(ends);
+  }
+  public static boolean trialStatus(String status){return "TRIALING".equals(status)||"TRIAL_CANCELED".equals(status)||"TRIAL_EXPIRED".equals(status)||"TRIAL_ENDED".equals(status);}
++ /** Do not label historical amounts for inactive/unavailable memberships as paid-through access. */
++ public static boolean showPaidThrough(String status) {
++  return !trialStatus(status)&&!"NONE".equals(status)&&!"LIFETIME".equals(status)&&!"INACTIVE".equals(status)&&!"UNAVAILABLE".equals(status);
++ }
+  public static String paidThrough(long seconds) {
+   if(seconds <= 0 || seconds > 253402300799L) return "";
+   java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("MMM d, yyyy 'at' HH:mm z", java.util.Locale.US);
+--- a/app/src/main/java/com/freeview/tv/MainActivity.java
++++ b/app/src/main/java/com/freeview/tv/MainActivity.java
+@@ -806,13 +806,14 @@
+     try{org.json.JSONObject snapshot=new org.json.JSONObject(transport.post("account-summary","{}",token));member=snapshot.getJSONObject("membership");devices=snapshot.getJSONArray("devices");}
+     catch(AccountTransport3865.HttpFailure error){if(error.status!=404)throw error;member=new org.json.JSONObject(transport.post("membership","{}",token));devices=new org.json.JSONObject(transport.post("devices","{}",token)).getJSONArray("devices");}
+     String current=ActivationIdentity3842.getOrCreate(this);
++    String membershipStatus=member.optString("status", "");
++    if(!MembershipDisplay3903.consistentStatus(membershipStatus,member.getBoolean("active")))throw new IllegalArgumentException("Inconsistent membership status");
+     StringBuilder report=new StringBuilder(releaseNotice).append("Membership: ").append(member.getString("kind")).append(member.getBoolean("active")?" (active)":" (inactive)");
+-    String membershipStatus=member.optString("status", "");
+     report.append("\n").append(MembershipDisplay3903.describe(membershipStatus,member.getBoolean("active")));
+     if(MembershipDisplay3903.trialStatus(membershipStatus)){
+      String trialEnd=MembershipDisplay3903.trialThrough(membershipStatus,member.optLong("trialStartedAt"),member.optLong("trialEndsAt"));
+      report.append("\nScheduled trial end: ").append(trialEnd.isEmpty()?"Unavailable":trialEnd);
+-    }else{
++    }else if(MembershipDisplay3903.showPaidThrough(membershipStatus)){
+      String paidThrough=MembershipDisplay3903.paidThrough(member.optLong("paidUntil"));
+      if(!paidThrough.isEmpty())report.append("\nPaid through: ").append(paidThrough);
+     }
+--- a/tools/TestMembershipDisplay3903.java
++++ b/tools/TestMembershipDisplay3903.java
+@@ -3,7 +3,11 @@
+  public static void main(String[] args) {
+   String[] statuses={"NONE","INACTIVE","ACTIVE","EXPIRING","EXPIRED","LIFETIME","UNAVAILABLE",""};
+   String[] expected={"No membership","inactive","not a guarantee","30 days","expired","no subscription expiration","unavailable","Detailed"};
+-  for(int i=0;i<statuses.length;i++) if(!MembershipDisplay3903.describe(statuses[i],false).contains(expected[i])) throw new AssertionError(statuses[i]);
++  for(int i=0;i<statuses.length;i++) {
++   boolean active="ACTIVE".equals(statuses[i])||"EXPIRING".equals(statuses[i])||"LIFETIME".equals(statuses[i]);
++   if(!MembershipDisplay3903.describe(statuses[i],active).contains(expected[i]))throw new AssertionError(statuses[i]);
++   if(!statuses[i].isEmpty()&&!MembershipDisplay3903.describe(statuses[i],!active).contains("inconsistent"))throw new AssertionError("Contradictory "+statuses[i]);
++  }
+   if(!MembershipDisplay3903.paidThrough(1).equals("Jan 1, 1970 at 00:00 UTC"))throw new AssertionError();
+   if(!MembershipDisplay3903.paidThrough(Long.MAX_VALUE).isEmpty()||!MembershipDisplay3903.paidThrough(0).isEmpty())throw new AssertionError();
+   System.out.println("PASS: membership display states and UTC date bounds");
+--- /dev/null
++++ b/tools/entitlement-parity/DisplayProbe.java
+@@ -0,0 +1,11 @@
++import com.freeview.tv.MembershipDisplay3903;
++public class DisplayProbe {
++ public static void main(String[] args) {
++  String state=args[0]; boolean active=Boolean.parseBoolean(args[1]);
++  long start=Long.parseLong(args[2]),end=Long.parseLong(args[3]),paid=Long.parseLong(args[4]);
++  String description=MembershipDisplay3903.describe(state,active);
++  System.out.println(description.contains("inconsistent")?"UNAVAILABLE":state);
++  System.out.println(MembershipDisplay3903.trialThrough(state,start,end).isEmpty()?"false":"true");
++  System.out.println(MembershipDisplay3903.showPaidThrough(state)&&!MembershipDisplay3903.paidThrough(paid).isEmpty()?"true":"false");
++ }
++}
+--- /dev/null
++++ b/tools/entitlement-parity/check.py
+@@ -0,0 +1,36 @@
++"""Cross-language display parity using actual server-owned snapshots, not separate client fixture sets.
++Requires local exact iOS/Windows offline preview files, Java, Node, Python. No provider or account service communication.
++"""
++import argparse, hashlib, importlib.util, json, pathlib, subprocess, sys, tempfile
++P=pathlib.Path(__file__).resolve().parent
++root=P.parent.parent
++arg=argparse.ArgumentParser()
++arg.add_argument('--ios',type=pathlib.Path,required=True)
++arg.add_argument('--windows',type=pathlib.Path,required=True)
++arg.add_argument('--android',type=pathlib.Path,default=root/'app/src/main/java/com/freeview/tv/MembershipDisplay3903.java')
++a=arg.parse_args()
++for name,p in [('ios',a.ios),('windows',a.windows),('android',a.android)]: print(name,hashlib.sha256(p.read_bytes()).hexdigest())
++snapshots=json.loads(subprocess.check_output(['node',str(P/'snapshots.mjs')],text=True))
++spec=importlib.util.spec_from_file_location('membership_preview508',a.windows)
++win=importlib.util.module_from_spec(spec);sys.modules[spec.name]=win;spec.loader.exec_module(win)
++def ios(snapshot):
++    out=subprocess.check_output(['node','-e','const x=require(process.argv[1]).describe(JSON.parse(process.argv[2])); console.log(JSON.stringify({status:x.status,trial:!!x.trial,paid:!!x.paid,grant:x.grantsEnabled}));',str(a.ios.resolve()),json.dumps(snapshot)],text=True)
++    return json.loads(out)
++with tempfile.TemporaryDirectory() as tmp:
++    subprocess.run(['javac','-d',tmp,str(a.android),str(P/'DisplayProbe.java')],check=True)
++    def android(s):
++        out=subprocess.check_output(['java','-cp',tmp,'DisplayProbe',s['status'],str(s['active']).lower(),str(s.get('trialStartedAt',0)),str(s.get('trialEndsAt',0)),str(s.get('paidUntil',0))],text=True).splitlines()
++        return dict(status=out[0],trial=out[1]=='true',paid=out[2]=='true')
++    for row in snapshots:
++        s=row['snapshot'];expected=row['expected'];w=win.describe(s);i=ios(s);j=android(s)
++        assert w.status==i['status']==j['status']==expected,(row,w,i,j)
++        trial=expected in ('TRIALING','TRIAL_CANCELED','TRIAL_ENDED','TRIAL_EXPIRED')
++        paid=expected in ('ACTIVE','EXPIRING','CANCELED','EXPIRED')
++        # Inactive provider state may retain historical paidUntil; it must never imply current access.
++        assert bool(w.trial)==i['trial']==j['trial']==trial
++        assert bool(w.paid)==i['paid']==j['paid']==paid
++        assert w.grants_enabled is False and i['grant'] is False
++        bad=dict(s,active=not s['active'])
++        assert win.describe(bad).status==ios(bad)['status']==android(bad)['status']=='UNAVAILABLE',(bad,android(bad))
++        print(expected,'PASS actual server snapshot + flipped active rejection')
++print('PASS',len(snapshots),'actual server snapshots +',len(snapshots),'contradictory snapshots across all 3 clients')
+--- /dev/null
++++ b/tools/entitlement-parity/snapshots.mjs
+@@ -0,0 +1,31 @@
++import {mkdtempSync,rmSync} from 'node:fs';
++import {join} from 'node:path';
++import {tmpdir} from 'node:os';
++import {openAccountStore} from '../../licensing-server/sqlite-store.mjs';
++import {openBillingStore} from '../../licensing-server/billing.mjs';
++const dir=mkdtempSync(join(tmpdir(),'elite-cross-platform-')),path=join(dir,'db'),accounts=openAccountStore(path);
++const start=1893456000,end=start+14*86400,day=86400;
++let now=start,seq=0;
++const billing=openBillingStore(path,{clock:()=>now});
++try{
++ accounts.insertAccount({id:'fixture',email:'fixture@example.test',salt:'s',digest:'d'});accounts.markVerified('fixture');
++ accounts.insertAccount({id:'lifetime',email:'life@example.test',salt:'s',digest:'d'});accounts.markVerified('lifetime');
++ const result=[];
++ const capture=(expected,account='fixture')=>{const snapshot=billing.membership(account);if(snapshot.status!==expected)throw Error(expected+' vs '+snapshot.status);result.push({expected,snapshot});};
++ const put=fields=>billing.record({id:'evt_'+ ++seq,revision:seq,mode:'sandbox',accountId:'fixture',kind:'SUBSCRIPTION',...fields});
++ capture('NONE');
++ const trial={active:true,paidUntil:0,phase:'TRIALING',trialStartedAt:start,trialEndsAt:end,autoRenew:true};
++ put(trial);capture('TRIALING');now=start-1;capture('UNAVAILABLE');now=start+day;
++ put({...trial,autoRenew:false});capture('TRIAL_CANCELED');
++ put({...trial,active:false,phase:'TRIAL_ENDED',autoRenew:false});capture('TRIAL_ENDED');now=end;capture('TRIAL_EXPIRED');
++ const paid={...trial,phase:'PAID',paidUntil:end+60*day,autoRenew:true};
++ put(paid);capture('ACTIVE');now=paid.paidUntil-20*day;capture('EXPIRING');
++ put({...paid,autoRenew:false});capture('CANCELED');now=paid.paidUntil;capture('EXPIRED');
++ put({...paid,active:false,autoRenew:false});capture('INACTIVE');
++ billing.record({id:'life',revision:1,mode:'sandbox',accountId:'lifetime',kind:'LIFETIME',phase:'PAID',trialStartedAt:0,trialEndsAt:0,autoRenew:false,active:true,paidUntil:0});capture('LIFETIME','lifetime');
++ // Different provider fixture: an uncanceled trial expires with autoRenew still true;
++ // status/active, not future requested renewal, determines the display.
++ accounts.insertAccount({id:'renewal',email:'renewal@example.test',salt:'s',digest:'d'});accounts.markVerified('renewal');
++ now=start;billing.record({id:'renewal',revision:1,mode:'sandbox',accountId:'renewal',kind:'SUBSCRIPTION',...trial});now=end;capture('TRIAL_EXPIRED','renewal');
++ console.log(JSON.stringify(result));
++}finally{billing.close();accounts.close();rmSync(dir,{recursive:true,force:true});}
