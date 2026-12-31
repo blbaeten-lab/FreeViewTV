@@ -8,7 +8,7 @@ def checked(e,b):
   raise ValueError('Notice byte mismatch: '+e['source'])
  return b
 args=argparse.ArgumentParser();args.add_argument('--cache',type=P,required=True);args.add_argument('--native',type=P,required=True);args.add_argument('--out',type=P,required=True);args.add_argument('--find-cache',type=P)
-a=args.parse_args();r=json.loads(P(__file__).with_name('notice-recipe.json').read_text());a.cache.mkdir(parents=True,exist_ok=True)
+a=args.parse_args();r=json.loads(P(__file__).with_name('notice-recipe.json').read_text(encoding='utf-8'));a.cache.mkdir(parents=True,exist_ok=True)
 if a.out.exists():raise ValueError('Expected a fresh attribution output')
 a.out.mkdir(parents=True);(a.out/'notices').mkdir()
 if sha(a.native)!=r['native508_inner_sha256']:raise ValueError('Native 508 artifact hash mismatch')
