@@ -64,6 +64,8 @@ complete(){
   moving-10|moving-10-replay|moving-hls-10|moving-hls-10-replay) expected=83333bce53cc5aed9292f6225b59ea227c9d961086cb8465f2b394151a7d6a99 ;;
   multiref-8|multiref-8-replay|multiref-hls-8|multiref-hls-8-replay) expected=64405c65626eb5547ab74017c4b2088c39332d06af71e8ddcb2d7ac55e9164ba ;;
   multiref-10|multiref-10-replay|multiref-hls-10|multiref-hls-10-replay) expected=2410ba54292bbc0e709980ebb69147e7abd48687e845e70e776bec611ebd0c5a ;;
+  weighted-8|weighted-8-replay|weighted-hls-8|weighted-hls-8-replay) expected=fddb71f8832a24ca8f25d08844c36904de78bbe1d41f85196cae20bff76dacc6 ;;
+  weighted-10|weighted-10-replay|weighted-hls-10|weighted-hls-10-replay) expected=aaeb460ab7a139589366fe7f04273bf664f0f9a7e72b469ca20d6f18bec09bb7 ;;
   *) expected="" ;;
  esac
  if [[ -n "$expected" ]];then grep -Fq "Bitmap SHA256 $expected" "$E/$label.xml";echo "Ordered actual bitmap readback matches independent reference: $label $expected";fi
@@ -192,4 +194,19 @@ for depth in 8 10; do
  restart "multiref-hls-$depth"
  complete "multiref-hls-$depth-replay" 2 'Live demo' 6 59392 64x64
 done
-echo 'Exact R119 Android original low-res/full-HD/multi-GOP and complex/actual moving and multi-reference P Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'
+# Six-frame nonidentity weighted moving P, with actual secondary-reference selection.
+for depth in 8 10; do
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hevc_trial true --ei original_complex_demo "$depth" --ez original_moving_demo true --ez original_multiref_demo true --ez original_weighted_demo true | tee "$E/start-weighted-$depth.txt"
+ grep -F 'Status: ok' "$E/start-weighted-$depth.txt"
+ complete "weighted-$depth" 1 Playback 6 57600 64x64
+ restart "weighted-$depth"
+ complete "weighted-$depth-replay" 2 Playback 6 57600 64x64
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true --ei original_complex_demo "$depth" --ez original_moving_demo true --ez original_multiref_demo true --ez original_weighted_demo true | tee "$E/start-weighted-hls-$depth.txt"
+ grep -F 'Status: ok' "$E/start-weighted-hls-$depth.txt"
+ complete "weighted-hls-$depth" 1 'Live demo' 6 59392 64x64
+ restart "weighted-hls-$depth"
+ complete "weighted-hls-$depth-replay" 2 'Live demo' 6 59392 64x64
+done
+echo 'Exact R120 Android original low-res/full-HD/multi-GOP and complex/actual moving, multi-reference, and weighted P Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'
