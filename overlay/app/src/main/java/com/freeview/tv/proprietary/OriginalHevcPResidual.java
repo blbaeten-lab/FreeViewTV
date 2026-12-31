@@ -21,7 +21,7 @@ final class OriginalHevcPResidual {
     }
     static final int INTRA_LUMA=BASE+119,INTRA_CHROMA=BASE+120,SAO_MERGE=BASE+121,SAO_TYPE=BASE+122;
     static int[][] decodeIntra(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n,int mode,int chroma)throws IOException{
-        if(n<8||n>32||(n==32&&p.strongSmoothing())||p.intraTransformDepth()!=0||n<p.minTransformSize()||n>p.maxTransformSize()||p.scalingEnabled()||p.transformSkip()||p.qpDelta()||p.chromaOffsets())throw new IOException("unsupported P intra transform configuration");
+        if(n<8||n>32||p.intraTransformDepth()!=0||n<p.minTransformSize()||n>p.maxTransformSize()||p.scalingEnabled()||p.transformSkip()||p.qpDelta()||p.chromaOffsets())throw new IOException("unsupported P intra transform configuration");
         // Chroma root CBF and luma depth-0 CBF share already adapted P contexts.
         boolean cb=bank.decision(14)==1,cr=bank.decision(14)==1,luma=bank.decision(15)==1;
         int[][] levels=new int[3][];boolean[] coded={luma,cb,cr};

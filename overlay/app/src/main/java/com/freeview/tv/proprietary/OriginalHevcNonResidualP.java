@@ -7,7 +7,7 @@ import java.util.List;
 /** Opt-in original P slice: square explicit inter, skip, restricted intra and residual; no temporal MVP. */
 public final class OriginalHevcNonResidualP {
     private OriginalHevcNonResidualP(){}
-    public record Result(List<OriginalHevcDisplayQueue.Frame> frames,int explicitLeaves,int movingLeaves,int skipLeaves,int nonzeroMvdLeaves,int residualLeaves,int intraLeaves,int saoChanged,int deblockChanged,int intra8,int intra16,int intra32,int intraDirectional){
+    public record Result(List<OriginalHevcDisplayQueue.Frame> frames,int explicitLeaves,int movingLeaves,int skipLeaves,int nonzeroMvdLeaves,int residualLeaves,int intraLeaves,int saoChanged,int deblockChanged,int intra8,int intra16,int intra32,int intraDirectional,int strongFiltered,int strongChanged){
         public Result {frames=List.copyOf(frames);}
     }
     public static Result decode(OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int poc,OriginalHevcInterSequence sequence)throws IOException{
@@ -49,7 +49,7 @@ public final class OriginalHevcNonResidualP {
             }
             public void nonSkip(int x,int y,int n)throws IOException{
                 if(bank.decision(7)!=0){
-                    if(!allowResidual||n<8||n>32||p.intraTransformDepth()!=0||(n==32&&p.strongSmoothing()))throw new IOException("unsupported P intra CU at "+x+","+y);
+                    if(!allowResidual||n<8||n>32||p.intraTransformDepth()!=0)throw new IOException("unsupported P intra CU at "+x+","+y);
                     if(n==p.minCbSize()&&bank.decision(8)!=1)throw new IOException("unsupported P intra partition");
                     int min=p.minCbSize(),i=(y/min)*columns+x/min;
                     int mode=bank.lumaMode(x==0?1:intraModes[i-1],y%p.ctuSize()==0?1:intraModes[i-columns],OriginalHevcPResidual.INTRA_LUMA);
@@ -60,7 +60,7 @@ public final class OriginalHevcNonResidualP {
                     for(int plane=0;plane<3;plane++){
                         int scale=plane==0?1:2,qp=plane==0?h.qp()+6*(p.depth()-8):OriginalHevcIdrResidual.chromaQp(h.qp(),plane==1?p.cbOffset():p.crOffset(),p.depth());
                         if(OriginalHevcCoefficientSyntax.intraScan(n/scale,plane==0,plane==0?mode:chroma)!=0){for(int level:levels[plane])if(level!=0){stats[9]++;break;}}
-                        blocks.add(OriginalHevcInterSequence.Block.intra(plane,x/scale,y/scale,n/scale,levels[plane],qp,plane==0?mode:chroma));
+                        blocks.add(OriginalHevcInterSequence.Block.intra(plane,x/scale,y/scale,n/scale,levels[plane],qp,plane==0?mode:chroma,p.strongSmoothing()));
                     }
                     grid.storeIntra(x,y,n);for(int j=y/min;j<(y+n)/min;j++)for(int k=x/min;k<(x+n)/min;k++)intraModes[j*columns+k]=mode;if(deblock!=null)deblock[i]=new OriginalHevcDeblock.Cell(true,true,0,0);stats[5]++;return;
                 }
@@ -101,7 +101,7 @@ public final class OriginalHevcNonResidualP {
            return sao==null?picture:sao.filter(picture);
          };
          var frames=sequence.inter(poc,h.references(),h.nalType()==1,h.output(),1,null,0,null,blocks,filter);
-         return new Result(frames,stats[0],stats[1],stats[2],stats[3],stats[4],stats[5],sao==null?0:sao.changed(),changed[0],stats[6],stats[7],stats[8],stats[9]);
+         return new Result(frames,stats[0],stats[1],stats[2],stats[3],stats[4],stats[5],sao==null?0:sao.changed(),changed[0],stats[6],stats[7],stats[8],stats[9],sequence.strongFiltered(),sequence.strongChanged());
         }
         catch(IllegalArgumentException|IllegalStateException e){throw new IOException("invalid explicit P reference state",e);}
     }

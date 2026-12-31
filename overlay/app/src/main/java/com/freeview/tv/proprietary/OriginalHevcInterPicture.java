@@ -35,9 +35,12 @@ public final class OriginalHevcInterPicture {
  }
  /** Intra reconstruction uses only earlier decoded samples in this picture; no reference mutation. */
  void intraBlock(int plane,int x,int y,int n,int[] levels,int qp,int mode){
+  intraBlockWithStrong(plane,x,y,n,levels,qp,mode,false);
+ }
+ int[] intraBlockWithStrong(int plane,int x,int y,int n,int[] levels,int qp,int mode,boolean strong){
   if(plane<0||plane>2)throw new IllegalArgumentException("intra plane");
   int w=plane==0?width:width/2,h=plane==0?height:height/2;
-  new OriginalHevcIntraPicture(w,h,depth,output[plane],covered[plane]).reconstruct(x,y,n,levels,qp,mode,plane==0,false);
+  var intra=new OriginalHevcIntraPicture(w,h,depth,output[plane],covered[plane]);intra.reconstruct(x,y,n,levels,qp,mode,plane==0,false,strong);return new int[]{intra.strongFiltered(),intra.strongChanged()};
  }
  public void weightedBlock(int plane,int x,int y,int w,int h,int pocA,int mvAx,int mvAy,Integer pocB,int mvBx,int mvBy,int[] residual,int denom,int weightA,int offsetA,int weightB,int offsetB){
   reconstruct(plane,x,y,w,h,pocA,mvAx,mvAy,pocB,mvBx,mvBy,residual,new int[]{denom,weightA,offsetA,weightB,offsetB});
