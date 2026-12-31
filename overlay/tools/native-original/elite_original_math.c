@@ -112,3 +112,29 @@ cleanup:
     if(bad){invalid(env,"native SAO data");return NULL;}
     return result;
 }
+
+// JNI adapter to the same portable filtered-intra implementation validated on Windows and Apple.
+#include "elite_original_intra.h"
+JNIEXPORT jintArray JNICALL Java_com_freeview_tv_proprietary_OriginalHevcNativeMath_intraNative
+ (JNIEnv *env,jclass cls,jintArray top,jintArray left,jint n,jint depth,jint mode,jboolean luma,jboolean strong,jintArray stats){
+    (void)cls;
+    if((n!=4&&n!=8&&n!=16&&n!=32)||(depth!=8&&depth!=10)||mode<0||mode>34||top==NULL||left==NULL||stats==NULL||
+       (*env)->GetArrayLength(env,top)!=2*n+1||(*env)->GetArrayLength(env,left)!=2*n+1||(*env)->GetArrayLength(env,stats)!=2){
+        invalid(env,"native intra geometry");return NULL;
+    }
+    jint jt[65],jl[65],out[1024];uint16_t a[65],b[65],result[1024];
+    jsize count=2*n+1;
+    (*env)->GetIntArrayRegion(env,top,0,count,jt);if((*env)->ExceptionCheck(env))return NULL;
+    (*env)->GetIntArrayRegion(env,left,0,count,jl);if((*env)->ExceptionCheck(env))return NULL;
+    unsigned max=(1U<<depth)-1U;
+    for(int i=0;i<count;i++){if((unsigned)jt[i]>max||(unsigned)jl[i]>max){invalid(env,"native intra sample");return NULL;}a[i]=(uint16_t)jt[i];b[i]=(uint16_t)jl[i];}
+    elite_intra_stats st={0,0};
+    if(elite_hevc_intra_predict_filtered(a,count,b,count,(uint32_t)n,(uint32_t)depth,(uint32_t)mode,luma?1U:0U,strong?1U:0U,result,(size_t)n*n,&st)!=ELITE_INTRA_OK){
+        invalid(env,"native intra references");return NULL;
+    }
+    for(int i=0;i<n*n;i++)out[i]=result[i];
+    jintArray output=(*env)->NewIntArray(env,n*n);if(output==NULL)return NULL;
+    (*env)->SetIntArrayRegion(env,output,0,n*n,out);
+    jint counters[2]={(jint)st.strong_filtered,(jint)st.strong_changed};
+    (*env)->SetIntArrayRegion(env,stats,0,2,counters);return output;
+}

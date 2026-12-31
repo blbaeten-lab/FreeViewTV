@@ -13,7 +13,7 @@ final class OriginalHevcNativeMath{
     int[] c=new int[n*n];c[0]=137;c[n*n-1]=-89;
     if(!Arrays.equals(OriginalHevcReconstruction.inverseJava(c,n,d,false),inverseNative(c,n,d,false)))return false;
    }
-   enabled.set(new long[5]);return true;
+   enabled.set(new long[7]);return true;
   }catch(LinkageError|RuntimeException e){return false;}
  }
  static void disable(){enabled.remove();}
@@ -41,6 +41,20 @@ final class OriginalHevcNativeMath{
   return new OriginalHevcSao.FilterResult(out,changed[0]);
  }
  private static native int[] saoNative(int[] input,int w,int h,int depth,int block,int[] params,int[] changed);
+ static boolean intraActive(){long[] c=enabled.get();return c!=null&&c[6]==1;}
+ static long intraCalls(){long[] c=enabled.get();return c==null?0:c[5];}
+ static boolean enableIntraForPrivateTest(){long[] c=enabled.get();if(c==null)return false;c[6]=0;
+  try{int[] a=new int[9],stats={0,0};Arrays.fill(a,128);int[] out=intraNative(a,a,4,8,1,true,false,stats);
+   for(int v:out)if(v!=128)return false;if(stats[0]!=0||stats[1]!=0)return false;c[6]=1;return true;
+  }catch(LinkageError|RuntimeException e){return false;}
+ }
+ record IntraResult(int[] samples,int strongFiltered,int strongChanged){}
+ static IntraResult intra(int[] top,int[] left,int n,int depth,int mode,boolean luma,boolean strong){
+  long[] c=enabled.get();if(c==null||c[6]!=1)throw new IllegalStateException("native intra not enabled");
+  int[] stats={0,0};int[] out=intraNative(top,left,n,depth,mode,luma,strong,stats);c[5]++;
+  return new IntraResult(out,stats[0],stats[1]);
+ }
+ private static native int[] intraNative(int[] top,int[] left,int n,int depth,int mode,boolean luma,boolean strong,int[] stats);
  private static native int[] colorNative(int[] y,int[] u,int[] v,int w,int h,int depth,boolean bt709);
  private static native int[] inverseNative(int[] input,int n,int depth,boolean dst);
 }
