@@ -1,7 +1,7 @@
-name: Firestick exact signed 4365-to-4366 bounded upgrade proof
+name: Firestick 4366 exact signed in-place data preservation proof
 on:
   push:
-    branches: ['dot/elite-firestick4366-upgrade-proof-20261231']
+    branches: ['dot/elite-firestick4366-data-proof-20261231']
   workflow_dispatch:
 permissions:
   contents: read
@@ -9,7 +9,7 @@ permissions:
 jobs:
   upgrade:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,7 +21,7 @@ jobs:
           github-token: ${{ github.token }}
           repository: blbaeten-lab/FreeViewTV
           path: ${{ runner.temp }}/verified
-      - name: Verify exact completed signing job and candidate
+      - name: Verify exact signed candidate and previous stable APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -30,12 +30,12 @@ jobs:
           gh api repos/blbaeten-lab/FreeViewTV/actions/jobs/164269322704 --jq '.conclusion' | grep -Fx success
           echo "24095fe374e18089458b06891e33ffd891104620ebee24486bdf1f68f5410db5  $RUNNER_TEMP/verified/EliteVision-4366.apk" | sha256sum -c -
           echo "074437c898cf5d730a2511d5b58d636089954bdca5e33f79911a59dd95bc9585  $RUNNER_TEMP/verified/EliteVision-4365.apk" | sha256sum -c -
-      - name: Bounded exact signed update and preservation of synthetic library
+      - name: Verify exact encrypted preference/database/offline preservation and launch
         run: bash tools/emulator-upgrade.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Elite-4366-bounded-upgrade-evidence
+          name: Elite-4366-in-place-data-preservation-evidence
           path: ${{ runner.temp }}/emulator-evidence/
-          if-no-files-found: ignore
           retention-days: 7
+          if-no-files-found: ignore
