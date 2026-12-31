@@ -1,1 +1,1 @@
-# FreeViewTV
+Standalone no-publish validation of the exact existing iPhone 371 source. Do not merge this validation branch. No Apple signing credentials, IPA submission, new app version, or TestFlight release. Existing MobileVLCKit dependency retained. Checks compilation only; no device acceptance.

@@ -1,0 +1,49 @@
+name: Elite Vision Apple source validation
+on:
+  push:
+    branches: ['dot/elite-ios-371-validation-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve exact iPhone source
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 2 'https://raw.githubusercontent.com/blbaeten-lab/FreeViewTV/674a7f3e662bec29f42b6326799adcbf81458787/FreeViewElite-371-iPhone-Source.zip' -o "$RUNNER_TEMP/ios371.zip"
+          echo 'dae1561854b79570b441fe8213852e08649bff670179c9ba67ac6bf534356838  '"$RUNNER_TEMP/ios371.zip" | shasum -a 256 -c -
+          unzip -tq "$RUNNER_TEMP/ios371.zip"
+          mkdir "$RUNNER_TEMP/elite-ios"
+          unzip -q "$RUNNER_TEMP/ios371.zip" -d "$RUNNER_TEMP/elite-ios"
+          cd "$RUNNER_TEMP/elite-ios"
+          grep -q "CURRENT_PROJECT_VERSION: '371'" project.yml
+          for f in FreeViewElite/Web/*.js; do node --check "$f"; done
+      - name: Select supported Xcode and prepare existing dependencies
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          command -v pod >/dev/null || brew install cocoapods
+          cd "$RUNNER_TEMP/elite-ios"
+          xcodegen generate
+          pod install --repo-update
+      - name: Compile for generic iPhone without signing
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/elite-ios"
+          xcodebuild -workspace FreeViewElite.xcworkspace -scheme FreeViewElite -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/elite-derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee "$RUNNER_TEMP/elite-ios-build.txt"
+          test -d "$RUNNER_TEMP/elite-derived/Build/Products/Debug-iphoneos/FreeViewElite.app"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$RUNNER_TEMP/elite-derived/Build/Products/Debug-iphoneos/FreeViewElite.app/Info.plist" | grep -Fx 371
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Elite-iOS-371-unsigned-validation-log
+          path: ${{ runner.temp }}/elite-ios-build.txt
+          if-no-files-found: ignore
