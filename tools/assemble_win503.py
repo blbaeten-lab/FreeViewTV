@@ -26,6 +26,6 @@ with ZipFile(base) as original, ZipFile(out,'w',ZIP_DEFLATED) as result:
         result.writestr(entry,data)
     for n,p in sorted(changes.items()):
         result.write(p,n);updated+=1
-    assert updated==10,updated
+    assert updated==12,updated
 with ZipFile(out) as z:assert z.testzip() is None
 print('Windows 503 candidate SHA256',hashlib.sha256(out.read_bytes()).hexdigest())
