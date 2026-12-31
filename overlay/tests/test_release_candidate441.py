@@ -63,6 +63,6 @@ class ReleaseCandidate462(unittest.TestCase):
 
     def test_version_consistency(self):
         from update_policy import CURRENT
-        self.assertEqual(CURRENT,504)
+        self.assertEqual(CURRENT,505)
         for name in ('Install.ps1','Uninstall.ps1','main.py'):
             self.assertIn('CURRENT' if name=='main.py' else str(CURRENT),Path(name).read_text(encoding='utf-8'))

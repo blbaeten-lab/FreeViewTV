@@ -1,0 +1,4 @@
+Elite Vision Windows 505
+Cumulative build based on 504.
+Existing M3U relative artwork is resolved at read time against the original saved playlist address without changing the catalog, favorites or resumes. New downloaded artwork resolves against the effective playlist URL after redirects without inheriting playlist credentials, never the stream origin.
+Absolute signed artwork URL query bytes preserved; invalid or unknown local relative references are not fetched. No database migration or full playlist reimport. Existing 504 guide cursor and recording fixes retained.

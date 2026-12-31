@@ -1,4 +1,4 @@
-name: Elite Vision Windows 504 isolated validation
+name: Elite Vision Windows 505 isolated validation
 on:
   push:
     branches: ['dot/elite-windows-503-validation-20261231']
@@ -22,9 +22,9 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           $env:PYTHONUTF8='1'
-          python tools/assemble_win503.py source/EV502-Tutorial-Fix.zip "$env:RUNNER_TEMP/EliteVision-504-Windows-Project.zip"
+          python tools/assemble_win503.py source/EV502-Tutorial-Fix.zip "$env:RUNNER_TEMP/EliteVision-505-Windows-Project.zip"
           if ($LASTEXITCODE -ne 0) { throw 'Source assembly failed' }
-          Expand-Archive -LiteralPath "$env:RUNNER_TEMP/EliteVision-504-Windows-Project.zip" -DestinationPath "$env:RUNNER_TEMP/elite-win"
+          Expand-Archive -LiteralPath "$env:RUNNER_TEMP/EliteVision-505-Windows-Project.zip" -DestinationPath "$env:RUNNER_TEMP/elite-win"
           Set-Location "$env:RUNNER_TEMP/elite-win"
           python -m pip install -r requirements.txt
           if ($LASTEXITCODE -ne 0) { throw 'Dependency install failed' }
@@ -43,16 +43,16 @@ jobs:
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: EliteVision-504-Windows-validation-only
+          name: EliteVision-505-Windows-validation-only
           path: |
-            ${{ runner.temp }}/EliteVision-504-Windows-Project.zip
-            ${{ runner.temp }}/elite-win/release/*/EliteVision-504-Windows-x64.zip
-            ${{ runner.temp }}/elite-win/release/*/EliteVision-504-Windows-x64.zip.sha256
+            ${{ runner.temp }}/EliteVision-505-Windows-Project.zip
+            ${{ runner.temp }}/elite-win/release/*/EliteVision-505-Windows-x64.zip
+            ${{ runner.temp }}/elite-win/release/*/EliteVision-505-Windows-x64.zip.sha256
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: EliteVision-504-Windows-validation-evidence
+          name: EliteVision-505-Windows-validation-evidence
           path: |
             ${{ runner.temp }}/elite-win/build-checks/**/logs/*
             ${{ runner.temp }}/elite-win/build-checks/**/source-visuals/*

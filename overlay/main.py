@@ -66,7 +66,7 @@ class ImportThread(QThread):
                 with urllib.request.urlopen(urllib.request.Request(self.value,headers={'User-Agent':'EliteVisionWindows/383'}),timeout=15) as r:
                     if self.mode=='guide_url':n=lib.import_guide(r,self.isInterruptionRequested)
                     else:
-                        with playlist_stream(r) as f:n=lib.import_playlist(self.name,f,self.isInterruptionRequested,refresh=self.refresh,source_input=(self.mode,self.value))
+                        with playlist_stream(r) as f:n=lib.import_playlist(self.name,f,self.isInterruptionRequested,refresh=self.refresh,source_input=(self.mode,self.value),artwork_base=r.geturl())
             lib.close();lib=None
             self.done.emit(n)
         except ImportCancelled:self.cancelled.emit()
