@@ -1,0 +1,240 @@
+package com.freeview.tv.proprietary;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * Restricted single-layer HEVC P/B slice-header reader. Reads real NAL/RBSP
+ * syntax and exposes the arithmetic payload boundary; does not decode CTUs.
+ * Parameter sets with tiles, WPP, long-term references or PPS extensions fail closed.
+ */
+public final class OriginalHevcInterHeader {
+    private OriginalHevcInterHeader() {}
+    private static IOException bad(String why) { return new IOException("Unsupported or malformed HEVC inter header: " + why); }
+
+    private static final class Bits implements OriginalHevcShortTermRps.Bits {
+        final byte[] data;
+        int pos;
+        Bits(byte[] nal, int type) throws IOException {
+            if (nal == null || nal.length < 3 || nal.length > 8 * 1024 * 1024
+                    || (nal[0] & 0x81) != 0 || ((nal[0] & 126) >>> 1) != type
+                    || (nal[1] & 255) != 1) throw bad("NAL header");
+            var out = new ByteArrayOutputStream();
+            int zeros = 0;
+            for (int i = 2; i < nal.length; i++) {
+                int v = nal[i] & 255;
+                if (zeros >= 2 && v == 3) {
+                    if (i + 1 == nal.length || (nal[i + 1] & 255) > 3) throw bad("emulation prevention");
+                    zeros = 0;
+                    continue;
+                }
+                out.write(v);
+                zeros = v == 0 ? zeros + 1 : 0;
+            }
+            data = out.toByteArray();
+        }
+        int read(int n) throws IOException {
+            if (n < 0 || n > 30 || pos + (long)n > data.length * 8L) throw bad("truncated bits");
+            int value = 0;
+            for (int i = 0; i < n; i++, pos++) value = (value << 1) | ((data[pos >>> 3] >>> (7 - (pos & 7))) & 1);
+            return value;
+        }
+        @Override public int bit() throws IOException { return read(1); }
+        boolean flag() throws IOException { return bit() == 1; }
+        int ue(int max) throws IOException {
+            int leading = 0;
+            while (!flag()) if (++leading > 20) throw bad("Exp-Golomb overflow");
+            int value = (1 << leading) - 1 + read(leading);
+            if (value > max) throw bad("Exp-Golomb bound");
+            return value;
+        }
+        int se(int min, int max) throws IOException {
+            int code = ue(Math.max(-min * 2, max * 2));
+            int value = (code & 1) == 0 ? -(code / 2) : (code + 1) / 2;
+            if (value < min || value > max) throw bad("signed syntax bound");
+            return value;
+        }
+        void requireZero(String why) throws IOException { if (flag()) throw bad(why); }
+        int align() throws IOException {
+            if (!flag()) throw bad("alignment start");
+            while ((pos & 7) != 0) requireZero("alignment padding");
+            return pos >>> 3;
+        }
+    }
+
+    public record Parameters(int spsId, int ppsId, int width, int height, int depth, int pocBits,
+            List<OriginalHevcShortTermRps> rps, boolean temporal, boolean sao, boolean outputFlag,
+            int extraBits, boolean cabacInit, int defaultL0, int defaultL1, int baseQp,
+            boolean chromaOffsets, boolean weightedP, boolean weightedB, boolean listModification,
+            boolean acrossSlices, boolean overrideDeblock, boolean deblockDisabled, boolean headerExtension) {
+        public Parameters { rps = List.copyOf(rps); }
+    }
+
+    public static Parameters parameters(byte[] sps, byte[] pps) throws IOException {
+        Bits s = new Bits(sps, 33);
+        s.read(4);
+        if (s.read(3) != 0) throw bad("multiple temporal sublayers");
+        s.bit();
+        for (int i = 0; i < 4; i++) s.read(24); // general profile_tier_level
+        int sid = s.ue(15);
+        if (s.ue(3) != 1) throw bad("not 4:2:0");
+        int width = s.ue(16384), height = s.ue(16384);
+        if (width == 0 || height == 0) throw bad("empty frame");
+        if (s.flag()) for (int i = 0; i < 4; i++) s.ue(16384);
+        int depth = 8 + s.ue(2);
+        if (depth == 9 || 8 + s.ue(2) != depth) throw bad("unsupported bit depth");
+        int pocBits = 4 + s.ue(12);
+        s.bit(); s.ue(16); s.ue(16); s.ue(1048575);
+        for (int i = 0; i < 6; i++) s.ue(6);
+        if (s.flag()) s.requireZero("scaling list data");
+        s.bit();
+        boolean sao = s.flag();
+        s.requireZero("PCM");
+        int count = s.ue(64);
+        List<OriginalHevcShortTermRps> sets = new ArrayList<>();
+        for (int i = 0; i < count; i++) sets.add(OriginalHevcShortTermRps.read(s, sets, false));
+        s.requireZero("long-term references");
+        boolean temporal = s.flag();
+        s.bit(); // strong intra smoothing; subsequent VUI is not needed for this header subset.
+
+        Bits p = new Bits(pps, 34);
+        int pid = p.ue(63);
+        if (p.ue(15) != sid) throw bad("PPS/SPS link");
+        p.requireZero("dependent slices");
+        boolean output = p.flag();
+        int extra = p.read(3);
+        p.bit();
+        boolean cabac = p.flag();
+        int default0 = 1 + p.ue(15), default1 = 1 + p.ue(15);
+        int base = 26 + p.se(-26, 25);
+        p.bit(); p.bit();
+        if (p.flag()) p.ue(6);
+        p.se(-12, 12); p.se(-12, 12);
+        boolean chroma = p.flag();
+        boolean weightedP = p.flag(), weightedB = p.flag();
+        p.bit();
+        p.requireZero("tiles");
+        p.requireZero("wavefront entry points");
+        boolean across = p.flag();
+        boolean override = false, disabled = false;
+        if (p.flag()) {
+            override = p.flag();
+            disabled = p.flag();
+            if (!disabled) { p.se(-6, 6); p.se(-6, 6); }
+        }
+        p.requireZero("PPS scaling list data");
+        boolean modification = p.flag();
+        p.ue(6);
+        boolean extension = p.flag();
+        p.requireZero("PPS extension");
+        return new Parameters(sid, pid, width, height, depth, pocBits, sets, temporal, sao,
+                output, extra, cabac, default0, default1, base, chroma, weightedP, weightedB,
+                modification, across, override, disabled, extension);
+    }
+
+    public record Weight(boolean lumaPresent, int lumaDelta, int lumaOffset, boolean chromaPresent,
+            int cbDelta, int cbOffset, int crDelta, int crOffset) {}
+    public record WeightTable(int lumaDenom, int chromaDenom, List<Weight> l0, List<Weight> l1) {
+        public WeightTable { l0 = List.copyOf(l0); l1 = List.copyOf(l1); }
+    }
+    private static List<Weight> weights(Bits b, int count) throws IOException {
+        boolean[] luma = new boolean[count], chroma = new boolean[count];
+        for (int i = 0; i < count; i++) luma[i] = b.flag();
+        for (int i = 0; i < count; i++) chroma[i] = b.flag();
+        List<Weight> result = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            int w = 0, o = 0, cbw = 0, cbo = 0, crw = 0, cro = 0;
+            if (luma[i]) { w = b.se(-128, 127); o = b.se(-128, 127); }
+            if (chroma[i]) { cbw = b.se(-128,127); cbo = b.se(-512,508); crw = b.se(-128,127); cro = b.se(-512,508); }
+            result.add(new Weight(luma[i], w, o, chroma[i], cbw, cbo, crw, cro));
+        }
+        return result;
+    }
+    private static WeightTable weightTable(Bits b, int l0, int l1) throws IOException {
+        int luma = b.ue(7), chroma = luma + b.se(-7, 7);
+        if (chroma < 0 || chroma > 7) throw bad("chroma denominator");
+        return new WeightTable(luma, chroma, weights(b, l0), weights(b, l1));
+    }
+    private static int bitWidth(int count) { return 32 - Integer.numberOfLeadingZeros(count - 1); }
+    private static List<Integer> modify(Bits b, int refs, int total) throws IOException {
+        if (!b.flag()) return List.of();
+        var indices = new ArrayList<Integer>();
+        for (int i = 0; i < refs; i++) {
+            int index = b.read(bitWidth(total));
+            if (index >= total) throw bad("reference-list modification");
+            indices.add(index);
+        }
+        return List.copyOf(indices);
+    }
+
+    public record Header(int nalType, int sliceType, int pocLsb, OriginalHevcShortTermRps references,
+            boolean output, boolean temporal, boolean saoLuma, boolean saoChroma,
+            int l0Count, int l1Count, List<Integer> l0Modification, List<Integer> l1Modification,
+            boolean mvdL1Zero, boolean cabacInit, boolean collocatedL0, int collocatedIndex,
+            WeightTable weights, int maxMergeCandidates, int qp, boolean acrossSlices,
+            int headerBytes, byte[] payload) {
+        public Header { l0Modification = List.copyOf(l0Modification); l1Modification = List.copyOf(l1Modification);payload = payload.clone(); }
+        @Override public byte[] payload() { return payload.clone(); }
+    }
+
+    /** Parse TRAIL_N/TRAIL_R, first independent P/B slice, with short-term references. */
+    public static Header parse(Parameters p, byte[] nal) throws IOException {
+        if (p == null || nal == null || nal.length < 3) throw bad("missing parameters or slice");
+        int type = (nal[0] & 126) >>> 1;
+        if (type != 0 && type != 1) throw bad("non-trailing NAL");
+        Bits b = new Bits(nal, type);
+        if (!b.flag() || b.ue(63) != p.ppsId()) throw bad("not first slice or PPS mismatch");
+        for (int i = 0; i < p.extraBits(); i++) b.bit();
+        int sliceType = b.ue(2);
+        if (sliceType == 2) throw bad("not inter slice");
+        boolean isB = sliceType == 0, output = !p.outputFlag() || b.flag();
+        int poc = b.read(p.pocBits());
+        OriginalHevcShortTermRps references;
+        if (!b.flag()) references = OriginalHevcShortTermRps.read(b, p.rps(), true);
+        else {
+            if (p.rps().isEmpty()) throw bad("empty SPS reference sets");
+            int index = p.rps().size() == 1 ? 0 : b.read(bitWidth(p.rps().size()));
+            if (index >= p.rps().size()) throw bad("SPS reference-set index");
+            references = p.rps().get(index);
+        }
+        int total = 0;
+        for (boolean used : references.used()) if (used) total++;
+        if (total == 0) throw bad("missing active references");
+        boolean temporal = p.temporal() && b.flag();
+        boolean saoLuma = p.sao() && b.flag(), saoChroma = p.sao() && b.flag();
+        int l0 = p.defaultL0(), l1 = isB ? p.defaultL1() : 0;
+        if (b.flag()) { l0 = 1 + b.ue(15); if (isB) l1 = 1 + b.ue(15); }
+        List<Integer> mod0 = List.of(), mod1 = List.of();
+        if (p.listModification() && total > 1) {
+            mod0 = modify(b, l0, total);
+            if (isB) mod1 = modify(b, l1, total);
+        }
+        boolean zero = isB && b.flag(), cabac = p.cabacInit() && b.flag(), collocated0 = true;
+        int collocated = 0;
+        if (temporal) {
+            if (isB) collocated0 = b.flag();
+            int active = collocated0 ? l0 : l1;
+            if (active > 1) collocated = b.ue(active - 1);
+        }
+        WeightTable weights = ((isB && p.weightedB()) || (!isB && p.weightedP())) ? weightTable(b, l0, l1) : null;
+        int merge = 5 - b.ue(4);
+        int qp = p.baseQp() + b.se(-87, 77);
+        if (qp < -6 * (p.depth() - 8) || qp > 51) throw bad("slice QP");
+        if (p.chromaOffsets()) { b.se(-12,12); b.se(-12,12); }
+        boolean disabled = p.deblockDisabled();
+        if (p.overrideDeblock() && b.flag()) {
+            disabled = b.flag();
+            if (!disabled) { b.se(-6,6); b.se(-6,6); }
+        }
+        boolean across = p.acrossSlices() && (!disabled || saoLuma || saoChroma) && b.flag();
+        if (p.headerExtension()) { int n = b.ue(65536); for (int i=0;i<n;i++) b.read(8); }
+        int bytes = b.align();
+        byte[] payload = Arrays.copyOfRange(b.data, bytes, b.data.length);
+        if (payload.length < 2) throw bad("arithmetic payload absent");
+        return new Header(type, sliceType, poc, references, output, temporal, saoLuma, saoChroma,
+                l0, l1, mod0, mod1, zero, cabac, collocated0, collocated, weights, merge, qp, across, bytes, payload);
+    }
+}
