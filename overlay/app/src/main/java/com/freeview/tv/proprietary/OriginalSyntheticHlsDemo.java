@@ -14,6 +14,7 @@ final class OriginalSyntheticHlsDemo implements Closeable {
     private static final String HD_A="02aca40479e5600ddd6ffa1d473c604508aa7174837bc8a64d6414839c0d670d",HD_B="a38e2522550f0f0452926483d45f2143863dc58e46fef63b4c9c7784387e8ccd";
     private static final String HD_MULTI="2fc56c83c2eb18d3edf0c3458ae55b2b94dde9d9cf0d962550c05cd22f706ac8";
     private static final String COMPLEX8="bfe026cc4ca23c4d4df803929450f3060693c4fbb6d354aacf7e6ebc5bb245cb",COMPLEX10="4e9ebcdd909e8ba6bf61698674b5bf35ba0d783e0befab3ed25edbbe4701c3a8";
+    private static final String MOVING8="7dc2c06d53ca9a0a53e6e91edc1df5666d0dd1120129f13ee8125682c499481b",MOVING10="5d61f73a60f3c36824c4ef96bae58d2e32d49de04c150a18cc63905db509586a";
     private static final String BOOK="5517035d29cc2b88ecd94e3483049cf21896a3dfe32c56dfb3b153295e276c64";
     private static final byte[] PLAYLIST=("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:20\n#EXTINF:0.8,\na.ts\n#EXTINF:0.8,\nb.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII);
     private final byte[] a,b,playlist;
@@ -28,10 +29,14 @@ final class OriginalSyntheticHlsDemo implements Closeable {
         this(first,second,fullHD,multiGop,0);
     }
     OriginalSyntheticHlsDemo(InputStream first,InputStream second,boolean fullHD,boolean multiGop,int complexDepth)throws IOException{
+        this(first,second,fullHD,multiGop,complexDepth,false);
+    }
+    OriginalSyntheticHlsDemo(InputStream first,InputStream second,boolean fullHD,boolean multiGop,int complexDepth,boolean moving)throws IOException{
+        if(moving&&complexDepth==0)throw new IOException("invalid moving demo profile");
         if(complexDepth!=0&&(complexDepth!=8&&complexDepth!=10||fullHD||multiGop||second!=null))throw new IOException("invalid complex demo profile");
         this.complexDepth=complexDepth;
         if(multiGop&&(!fullHD||second!=null))throw new IOException("invalid multi-GOP demo profile");
-        this.fullHD=fullHD;this.multiGop=multiGop;a=verified(first,complexDepth==8?COMPLEX8:complexDepth==10?COMPLEX10:multiGop?HD_MULTI:fullHD?HD_A:A);b=multiGop||complexDepth!=0?null:verified(second,fullHD?HD_B:B);
+        this.fullHD=fullHD;this.multiGop=multiGop;a=verified(first,complexDepth==8?(moving?MOVING8:COMPLEX8):complexDepth==10?(moving?MOVING10:COMPLEX10):multiGop?HD_MULTI:fullHD?HD_A:A);b=multiGop||complexDepth!=0?null:verified(second,fullHD?HD_B:B);
         playlist=complexDepth!=0?("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:0.6,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):multiGop?("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:0.8,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):fullHD?new String(PLAYLIST,StandardCharsets.US_ASCII).replace("0.8","0.4").getBytes(StandardCharsets.US_ASCII):PLAYLIST;
         server=new ServerSocket();server.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"),0),4);
         thread=new Thread(this::serve,"EliteOriginalDemoLoopback");thread.setDaemon(true);thread.start();

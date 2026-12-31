@@ -153,4 +153,19 @@ for depth in 8 10; do
  restart "complex-hls-$depth"
  complete "complex-hls-$depth-replay" 2 'Live demo' 3 30720 64x64
 done
-echo 'Exact R112 Android original low-res/full-HD/multi-GOP and complex Main/Main10 finite and HLS counts, geometry, color and replay passed; no actual provider or realtime acceptance.'  
+# Moving original P pictures with NxN prediction, not the prior static complex demo.
+for depth in 8 10; do
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hevc_trial true --ei original_complex_demo "$depth" --ez original_moving_demo true | tee "$E/start-moving-$depth.txt"
+ grep -F 'Status: ok' "$E/start-moving-$depth.txt"
+ complete "moving-$depth" 1 Playback 3 28800 64x64
+ restart "moving-$depth"
+ complete "moving-$depth-replay" 2 Playback 3 28800 64x64
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true --ei original_complex_demo "$depth" --ez original_moving_demo true | tee "$E/start-moving-hls-$depth.txt"
+ grep -F 'Status: ok' "$E/start-moving-hls-$depth.txt"
+ complete "moving-hls-$depth" 1 'Live demo' 3 30720 64x64
+ restart "moving-hls-$depth"
+ complete "moving-hls-$depth-replay" 2 'Live demo' 3 30720 64x64
+done
+echo 'Exact R113 Android original low-res/full-HD/multi-GOP and complex/actual moving P Main/Main10 finite and HLS counts, geometry, color and replay passed; no provider or realtime acceptance.'
