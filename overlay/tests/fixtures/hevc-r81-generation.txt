@@ -1,0 +1,6 @@
+Actual original silent synthetic video HLS transport fixtures, no provider content:
+- motion.ts: stream-copy R76 32x32 IDR/P horizontal motion HEVC at 5 fps into MPEG-TS using FFmpeg -fflags +genpts -r 5 -c copy.
+- weighted-b.ts: encode R74 64x64 synthetic luma/chroma pattern directly to MPEG-TS with libx265 medium, ctu16/min-cu16, B1/b-adapt0/b-pyramid0/ref1/weightp1/weightb1/temporal-mvp0/max-merge5/sao0/no-deblock1/wpp0/qp18, same as R79.
+- bad-pts.ts: duplicate first video PES timestamp in second video PES of weighted-b.ts; rest identical.
+- continuation.ts: same R76 original motion HEVC muxed TS with +2 second output timestamp offset.
+Independent raw yuv420p comparator decoded by FFmpeg for weighted B TS; existing R76 comparator for motion/continuation. Local HTTP server synthetic HLS playlist, no real provider. First AVC segment intentionally rejected at codec selection, then exact same sequence retried. Duplicate or regressing PTS also rejected atomically and same sequence retried. 13 unique original decoded pictures, 43,008 exact sample comparisons, second slot repeated 4 frames. HEVC video only, independent segment IDR, no arbitrary live audio or general codec acceptance.
