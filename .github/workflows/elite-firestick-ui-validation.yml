@@ -83,6 +83,10 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/elite-source"
+          REF="$RUNNER_TEMP/firestick-ui-before/app/src/main/java/com/freeview/tv"
+          echo "e28f9428627e915e7fd75ee766eb730c9d1fe5cf0c62c9061105931aa640692f  app/src/main/java/com/freeview/tv/PosterUrl4092.java" | sha256sum -c -
+          echo "618dc3e5d1fc0d609b1fc2d6df6486c06b0ac7cd6d8a2f5b88130c20ff754367  app/src/main/java/com/freeview/tv/PosterPriority3963.java" | sha256sum -c -
+          cp app/src/main/java/com/freeview/tv/{PosterUrl4092,PosterPriority3963}.java "$REF/"
           {
             python3 tests/guide_return_r192.py
             python3 tests/guide_future_refresh_r191.py
