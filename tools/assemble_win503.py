@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble a validated Windows 503 candidate from the approved Windows 502 source."""
+"""Assemble a validated Windows 504 candidate from the approved Windows 502 source."""
 from pathlib import Path, PurePosixPath
 import hashlib
 import stat
@@ -26,6 +26,6 @@ with ZipFile(base) as original, ZipFile(out,'w',ZIP_DEFLATED) as result:
         result.writestr(entry,data)
     for n,p in sorted(changes.items()):
         result.write(p,n);updated+=1
-    assert updated==12,updated
+    assert updated==16,updated
 with ZipFile(out) as z:assert z.testzip() is None
-print('Windows 503 candidate SHA256',hashlib.sha256(out.read_bytes()).hexdigest())
+print('Windows 504 candidate SHA256',hashlib.sha256(out.read_bytes()).hexdigest())

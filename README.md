@@ -1,1 +1,3 @@
 Standalone Windows 503 validation branch (do not merge into main). Contains the explicitly approved Windows 502 source ZIP, deterministic source overlays for a reproduced HLS recording defect, and a workflow that builds and uploads native validation artifacts only. No GitHub release creation, no app update manifest modification in main, no device installation. Complete Windows native package and tests before commercial promotion.
+
+504 candidate additionally fixes a reproduced Windows EPG current-program cursor bug (channel selection follows live, explicit programme selection stays pinned). Native validation only, no publishing.

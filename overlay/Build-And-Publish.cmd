@@ -3,7 +3,7 @@ setlocal
 set "PYTHONUTF8=1"
 cd /d "%~dp0"
 if not exist "requirements.txt" (echo Extract the entire project ZIP before running this script. & pause & exit /b 1)
-echo Build and publish Elite Vision Windows 503 to blbaeten-lab/FreeViewTV.
+echo Build and publish Elite Vision Windows 504 to blbaeten-lab/FreeViewTV.
 echo Only a fresh candidate passing all build gates will be published.
 where gh >nul 2>&1 || goto :fail
 where py >nul 2>&1 || goto :fail

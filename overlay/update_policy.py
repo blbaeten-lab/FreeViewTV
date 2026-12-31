@@ -2,7 +2,7 @@
 import json,re,urllib.request,urllib.error, socket
 from update_manifest import read_manifest
 import threading,time
-CURRENT=503
+CURRENT=504
 REPO='https://github.com/blbaeten-lab/FreeViewTV'
 API='https://api.github.com/repos/blbaeten-lab/FreeViewTV/releases'
 MAX_BYTES=4*1024*1024
