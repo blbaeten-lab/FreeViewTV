@@ -65,7 +65,7 @@ public final class OriginalHevcInterHeader {
         }
     }
 
-    public record Parameters(int spsId, int ppsId, int width, int height, int depth, int pocBits, int minCbSize, int ctuSize, int profileIdc, int parallelMergeLog2, int minTransformSize, int maxTransformSize, int interTransformDepth,
+    public record Parameters(int spsId, int ppsId, int width, int height, int depth, int pocBits, int minCbSize, int ctuSize, int profileIdc, int parallelMergeLog2, int minTransformSize, int maxTransformSize, int interTransformDepth, int maxReorder,
             boolean scalingEnabled, boolean signHiding, boolean transformSkip, boolean qpDelta, int cbOffset, int crOffset,
             List<OriginalHevcShortTermRps> rps, boolean temporal, boolean sao, boolean outputFlag,
             int extraBits, boolean cabacInit, int defaultL0, int defaultL1, int baseQp,
@@ -89,7 +89,7 @@ public final class OriginalHevcInterHeader {
         int depth = 8 + s.ue(2);
         if (depth == 9 || 8 + s.ue(2) != depth) throw bad("unsupported bit depth");
         int pocBits = 4 + s.ue(12);
-        s.bit(); s.ue(16); s.ue(16); s.ue(1048575);
+        s.bit(); int maxDpbBuffering=s.ue(15);int maxReorder=s.ue(maxDpbBuffering);s.ue(1048575);
         int minCbLog = 3 + s.ue(3), ctuLog = minCbLog + s.ue(3);
         if (ctuLog > 6) throw bad("coding tree size");
         int minTransformLog=2+s.ue(3),maxTransformLog=minTransformLog+s.ue(3);
@@ -136,7 +136,7 @@ public final class OriginalHevcInterHeader {
         int parallelMergeLog2=2+p.ue(ctuLog-2);
         boolean extension = p.flag();
         p.requireZero("PPS extension");
-        return new Parameters(sid, pid, width, height, depth, pocBits, 1 << minCbLog, 1 << ctuLog, profileIdc, parallelMergeLog2, 1<<minTransformLog,1<<maxTransformLog,interDepth,scalingEnabled,signHiding,transformSkip,qpDelta,cbOffset,crOffset,sets, temporal, sao,
+        return new Parameters(sid, pid, width, height, depth, pocBits, 1 << minCbLog, 1 << ctuLog, profileIdc, parallelMergeLog2, 1<<minTransformLog,1<<maxTransformLog,interDepth,maxReorder,scalingEnabled,signHiding,transformSkip,qpDelta,cbOffset,crOffset,sets, temporal, sao,
                 output, extra, cabac, default0, default1, base, chroma, weightedP, weightedB,
                 modification, across, override, disabled, transquant, extension);
     }

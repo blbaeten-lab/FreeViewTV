@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** Opt-in Annex B IDR + P experimental reconstruction, no external reference pixels.
+/** Opt-in Annex B IDR + P/B experimental reconstruction, no external reference pixels.
  * Restricted progressive single-layer single-slice streams only, fail closed until caller resets.
  * Not connected to commercial Android playback.
  */
@@ -59,7 +59,7 @@ public final class OriginalHevcMovingStream {
             var q=OriginalHevcInterHeader.parameters(nextSps,nextPps);
             if(q.ppsId()!=p.ppsId||q.spsId()!=p.spsId||(long)q.width()*q.height()>1048576)throw new IOException("parameter linkage or bounds");
             var pixels=OriginalHevcFlatIdr.decode(nextSps,nextPps,slice);
-            var nextSequence=new OriginalHevcInterSequence(q.width(),q.height(),q.depth(),8,0,8L*q.width()*q.height());
+            var nextSequence=new OriginalHevcInterSequence(q.width(),q.height(),q.depth(),8,q.maxReorder(),6L*q.width()*q.height()*(q.maxReorder()+1));
             List<OriginalHevcDisplayQueue.Frame> output=nextSequence.intra(0,OriginalHevcShortTermRps.empty(),true,true,pixels);
             sps=nextSps;pps=nextPps;parameters=q;sequence=nextSequence;previousPoc=0;
             for(var frame:output)sink.frame(frame);
@@ -67,17 +67,25 @@ public final class OriginalHevcMovingStream {
         }
         if(sequence==null||!Arrays.equals(sps,nextSps)||!Arrays.equals(pps,nextPps))throw new IOException("P picture before IDR or changed parameter sets");
         var h=OriginalHevcInterHeader.parse(parameters,slice);
-        if(h.sliceType()!=1)throw new IOException("only P display ordering supported");
-        int modulus=1<<parameters.pocBits(),oldLsb=Math.floorMod(previousPoc,modulus);
-        int base=previousPoc-oldLsb;
-        if(h.pocLsb()<oldLsb&&oldLsb-h.pocLsb()>=modulus/2)base=Math.addExact(base,modulus);
-        else if(h.pocLsb()>oldLsb&&h.pocLsb()-oldLsb>modulus/2)base=Math.subtractExact(base,modulus);
-        int poc=Math.addExact(base,h.pocLsb());
-        if(poc<=previousPoc||poc>1000000000)throw new IOException("unsupported P display order");
-        List<OriginalHevcDisplayQueue.Frame> output=(h.weights()!=null||h.l0Count()!=1)
+        boolean b=h.sliceType()==0;
+        int modulus=1<<parameters.pocBits(),poc;
+        if(parameters.maxReorder()>0){
+            // Restricted reordered GOP: LSB equals absolute POC before wrap.
+            // Require P anchors in ascending decode order and B pictures behind their decoded future anchor.
+            poc=h.pocLsb();
+            if(poc<=0||(!b&&poc<=previousPoc)||(b&&poc>=previousPoc))throw new IOException("unsupported reordered GOP POC or wrap");
+        }else{
+            if(b)throw new IOException("B picture without reorder capacity");
+            int oldLsb=Math.floorMod(previousPoc,modulus),base=previousPoc-oldLsb;
+            if(h.pocLsb()<oldLsb&&oldLsb-h.pocLsb()>=modulus/2)base=Math.addExact(base,modulus);
+            else if(h.pocLsb()>oldLsb&&h.pocLsb()-oldLsb>modulus/2)base=Math.subtractExact(base,modulus);
+            poc=Math.addExact(base,h.pocLsb());
+            if(poc<=previousPoc||poc>1000000000)throw new IOException("unsupported P display order");
+        }
+        List<OriginalHevcDisplayQueue.Frame> output=(b||h.weights()!=null||h.l0Count()!=1)
                 ?OriginalHevcSkipP.decode(parameters,h,poc,sequence)
                 :OriginalHevcNonResidualP.decodeWithResidual(parameters,h,poc,sequence).frames();
-        previousPoc=poc;
+        if(!b)previousPoc=poc;
         for(var frame:output)sink.frame(frame);
     }
 }
