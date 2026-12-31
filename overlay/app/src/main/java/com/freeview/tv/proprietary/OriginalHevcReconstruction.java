@@ -3,6 +3,7 @@ package com.freeview.tv.proprietary;
  * prepared reference samples; no slice parsing, smoothing, or in-loop filtering. */
 public final class OriginalHevcReconstruction {
  private OriginalHevcReconstruction(){}
+ private static final int[] QUANT_SCALES={40,45,51,57,64,72},ANGLES={0,2,5,9,13,17,21,26,32},INVERSE_ANGLES={0,4096,1638,910,630,482,390,315,256};
  private static final int[][] T4={{64,64,64,64},{83,36,-36,-83},{64,-64,-64,64},{36,-83,83,-36}};
  private static final int[][] T8={{64,64,64,64,64,64,64,64},{89,75,50,18,-18,-50,-75,-89},{83,36,-36,-83,-83,-36,36,83},{75,-18,-89,-50,50,89,18,-75},{64,-64,-64,64,64,-64,-64,64},{50,-89,18,75,-75,-18,89,-50},{36,-83,83,-36,-36,83,-83,36},{18,-50,75,-89,89,-75,50,-18}};
  // Integer HEVC transform cosine samples at multiples of pi/64.
@@ -15,7 +16,7 @@ public final class OriginalHevcReconstruction {
  static int[] dequantize(int[] levels,int n,int depth,int qp,boolean defaultScaling,boolean intra){return dequantize(levels,n,depth,qp,defaultScaling?OriginalHevcScalingList.defaults():null,0,intra);}
  static int[] dequantize(int[] levels,int n,int depth,int qp,OriginalHevcScalingList matrix,int plane,boolean intra){
   check(n,depth);if(levels==null||levels.length!=n*n||qp<0||qp>51+6*(depth-8))throw new IllegalArgumentException("HEVC quantization");
-  int[] out=new int[n*n];int[] scales={40,45,51,57,64,72};int shift=depth+Integer.numberOfTrailingZeros(n)-5;long factor=(long)scales[qp%6]*(1L<<(qp/6));
+  int[] out=new int[n*n];int shift=depth+Integer.numberOfTrailingZeros(n)-5;long factor=(long)QUANT_SCALES[qp%6]*(1L<<(qp/6));
   
   for(int i=0;i<out.length;i++){if(levels[i]<-32768||levels[i]>32767)throw new IllegalArgumentException("level range");int weight=matrix==null?16:matrix.weight(n,plane,intra,i);out[i]=rounded(levels[i]*factor*weight,shift);}
   return out;
@@ -54,7 +55,7 @@ public final class OriginalHevcReconstruction {
 
  /** References index 0 is top-left, indices 1..2N are neighboring samples. */
  public static int[] predict(int[] top,int[] left,int n,int depth,int mode){check(n,depth);if(top==null||left==null||top.length!=2*n+1||left.length!=2*n+1||top[0]!=left[0]||mode<0||mode>34)throw new IllegalArgumentException("HEVC references/mode");int max=(1<<depth)-1;for(int[] a:new int[][]{top,left})for(int v:a)if(v<0||v>max)throw new IllegalArgumentException("reference range");int[] out=new int[n*n];if(mode==0){for(int y=0;y<n;y++)for(int x=0;x<n;x++)out[y*n+x]=((n-1-x)*left[y+1]+(x+1)*top[n+1]+(n-1-y)*top[x+1]+(y+1)*left[n+1]+n)/(2*n);return out;}if(mode==1){int sum=n;for(int i=1;i<=n;i++)sum+=top[i]+left[i];java.util.Arrays.fill(out,sum/(2*n));return out;}
-  int[] angles={0,2,5,9,13,17,21,26,32},inv={0,4096,1638,910,630,482,390,315,256};boolean vertical=mode>=18;int delta=vertical?mode-26:10-mode,abs=Math.abs(delta),angle=Integer.signum(delta)*angles[abs];int[] main=vertical?top:left,side=vertical?left:top,ref=new int[3*n+1];System.arraycopy(main,0,ref,n,main.length);if(angle<0){int acc=128;for(int k=-1;k>((n*angle)>>5);k--){acc+=inv[abs];ref[n+k]=side[acc>>8];}}
+  boolean vertical=mode>=18;int delta=vertical?mode-26:10-mode,abs=Math.abs(delta),angle=Integer.signum(delta)*ANGLES[abs];int[] main=vertical?top:left,side=vertical?left:top,ref=new int[3*n+1];System.arraycopy(main,0,ref,n,main.length);if(angle<0){int acc=128;for(int k=-1;k>((n*angle)>>5);k--){acc+=INVERSE_ANGLES[abs];ref[n+k]=side[acc>>8];}}
   for(int y=0;y<n;y++)for(int x=0;x<n;x++){int d=((vertical?y:x)+1)*angle,i=n+(vertical?x:y)+1+(d>>5),f=d&31;out[y*n+x]=f==0?ref[i]:((32-f)*ref[i]+f*ref[i+1]+16)>>5;}return out;
  }
  public static int[] add(int[] prediction,int[] residual,int n,int depth){check(n,depth);if(prediction==null||residual==null||prediction.length!=n*n||residual.length!=n*n)throw new IllegalArgumentException("HEVC block length");int max=(1<<depth)-1;int[] out=new int[n*n];for(int i=0;i<out.length;i++){if(prediction[i]<0||prediction[i]>max)throw new IllegalArgumentException("prediction range");out[i]=clip((long)prediction[i]+residual[i],0,max);}return out;}
