@@ -73,20 +73,8 @@ public final class OriginalHevcMovingStream {
         if(sequence==null||!Arrays.equals(sps,nextSps)||!Arrays.equals(pps,nextPps))throw new IOException("P picture before IDR or changed parameter sets");
         var h=OriginalHevcInterHeader.parse(parameters,slice);
         boolean b=h.sliceType()==0;
-        int modulus=1<<parameters.pocBits(),poc;
-        if(parameters.maxReorder()>0){
-            // Restricted reordered GOP: LSB equals absolute POC before wrap.
-            // Require P anchors in ascending decode order and B pictures behind their decoded future anchor.
-            poc=h.pocLsb();
-            if(poc<=0||(!b&&poc<=previousPoc)||(b&&poc>=previousPoc))throw new IOException("unsupported reordered GOP POC or wrap");
-        }else{
-            if(b)throw new IOException("B picture without reorder capacity");
-            int oldLsb=Math.floorMod(previousPoc,modulus),base=previousPoc-oldLsb;
-            if(h.pocLsb()<oldLsb&&oldLsb-h.pocLsb()>=modulus/2)base=Math.addExact(base,modulus);
-            else if(h.pocLsb()>oldLsb&&h.pocLsb()-oldLsb>modulus/2)base=Math.subtractExact(base,modulus);
-            poc=Math.addExact(base,h.pocLsb());
-            if(poc<=previousPoc||poc>1000000000)throw new IOException("unsupported P display order");
-        }
+        if(b&&parameters.maxReorder()==0)throw new IOException("B picture without reorder capacity");
+        int poc=OriginalHevcPoc.resolve(h.pocLsb(),parameters.pocBits(),previousPoc,b);
         List<OriginalHevcDisplayQueue.Frame> output=b
                 ?OriginalHevcBExplicit.decode(parameters,h,poc,sequence).frames()
                 :OriginalHevcNonResidualP.decodeWithResidual(parameters,h,poc,sequence).frames();

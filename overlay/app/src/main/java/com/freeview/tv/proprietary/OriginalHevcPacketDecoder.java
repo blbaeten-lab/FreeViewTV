@@ -47,7 +47,7 @@ final class OriginalHevcPacketDecoder {
                 if(n.picture()){
                     if(vcl!=null)throw new IOException("multiple HEVC slices in packet");
                     vcl=n;
-                }else if(n.type==33&&!Arrays.equals(sps,n.bytes)||n.type==34&&!Arrays.equals(pps,n.bytes)){
+                }else if(n.type==33&&!sameParameterSet(sps,n.bytes)||n.type==34&&!sameParameterSet(pps,n.bytes)){
                     throw new IOException("changed parameter set within track");
                 }else if(n.type!=32&&n.type!=33&&n.type!=34&&n.type!=35&&n.type!=38&&n.type!=39&&n.type!=40){
                     throw new IOException("unsupported non-picture NAL");
@@ -67,8 +67,9 @@ final class OriginalHevcPacketDecoder {
             }else if(vcl.type==0||vcl.type==1){
                 if(sequence==null)throw new IOException("initial HEVC keyframe required");
                 var h=OriginalHevcInterHeader.parse(parameters,vcl.bytes);
-                int poc=h.pocLsb();boolean b=h.sliceType()==0;
-                if(!h.output()||poc<=0||(!b&&poc<=lastPoc)||(b&&(!reordered()||poc>=lastPoc)))throw new IOException("unsupported HEVC packet presentation order");
+                boolean b=h.sliceType()==0;
+                if(!h.output()||b&&!reordered())throw new IOException("unsupported HEVC packet presentation order");
+                int poc=OriginalHevcPoc.resolve(h.pocLsb(),parameters.pocBits(),lastPoc,b);
                 remember(poc,ptsNs);
                 output=b?OriginalHevcBExplicit.decode(parameters,h,poc,sequence).frames():OriginalHevcNonResidualP.decodeWithResidual(parameters,h,poc,sequence).frames();
                 if(!b)lastPoc=poc;
@@ -82,6 +83,13 @@ final class OriginalHevcPacketDecoder {
         if(failed)throw new IOException("HEVC seek required after decode failure");if(sequence==null)return List.of();
         try{var ready=new ArrayList<Timed>();append(sequence.finish(),ready);if(!pendingPts.isEmpty())throw new IOException("incomplete HEVC timestamp queue");sequence=null;return List.copyOf(ready);}
         catch(IOException|IllegalArgumentException|IllegalStateException e){failed=true;sequence=null;pendingPts.clear();throw new IOException("original HEVC flush failed",e);}
+    }
+    // Matroska codec private may retain Annex B trailing_zero_8bits
+    // discarded from its in-band copy. Permit only zero padding differences;
+    // never silently accept changed parameter-set syntax.
+    static boolean sameParameterSet(byte[] a,byte[] b){
+        int x=a.length,y=b.length;while(x>2&&a[x-1]==0)x--;while(y>2&&b[y-1]==0)y--;
+        if(x!=y||x<=2)return false;for(int i=0;i<x;i++)if(a[i]!=b[i])return false;return true;
     }
     private void remember(int poc,long pts)throws IOException{if(pendingPts.putIfAbsent(poc,pts)!=null||pts<=lastOutputNs)throw new IOException("duplicate or stale HEVC presentation timestamp");}
     private void append(List<OriginalHevcDisplayQueue.Frame> decoded,List<Timed> ready)throws IOException{
