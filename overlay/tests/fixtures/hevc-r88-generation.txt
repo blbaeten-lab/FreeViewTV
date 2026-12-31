@@ -1,5 +1,0 @@
-Original synthetic 1280x720 planar 4:2:0 8-bit moving checker, 3 pictures at 5 fps, no provider material or music. Y=40+130*((max(0,x-shift)//4 + y//4) mod 2), shifts 0,4,8, Cb=105, Cr=147. FFmpeg libx265 medium ctu=16:min-cu-size=16:tu-intra-depth=1:tu-inter-depth=1:bframes=0:ref=1:keyint=20:min-keyint=20:scenecut=0:weightp=0:weightb=0:temporal-mvp=0:max-merge=5:sao=0:no-deblock=1:repeat-headers=1:wpp=0:pools=1:frame-threads=1:info=0:qp=28:rect=0:amp=0. Gzip losslessly compressed original Annex B. Independent FFmpeg decoded raw yuv420p; SHA-256 per 1,382,400 byte YUV picture, in display order:
-c51028c326750a11060d2eee7648ebb8b412d8458b786fac8bca3fac42ff380a
-eb798c68bb9379e10b600917ad5ffc8b0f08994bc625ee130bd853d0129854d8
-20d441f88edd2a38c9acea563a6ce7e66d666dc335572b8c86c44f9d8c9a1ef5
-Decode whole original IDR+P from actual compressed bytes; no reference seed supplied. Hash compare all independent samples. This restricted 720p test does not demonstrate arbitrary 720p HEVC or real-time performance.
