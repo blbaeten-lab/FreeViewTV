@@ -79,6 +79,7 @@ public final class OriginalPacketAudio {
  }
  private static OriginalFlac.Audio floating(MatroskaDemuxer.Track t,byte[] data){
   int width=t.bitDepth/8;if(data.length%(width*t.channels)!=0)throw new IllegalArgumentException("Partial float PCM frame");
+  if(OriginalHevcNativeMath.audioActive())return pcm16(t,OriginalHevcNativeMath.audio(data,4,t.bitDepth,t.channels,null));
   java.nio.ByteBuffer buffer=java.nio.ByteBuffer.wrap(data).order(java.nio.ByteOrder.LITTLE_ENDIAN);
   int[] samples=new int[data.length/width];
   for(int i=0;i<samples.length;i++){
@@ -91,6 +92,7 @@ public final class OriginalPacketAudio {
  private static OriginalFlac.Audio integer(MatroskaDemuxer.Track t,byte[] data,boolean big,int valid){
   if(t.bitDepth==8){if(data.length%t.channels!=0)throw new IllegalArgumentException("Partial 8-bit audio frame");return pcm16(t,OriginalAudioDecoder.pcm(data,8,false));}
   int n=t.bitDepth/8;if(data.length%(n*t.channels)!=0)throw new IllegalArgumentException("Partial PCM frame");
+  if(OriginalHevcNativeMath.audioActive()&&t.bitDepth==16&&valid==16)return pcm16(t,OriginalAudioDecoder.pcm(data,16,big));
   int padding=t.bitDepth-valid,mask=(1<<padding)-1;
   int[] samples=new int[data.length/n];for(int i=0;i<samples.length;i++){int v=0;for(int j=0;j<n;j++)v=(v<<8)|(data[i*n+(big?j:n-1-j)]&255);int shift=32-t.bitDepth;v=(v<<shift)>>shift;
    if((v&mask)!=0)throw new IllegalArgumentException("Nonzero valid-bit PCM padding");samples[i]=v>>padding;}

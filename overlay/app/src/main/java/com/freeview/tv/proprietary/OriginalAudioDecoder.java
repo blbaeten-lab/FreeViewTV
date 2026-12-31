@@ -10,12 +10,14 @@ public final class OriginalAudioDecoder {
     public static short[] pcm(byte[] data, int bits, boolean bigEndian) {
         check(data); if(bits != 8 && bits != 16 && bits != 24 && bits != 32) throw new IllegalArgumentException("unsupported PCM depth");
         int n=bits/8; if(data.length%n!=0) throw new IllegalArgumentException("partial sample");
+        if(OriginalHevcNativeMath.audioActive())return OriginalHevcNativeMath.audio(data,0,bits,bigEndian?1:0,null);
         short[] out=new short[data.length/n];
         for(int i=0;i<out.length;i++) { int v=0; for(int j=0;j<n;j++) v=(v<<8)|(data[i*n+(bigEndian?j:n-1-j)]&255); out[i]=(short)(bits==8?(v-128)<<8: v >>> (bits-16)); }
         return out;
     }
     public static short[] g711(byte[] data, boolean alaw) {
-        check(data); short[] out=new short[data.length];
+        check(data); if(OriginalHevcNativeMath.audioActive())return OriginalHevcNativeMath.audio(data,1,alaw?1:0,0,null);
+        short[] out=new short[data.length];
         for(int i=0;i<data.length;i++) { int u=data[i]&255, t;
             if(alaw){u^=0x55; int s=(u>>4)&7; t=(u&15)<<4; t+=s==0?8:264; if(s>1)t<<=s-1; out[i]=(short)((u&128)!=0?t:-t);}
             else {u^=255; t=(((u&15)<<3)+132)<<((u>>4)&7); out[i]=(short)((u&128)!=0?132-t:t-132);}
@@ -28,6 +30,7 @@ public final class OriginalAudioDecoder {
     static short[] imaAcm(byte[] block,int channels){return imaWav(block,channels,true);}
     private static short[] imaWav(byte[] block,int channels,boolean multiply) {
         check(block); if(channels<1||channels>2||block.length<4*channels||(block.length-4*channels)%(4*channels)!=0) throw new IllegalArgumentException("invalid IMA block");
+        if(OriginalHevcNativeMath.audioActive())return OriginalHevcNativeMath.audio(block,2,channels,multiply?1:0,null);
         int frames=1+(block.length-4*channels)*2/channels; short[] out=new short[frames*channels]; int[] p=new int[channels], idx=new int[channels];
         for(int c=0;c<channels;c++){int off=c*4;p[c]=(short)((block[off]&255)|((block[off+1]&255)<<8));idx[c]=block[off+2]&255;if(idx[c]>88||block[off+3]!=0)throw new IllegalArgumentException("invalid IMA header");out[c]=(short)p[c];}
         int frame=1; for(int off=4*channels;off<block.length;off+=4*channels,frame+=8) for(int c=0;c<channels;c++) for(int j=0;j<8;j++){
@@ -39,6 +42,12 @@ public final class OriginalAudioDecoder {
     /** Microsoft ADPCM, one complete WAV block with the file's coefficient table. */
     public static short[] msAdpcm(byte[] block,int channels,int[][] coefficients) {
         check(block); if(channels<1||channels>2||block.length<7*channels||coefficients==null||coefficients.length<1||coefficients.length>256)throw new IllegalArgumentException("invalid MS ADPCM block");
+        if(OriginalHevcNativeMath.audioActive()){
+            // Java rejects only selected predictor rows; preserve that contract.
+            int[] flat=new int[coefficients.length*2];
+            for(int c=0;c<channels;c++){int ix=block[c]&255;if(ix>=coefficients.length||coefficients[ix]==null||coefficients[ix].length!=2)throw new IllegalArgumentException("predictor");flat[2*ix]=coefficients[ix][0];flat[2*ix+1]=coefficients[ix][1];}
+            return OriginalHevcNativeMath.audio(block,3,channels,0,flat);
+        }
         final int[] adaptation={230,230,230,230,307,409,512,614,768,614,512,409,307,230,230,230};
         int frames=2+(block.length-7*channels)*2/channels; short[] out=new short[frames*channels];
         int[] delta=new int[channels],s1=new int[channels],s2=new int[channels],a=new int[channels],b=new int[channels];

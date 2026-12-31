@@ -13,7 +13,7 @@ final class OriginalHevcNativeMath{
     int[] c=new int[n*n];c[0]=137;c[n*n-1]=-89;
     if(!Arrays.equals(OriginalHevcReconstruction.inverseJava(c,n,d,false),inverseNative(c,n,d,false)))return false;
    }
-   enabled.set(new long[15]);return true;
+   enabled.set(new long[17]);return true;
   }catch(LinkageError|RuntimeException e){return false;}
  }
  static void disable(){enabled.remove();}
@@ -94,6 +94,19 @@ final class OriginalHevcNativeMath{
  }
  static byte[] ts(byte[] media){long[] c=enabled.get();if(c==null||c[14]!=1)throw new IllegalStateException("native TS not enabled");byte[] result=tsNative(media);c[13]++;return result;}
  private static native byte[] tsNative(byte[] media);
+ static boolean audioActive(){long[] c=enabled.get();return c!=null&&c[16]==1;}
+ static long audioCalls(){long[] c=enabled.get();return c==null?0:c[15];}
+ static boolean enableAudioForPrivateTest(){long[] c=enabled.get();if(c==null)return false;c[16]=0;
+  try{short[] a=audioNative(new byte[]{0,(byte)128,(byte)255},0,8,0,null);
+   short[] f=audioNative(new byte[]{0,0,0,63},4,32,1,null);
+   if(!Arrays.equals(a,new short[]{-32768,0,32512})||!Arrays.equals(f,new short[]{16384}))return false;c[16]=1;return true;
+  }catch(LinkageError|RuntimeException e){return false;}
+ }
+ static short[] audio(byte[] data,int op,int param,int extra,int[] coefficients){
+  long[] c=enabled.get();if(c==null||c[16]!=1)throw new IllegalStateException("native audio not enabled");
+  short[] result=audioNative(data,op,param,extra,coefficients);c[15]++;return result;
+ }
+ private static native short[] audioNative(byte[] data,int op,int param,int extra,int[] coefficients);
  private static native int[] colorNative(int[] y,int[] u,int[] v,int w,int h,int depth,boolean bt709);
  private static native int[] inverseNative(int[] input,int n,int depth,boolean dst);
 }

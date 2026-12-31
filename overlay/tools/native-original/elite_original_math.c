@@ -273,3 +273,52 @@ cleanup:
     if(bad){invalid(env,"native TS demux");return NULL;}
     return result;
 }
+
+// Explicit opt-in PCM16 conversion, with separate legacy WAV and Matroska IMA
+// rounding. Full-depth 24/32-bit and partial valid-bit PCM stay in Java.
+#include "elite_original_audio.h"
+_Static_assert(_Generic((jshort)0,int16_t:1,default:0),"JNI jshort and C int16_t must be compatible");
+JNIEXPORT jshortArray JNICALL Java_com_freeview_tv_proprietary_OriginalHevcNativeMath_audioNative
+ (JNIEnv *env,jclass cls,jbyteArray bytes,jint op,jint param,jint extra,jintArray coefficients){
+    (void)cls;
+    if(bytes==NULL){invalid(env,"native PCM input");return NULL;}
+    jsize n=(*env)->GetArrayLength(env,bytes);
+    if(n<0||n>4*1024*1024){invalid(env,"native PCM size");return NULL;}
+    size_t cap=0,rows=0;int32_t coef[512];
+    switch(op){
+    case 0:
+        if((param!=8&&param!=16&&param!=24&&param!=32)||(extra!=0&&extra!=1)||n%(param/8)!=0){invalid(env,"native PCM geometry");return NULL;}
+        cap=(size_t)n/(unsigned)(param/8);break;
+    case 1:
+        if(param!=0&&param!=1){invalid(env,"native G711 mode");return NULL;}cap=(size_t)n;break;
+    case 2:
+        if(param<1||param>2||(extra!=0&&extra!=1)||n<4*param||(n-4*param)%(4*param)!=0){invalid(env,"native IMA geometry");return NULL;}
+        cap=(size_t)param+(size_t)(n-4*param)*2;break;
+    case 3:
+        if(param<1||param>2||n<7*param||coefficients==NULL){invalid(env,"native MS ADPCM geometry");return NULL;}
+        {jsize cn=(*env)->GetArrayLength(env,coefficients);if(cn<2||cn>512||cn%2!=0){invalid(env,"native MS ADPCM coefficients");return NULL;}
+         rows=(size_t)cn/2;(*env)->GetIntArrayRegion(env,coefficients,0,cn,coef);if((*env)->ExceptionCheck(env))return NULL;}
+        cap=(size_t)(2*param)+(size_t)(n-7*param)*2;break;
+    case 4:
+        if((param!=32&&param!=64)||extra<1||extra>8||n<1||n%((param/8)*extra)!=0){invalid(env,"native float PCM geometry");return NULL;}
+        cap=(size_t)n/(unsigned)(param/8);break;
+    default:invalid(env,"native PCM operation");return NULL;
+    }
+    if(cap>8U*1024U*1024U){invalid(env,"native PCM output bound");return NULL;}
+    int16_t *out=malloc((cap?cap:1)*sizeof(*out));if(out==NULL){jclass e=(*env)->FindClass(env,"java/lang/OutOfMemoryError");if(e!=NULL)(*env)->ThrowNew(env,e,"native PCM output");return NULL;}
+    jbyte *p=NULL;uint8_t empty=0;const uint8_t *data=&empty;
+    if(n!=0){p=(*env)->GetByteArrayElements(env,bytes,NULL);if(p==NULL){free(out);return NULL;}data=(const uint8_t *)p;}
+    size_t count=0;int rc;
+    switch(op){
+    case 0:rc=elite_audio_pcm(data,(size_t)n,(uint32_t)param,(uint32_t)extra,out,cap,&count);break;
+    case 1:rc=elite_audio_g711(data,(size_t)n,(uint32_t)param,out,cap,&count);break;
+    case 2:rc=elite_audio_ima(data,(size_t)n,(uint32_t)param,(uint32_t)extra,out,cap,&count);break;
+    case 3:rc=elite_audio_ms(data,(size_t)n,(uint32_t)param,coef,rows,out,cap,&count);break;
+    default:rc=elite_audio_float(data,(size_t)n,(uint32_t)param,(uint32_t)extra,out,cap,&count);break;
+    }
+    if(p!=NULL)(*env)->ReleaseByteArrayElements(env,bytes,p,JNI_ABORT);
+    if(rc!=ELITE_AUDIO_OK||count!=cap){free(out);invalid(env,"native PCM malformed packet");return NULL;}
+    jshortArray result=(*env)->NewShortArray(env,(jsize)count);
+    if(result!=NULL&&count!=0)(*env)->SetShortArrayRegion(env,result,0,(jsize)count,out);
+    free(out);return result;
+}
