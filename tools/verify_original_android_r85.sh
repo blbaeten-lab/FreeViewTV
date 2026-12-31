@@ -50,7 +50,9 @@ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --e
 grep -F 'Status: ok' "$E/start.txt"
 complete(){
  local label="$1" run="$2" kind="${3:-Playback}" pics="${4:-4}" frames="${5:-38400}" geometry="${6:-}"
- for n in $(seq 1 12);do
+ local attempts=12
+ if [[ "$label" == fullhd-b-* ]];then attempts=28;fi
+ for n in $(seq 1 "$attempts");do
   adb shell uiautomator dump /sdcard/original.xml >/dev/null 2>&1 || true
   adb pull /sdcard/original.xml "$E/$label.xml" >/dev/null 2>&1 || true
   if grep -Fq "$kind complete • $pics pictures • $frames audio frames • Run $run" "$E/$label.xml";then break;fi
@@ -70,6 +72,8 @@ complete(){
   temporal-10|temporal-10-replay|temporal-hls-10|temporal-hls-10-replay) expected=c24b293b56434db37c5ec756be88188d14cbae5ce1172be237e2787f184699de ;;
   combined-8|combined-8-replay|combined-hls-8|combined-hls-8-replay) expected=0911e6bcc499196e20063b68ed9f38b9d037d50a229f1676f9ac74a075e21372 ;;
   combined-10|combined-10-replay|combined-hls-10|combined-hls-10-replay) expected=8c8a7363c00335754203955ff0bb404e649eb0989e4aaf695781d3475b6842f8 ;;
+  fullhd-b-mkv-8|fullhd-b-mkv-8-replay|fullhd-b-hls-8|fullhd-b-hls-8-replay) expected=006512784b228227b4f0453f27847a0ea20c43eece1e147df9dc6b96fc60a2a3 ;;
+  fullhd-b-mkv-10|fullhd-b-mkv-10-replay|fullhd-b-hls-10|fullhd-b-hls-10-replay) expected=96e0aadeb86de687ad2330694162b13132af135708a5da610f7b396a57b9ae13 ;;
   poc-wrap-mkv-8|poc-wrap-mkv-8-replay|poc-wrap-hls-8|poc-wrap-hls-8-replay) expected=5b588f29ea43f9646db6cd07f65f4e122f65896c5a2b3ab155d972da70296926 ;;
   poc-wrap-mkv-10|poc-wrap-mkv-10-replay|poc-wrap-hls-10|poc-wrap-hls-10-replay) expected=57383a80288136e7bdab7818564454e8b56e0f6dff20200b575714bded7964d7 ;;
   b-reorder-mkv-8|b-reorder-mkv-8-replay) expected=9f2acedc5f65a0cfccdb53a00b6b081a0a00107d5b88eddb7013947777f1cb43 ;;
@@ -282,4 +286,19 @@ for depth in 8 10; do
  restart "poc-wrap-hls-$depth"
  complete "poc-wrap-hls-$depth-replay" 2 'Live demo' 23 222208 64x64
 done
-echo 'Exact R145 Android original low-res/full-HD/multi-GOP and complex/actual moving, multi-reference, weighted, temporal and combined P / reordered B Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'
+# Four actual full-HD B frames per depth with exact wide Bitmap readback.
+for depth in 8 10; do
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hevc_trial true --ez original_fullhd_demo true --ei original_fullhd_b_depth "$depth" | tee "$E/start-fullhd-b-mkv-$depth.txt"
+ grep -F 'Status: ok' "$E/start-fullhd-b-mkv-$depth.txt"
+ complete "fullhd-b-mkv-$depth" 1 Playback 4 38400 1920x1080
+ restart "fullhd-b-mkv-$depth"
+ complete "fullhd-b-mkv-$depth-replay" 2 Playback 4 38400 1920x1080
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true --ez original_fullhd_demo true --ei original_fullhd_b_depth "$depth" | tee "$E/start-fullhd-b-hls-$depth.txt"
+ grep -F 'Status: ok' "$E/start-fullhd-b-hls-$depth.txt"
+ complete "fullhd-b-hls-$depth" 1 'Live demo' 4 39936 1920x1080
+ restart "fullhd-b-hls-$depth"
+ complete "fullhd-b-hls-$depth-replay" 2 'Live demo' 4 39936 1920x1080
+done
+echo 'Exact R146 Android original low-res/full-HD/multi-GOP and complex/actual moving, multi-reference, weighted, temporal and combined P / reordered B Main/Main10 finite and HLS counts, geometry, ordered bitmap readback and replay passed; no provider or realtime acceptance.'

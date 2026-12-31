@@ -14,8 +14,8 @@ import java.io.*;
 /** Explicit local-file or range-capable HTTP experiment. Platform APIs are output sinks only, not decoders. */
 public final class OriginalOutputActivity extends Activity {
  private static final long LIMIT=64L*1024*1024;
- public static final String EXPERIMENT_HEVC="original_hevc_trial",EXPERIMENT_HLS_DEMO="original_hls_demo",EXPERIMENT_FULL_HD_DEMO="original_fullhd_demo",EXPERIMENT_MULTI_GOP_DEMO="original_multigop_demo",EXPERIMENT_COMPLEX_DEMO="original_complex_demo",EXPERIMENT_MOVING_DEMO="original_moving_demo",EXPERIMENT_MULTIREF_DEMO="original_multiref_demo",EXPERIMENT_WEIGHTED_DEMO="original_weighted_demo",EXPERIMENT_TEMPORAL_DEMO="original_temporal_demo",EXPERIMENT_COMBINED_DEMO="original_combined_demo",EXPERIMENT_B_REORDER_DEMO="original_b_reorder_demo",EXPERIMENT_POC_WRAP_DEMO="original_poc_wrap_demo";
- private boolean hevc,hlsDemo,fullHdDemo,multiGopDemo,movingDemo,multiRefDemo,weightedDemo,temporalDemo,combinedDemo,bReorderDemo,pocWrapDemo; private int complexDepth;
+ public static final String EXPERIMENT_HEVC="original_hevc_trial",EXPERIMENT_HLS_DEMO="original_hls_demo",EXPERIMENT_FULL_HD_DEMO="original_fullhd_demo",EXPERIMENT_MULTI_GOP_DEMO="original_multigop_demo",EXPERIMENT_COMPLEX_DEMO="original_complex_demo",EXPERIMENT_MOVING_DEMO="original_moving_demo",EXPERIMENT_MULTIREF_DEMO="original_multiref_demo",EXPERIMENT_WEIGHTED_DEMO="original_weighted_demo",EXPERIMENT_TEMPORAL_DEMO="original_temporal_demo",EXPERIMENT_COMBINED_DEMO="original_combined_demo",EXPERIMENT_B_REORDER_DEMO="original_b_reorder_demo",EXPERIMENT_POC_WRAP_DEMO="original_poc_wrap_demo",EXPERIMENT_FULL_HD_B_DEPTH="original_fullhd_b_depth";
+ private boolean hevc,hlsDemo,fullHdDemo,multiGopDemo,movingDemo,multiRefDemo,weightedDemo,temporalDemo,combinedDemo,bReorderDemo,pocWrapDemo; private int complexDepth,wideBDepth;
  private volatile java.util.concurrent.atomic.AtomicLong rendered=new java.util.concurrent.atomic.AtomicLong();
  private volatile boolean stop,paused;
  private volatile MediaInput activeInput;
@@ -30,7 +30,7 @@ public final class OriginalOutputActivity extends Activity {
  private static long now(){return SystemClock.elapsedRealtimeNanos()/1000;}
  @Override public void onCreate(Bundle state){super.onCreate(state);
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-  hevc=getIntent().getBooleanExtra(EXPERIMENT_HEVC,false);hlsDemo=getIntent().getBooleanExtra(EXPERIMENT_HLS_DEMO,false);fullHdDemo=getIntent().getBooleanExtra(EXPERIMENT_FULL_HD_DEMO,false)&&getIntent().getData()==null;multiGopDemo=hlsDemo&&fullHdDemo&&getIntent().getBooleanExtra(EXPERIMENT_MULTI_GOP_DEMO,false);
+  hevc=getIntent().getBooleanExtra(EXPERIMENT_HEVC,false);hlsDemo=getIntent().getBooleanExtra(EXPERIMENT_HLS_DEMO,false);fullHdDemo=getIntent().getBooleanExtra(EXPERIMENT_FULL_HD_DEMO,false)&&getIntent().getData()==null;int wide=getIntent().getIntExtra(EXPERIMENT_FULL_HD_B_DEPTH,0);wideBDepth=(hevc||hlsDemo)&&fullHdDemo&&(wide==8||wide==10)?wide:0;multiGopDemo=hlsDemo&&fullHdDemo&&wideBDepth==0&&getIntent().getBooleanExtra(EXPERIMENT_MULTI_GOP_DEMO,false);
   int requestedDepth=getIntent().getIntExtra(EXPERIMENT_COMPLEX_DEMO,0);complexDepth=(hevc||hlsDemo)&&!fullHdDemo&&getIntent().getData()==null&&(requestedDepth==8||requestedDepth==10)?requestedDepth:0;movingDemo=complexDepth!=0&&getIntent().getBooleanExtra(EXPERIMENT_MOVING_DEMO,false);multiRefDemo=movingDemo&&getIntent().getBooleanExtra(EXPERIMENT_MULTIREF_DEMO,false);weightedDemo=multiRefDemo&&getIntent().getBooleanExtra(EXPERIMENT_WEIGHTED_DEMO,false);temporalDemo=multiRefDemo&&!weightedDemo&&getIntent().getBooleanExtra(EXPERIMENT_TEMPORAL_DEMO,false);combinedDemo=multiRefDemo&&!weightedDemo&&!temporalDemo&&getIntent().getBooleanExtra(EXPERIMENT_COMBINED_DEMO,false);bReorderDemo=(hevc||hlsDemo)&&multiRefDemo&&!weightedDemo&&!temporalDemo&&!combinedDemo&&getIntent().getBooleanExtra(EXPERIMENT_B_REORDER_DEMO,false);pocWrapDemo=bReorderDemo&&getIntent().getBooleanExtra(EXPERIMENT_POC_WRAP_DEMO,false);bitmapEvidence=newEvidence();
   LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xff000000);
   status=new TextView(this);status.setTextColor(0xffffffff);status.setText(hlsDemo?"Original HLS synthetic HEVC / AAC demonstration":hevc?"Original HEVC / FLAC experiment":"Original player • MJPEG / limited AVC + FLAC or PCM");root.addView(status);
@@ -53,7 +53,7 @@ public final class OriginalOutputActivity extends Activity {
   boolean remote=source!=null&&("https".equalsIgnoreCase(source.getScheme())||"http".equalsIgnoreCase(source.getScheme()));
   if(!remote){
   temp=File.createTempFile("elite-original-",".mkv",getCacheDir());
-  try(InputStream in=getIntent().getData()==null?getAssets().open(hevc?(complexDepth!=0?"original-hevc-"+(pocWrapDemo?"poc-wrap":bReorderDemo?"b-reorder":combinedDemo?"combined":temporalDemo?"temporal":weightedDemo?"weighted":multiRefDemo?"multiref":movingDemo?"moving":"complex")+complexDepth+"-demo.mkv":fullHdDemo?"original-hevc-fullhd-demo.mkv":"original-hevc-demo.mkv"):"original-demo.mkv"):getContentResolver().openInputStream(getIntent().getData());OutputStream out=new FileOutputStream(temp)){
+  try(InputStream in=getIntent().getData()==null?getAssets().open(hevc?(wideBDepth!=0?"original-hevc-fullhd-b"+wideBDepth+"-demo.mkv":complexDepth!=0?"original-hevc-"+(pocWrapDemo?"poc-wrap":bReorderDemo?"b-reorder":combinedDemo?"combined":temporalDemo?"temporal":weightedDemo?"weighted":multiRefDemo?"multiref":movingDemo?"moving":"complex")+complexDepth+"-demo.mkv":fullHdDemo?"original-hevc-fullhd-demo.mkv":"original-hevc-demo.mkv"):"original-demo.mkv"):getContentResolver().openInputStream(getIntent().getData());OutputStream out=new FileOutputStream(temp)){
    if(in==null)throw new IOException("No input");byte[] buf=new byte[65536];long total=0;int n;while(!stop&&(n=in.read(buf))!=-1){total+=n;if(total>LIMIT)throw new IOException("File limit 64 MiB");out.write(buf,0,n);}}
   }
   if(stop)return;
@@ -89,8 +89,8 @@ public final class OriginalOutputActivity extends Activity {
  private String geometryLabel(){
   long geometry=displayedGeometry;return (fullHdDemo||complexDepth!=0)?" • "+(geometry>>>32)+"x"+(geometry&0xffffffffL):"";
  }
- private OriginalBitmapEvidence newEvidence(){return new OriginalBitmapEvidence(pocWrapDemo?23:bReorderDemo?(hlsDemo?9:(positionUs>=1800000L?9:18)):multiRefDemo?6:3);}
- private String evidenceLabel(){return movingDemo?" • Bitmap SHA256 "+bitmapEvidence.digest():"";}
+ private OriginalBitmapEvidence newEvidence(){return wideBDepth!=0?new OriginalBitmapEvidence(4,1920,1080):new OriginalBitmapEvidence(pocWrapDemo?23:bReorderDemo?(hlsDemo?9:(positionUs>=1800000L?9:18)):multiRefDemo?6:3);}
+ private String evidenceLabel(){return (movingDemo||wideBDepth!=0)?" • Bitmap SHA256 "+bitmapEvidence.digest():"";}
  private void presentVideo(OriginalMjpeg.Frame frame){
   if(stop)return;
   // Restricted new HEVC demos must report every submitted picture accurately.
@@ -101,14 +101,14 @@ public final class OriginalOutputActivity extends Activity {
   catch(InterruptedException e){Thread.currentThread().interrupt();throw new IllegalStateException("Video output interrupted",e);}
   if(!acquired){if(strict)throw new IllegalStateException("Video output stalled");return;}
   if(stop){pending.release();return;}
-  try{long frameGeneration=generation;var frameCounter=rendered;var evidence=bitmapEvidence;Bitmap b=Bitmap.createBitmap(frame.argb,frame.width,frame.height,Bitmap.Config.ARGB_8888);runOnUiThread(()->{try{if(stop||generation!=frameGeneration){b.recycle();return;}displayed=b;picture.setImageBitmap(b);displayedGeometry=((long)frame.width<<32)|(frame.height&0xffffffffL);if(movingDemo){if(b.getWidth()!=64||b.getHeight()!=64)throw new IllegalArgumentException("unexpected evidence geometry");int[] readback=new int[4096];b.getPixels(readback,0,64,0,0,64,64);evidence.append(readback);}frameCounter.incrementAndGet();}finally{pending.release();}});}
+  try{long frameGeneration=generation;var frameCounter=rendered;var evidence=bitmapEvidence;Bitmap b=Bitmap.createBitmap(frame.argb,frame.width,frame.height,Bitmap.Config.ARGB_8888);runOnUiThread(()->{try{if(stop||generation!=frameGeneration){b.recycle();return;}displayed=b;picture.setImageBitmap(b);displayedGeometry=((long)frame.width<<32)|(frame.height&0xffffffffL);if(movingDemo||wideBDepth!=0){int w=wideBDepth!=0?1920:64,h=wideBDepth!=0?1080:64;if(b.getWidth()!=w||b.getHeight()!=h)throw new IllegalArgumentException("unexpected evidence geometry");int[] readback=new int[w*h];b.getPixels(readback,0,w,0,0,w,h);evidence.append(readback);}frameCounter.incrementAndGet();}finally{pending.release();}});}
   catch(RuntimeException e){pending.release();throw e;}
  }
  /** The HLS demonstration ONLY accepts the pinned bundled synthetic segments.
   * This is not a general AAC decoder or an alternate provider playback route. */
  private void runLiveDemo(){
   AudioTrack[] track={null};int[] cfg={0,0};long[] submitted={0},origin={0};
-  try(InputStream first=getAssets().open(complexDepth!=0?"original-hls-"+(pocWrapDemo?"poc-wrap":bReorderDemo?"b-reorder":combinedDemo?"combined":temporalDemo?"temporal":weightedDemo?"weighted":multiRefDemo?"multiref":movingDemo?"moving":"complex")+complexDepth+".ts":multiGopDemo?"original-hls-fullhd-multigop.ts":fullHdDemo?"original-hls-fullhd-0.ts":"original-hls-0.ts");InputStream second=multiGopDemo||complexDepth!=0?null:getAssets().open(fullHdDemo?"original-hls-fullhd-1.ts":"original-hls-1.ts");var demo=new OriginalSyntheticHlsDemo(first,second,fullHdDemo,multiGopDemo,complexDepth,movingDemo,multiRefDemo,weightedDemo,temporalDemo,combinedDemo,bReorderDemo,pocWrapDemo)){
+  try(InputStream first=getAssets().open(wideBDepth!=0?"original-hls-fullhd-b"+wideBDepth+".ts":complexDepth!=0?"original-hls-"+(pocWrapDemo?"poc-wrap":bReorderDemo?"b-reorder":combinedDemo?"combined":temporalDemo?"temporal":weightedDemo?"weighted":multiRefDemo?"multiref":movingDemo?"moving":"complex")+complexDepth+".ts":multiGopDemo?"original-hls-fullhd-multigop.ts":fullHdDemo?"original-hls-fullhd-0.ts":"original-hls-0.ts");InputStream second=multiGopDemo||complexDepth!=0||wideBDepth!=0?null:getAssets().open(fullHdDemo?"original-hls-fullhd-1.ts":"original-hls-1.ts");var demo=new OriginalSyntheticHlsDemo(first,second,fullHdDemo,multiGopDemo,complexDepth,movingDemo,multiRefDemo,weightedDemo,temporalDemo,combinedDemo,bReorderDemo,pocWrapDemo,wideBDepth)){
    var p=new OriginalLivePresentation(now(),fullHdDemo?64L*1024*1024:2L*1024*1024,false);
    OriginalLivePresentation.Sink sink=new OriginalLivePresentation.Sink(){
     public void discontinuity(long pts){

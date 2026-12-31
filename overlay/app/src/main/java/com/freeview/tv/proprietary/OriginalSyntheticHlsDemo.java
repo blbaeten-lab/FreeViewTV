@@ -21,10 +21,11 @@ final class OriginalSyntheticHlsDemo implements Closeable {
     private static final String COMBINED8="df8e141f81b2587216ce13b8c853e7708ab3321580a8484d9f124af5427b0188",COMBINED10="2ead1501f50ac3f510fa0893224ba77625b1c5c49427a581c621a40e36a60a91";
     private static final String B_REORDER8="a5881aa1636ead3ad950398202ee4837fcccd78497929201dc1eb3856922e56a",B_REORDER10="d28a3cc59f11a27000d0bfc6447d16e1c556e094210007e8dc964cab1abbc7e3";
     private static final String POC_WRAP8="2797fa8ace1441876a9c5afc08f72c9eb06a3ea626b3db1454b7cd01ad6d7c7a",POC_WRAP10="957c6a28f446ce49167e6c340c0ffe1ddfab7968694bc3fb1ffc392df12b92a5";
+    private static final String WIDE_B8="de830cdf7c91610c58eebd4a30f638dfafc971795211f3e9961d18d94de116e9",WIDE_B10="c73809523916b404fdf5b992498771f7413ff0eab798873d9712eccd5d1b71c1";
     private static final String BOOK="5517035d29cc2b88ecd94e3483049cf21896a3dfe32c56dfb3b153295e276c64";
     private static final byte[] PLAYLIST=("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:20\n#EXTINF:0.8,\na.ts\n#EXTINF:0.8,\nb.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII);
     private final byte[] a,b,playlist;
-    private final boolean fullHD,multiGop,pocWrap; private final int complexDepth; private final int complexFrames;
+    private final boolean fullHD,multiGop,pocWrap; private final int complexDepth,wideDepth; private final int complexFrames;
     private final ServerSocket server;
     private final Thread thread;
     private volatile boolean closed;
@@ -56,6 +57,11 @@ final class OriginalSyntheticHlsDemo implements Closeable {
         this(first,second,fullHD,multiGop,complexDepth,moving,multiRef,weighted,temporal,combined,bReorder,false);
     }
     OriginalSyntheticHlsDemo(InputStream first,InputStream second,boolean fullHD,boolean multiGop,int complexDepth,boolean moving,boolean multiRef,boolean weighted,boolean temporal,boolean combined,boolean bReorder,boolean pocWrap)throws IOException{
+        this(first,second,fullHD,multiGop,complexDepth,moving,multiRef,weighted,temporal,combined,bReorder,pocWrap,0);
+    }
+    OriginalSyntheticHlsDemo(InputStream first,InputStream second,boolean fullHD,boolean multiGop,int complexDepth,boolean moving,boolean multiRef,boolean weighted,boolean temporal,boolean combined,boolean bReorder,boolean pocWrap,int wideDepth)throws IOException{
+        if(wideDepth!=0&&((wideDepth!=8&&wideDepth!=10)||!fullHD||multiGop||complexDepth!=0||moving||multiRef||weighted||temporal||combined||bReorder||pocWrap||second!=null))throw new IOException("invalid wide B demo profile");
+        this.wideDepth=wideDepth;
         if(pocWrap&&!bReorder)throw new IOException("invalid POC wrap demo profile");
         this.pocWrap=pocWrap;
         if(bReorder&&(!multiRef||weighted||temporal||combined))throw new IOException("invalid B reorder demo profile");
@@ -68,8 +74,8 @@ final class OriginalSyntheticHlsDemo implements Closeable {
         if(complexDepth!=0&&(complexDepth!=8&&complexDepth!=10||fullHD||multiGop||second!=null))throw new IOException("invalid complex demo profile");
         this.complexDepth=complexDepth;
         if(multiGop&&(!fullHD||second!=null))throw new IOException("invalid multi-GOP demo profile");
-        this.fullHD=fullHD;this.multiGop=multiGop;a=verified(first,complexDepth==8?(pocWrap?POC_WRAP8:bReorder?B_REORDER8:combined?COMBINED8:temporal?TEMPORAL8:weighted?WEIGHTED8:multiRef?MULTIREF8:moving?MOVING8:COMPLEX8):complexDepth==10?(pocWrap?POC_WRAP10:bReorder?B_REORDER10:combined?COMBINED10:temporal?TEMPORAL10:weighted?WEIGHTED10:multiRef?MULTIREF10:moving?MOVING10:COMPLEX10):multiGop?HD_MULTI:fullHD?HD_A:A,pocWrap?98304:65536);b=multiGop||complexDepth!=0?null:verified(second,fullHD?HD_B:B);
-        playlist=pocWrap?("#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:4.6,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):bReorder?("#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:1.8,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):multiRef?("#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:1.2,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):complexDepth!=0?("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:0.6,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):multiGop?("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:0.8,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):fullHD?new String(PLAYLIST,StandardCharsets.US_ASCII).replace("0.8","0.4").getBytes(StandardCharsets.US_ASCII):PLAYLIST;
+        this.fullHD=fullHD;this.multiGop=multiGop;a=verified(first,wideDepth!=0?(wideDepth==8?WIDE_B8:WIDE_B10):complexDepth==8?(pocWrap?POC_WRAP8:bReorder?B_REORDER8:combined?COMBINED8:temporal?TEMPORAL8:weighted?WEIGHTED8:multiRef?MULTIREF8:moving?MOVING8:COMPLEX8):complexDepth==10?(pocWrap?POC_WRAP10:bReorder?B_REORDER10:combined?COMBINED10:temporal?TEMPORAL10:weighted?WEIGHTED10:multiRef?MULTIREF10:moving?MOVING10:COMPLEX10):multiGop?HD_MULTI:fullHD?HD_A:A,wideDepth!=0?262144:pocWrap?98304:65536);b=multiGop||complexDepth!=0||wideDepth!=0?null:verified(second,fullHD?HD_B:B);
+        playlist=wideDepth!=0?("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:0.8,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):pocWrap?("#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:4.6,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):bReorder?("#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:1.8,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):multiRef?("#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:1.2,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):complexDepth!=0?("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:0.6,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):multiGop?("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:0.8,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):fullHD?new String(PLAYLIST,StandardCharsets.US_ASCII).replace("0.8","0.4").getBytes(StandardCharsets.US_ASCII):PLAYLIST;
         server=new ServerSocket();server.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"),0),4);
         thread=new Thread(this::serve,"EliteOriginalDemoLoopback");thread.setDaemon(true);thread.start();
     }
@@ -95,9 +101,14 @@ final class OriginalSyntheticHlsDemo implements Closeable {
     }
     List<OriginalLiveHevcAv.Batch> decode(long now)throws IOException{
         if(closed)throw new IOException("Demo closed");
-        try(var source=multiGop?OriginalLiveHevcAv.checkpointedMultiGop(1,65536,now,zeroSpectrumBooks()):OriginalLiveHevcAv.checkpointed(1,pocWrap?98304:65536,now,zeroSpectrumBooks())){
+        try(var source=multiGop?OriginalLiveHevcAv.checkpointedMultiGop(1,65536,now,zeroSpectrumBooks()):OriginalLiveHevcAv.checkpointed(1,wideDepth!=0?262144:pocWrap?98304:65536,now,zeroSpectrumBooks())){
             source.source(0,URI.create("http://127.0.0.1:"+server.getLocalPort()+"/playlist"),now);source.refresh(0);
             var x=source.next(0);
+            if(wideDepth!=0){
+                if(x==null||x.video().video().size()!=4||source.next(0)!=null)throw new IOException("Unexpected wide B demo");
+                for(var f:x.video().video())if(f.frame().width!=1920||f.frame().height!=1080||f.frame().depth!=wideDepth)throw new IOException("Unexpected wide B demo format");
+                return List.of(x);
+            }
             if(complexDepth!=0){
                 if(x==null||x.video().video().size()!=complexFrames||source.next(0)!=null)throw new IOException("Unexpected synthetic complex demo");
                 for(var frame:x.video().video())if(frame.frame().width!=64||frame.frame().height!=64||frame.frame().depth!=complexDepth)throw new IOException("Unexpected complex demo format");
