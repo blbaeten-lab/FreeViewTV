@@ -53,7 +53,7 @@ with zipfile.ZipFile(BASE) as original, zipfile.ZipFile(OUTPUT, "w", zipfile.ZIP
         else:
             result.writestr(entry, original.read(entry))
     for name, file in sorted(changes.items()):
-        if not name.startswith(("app/src/main/", "tests/", "tools/")):
+        if not name.startswith(("app/src/main/", "tests/", "tools/", "licensing-server/")):
             raise SystemExit("unexpected overlay path: " + name)
         # GitHub archives and local checkout mtimes differ. Normalize new entries
         # so the identical reviewed source produces identical ZIP bytes on the
