@@ -1,3 +1,4 @@
+import {createBillingPortalRelay} from './billing-portal-relay.mjs';
 import {createTrialCatalog} from './trial-catalog.mjs';
 import {readFileSync,lstatSync,realpathSync,constants,openSync,closeSync,fstatSync} from 'node:fs';
 import {createPrivateKey,createPublicKey,createHash} from 'node:crypto';
@@ -49,9 +50,15 @@ export function readConfig(env){
   }
   checkoutConfig={provider:createCheckoutRelay({endpoint:env.ELITE_CHECKOUT_ENDPOINT,secret:env.ELITE_CHECKOUT_SECRET}),prices,allowedOrigins:[origin.origin],...(trialCatalog?{trialCatalog}:{})};
  }
+ const portalFields=['ELITE_BILLING_PORTAL_ENDPOINT','ELITE_BILLING_PORTAL_SECRET','ELITE_BILLING_PORTAL_ORIGIN'];
+ let billingPortal;
+ if(portalFields.some(k=>env[k]!==undefined)){
+  if(!checkoutConfig?.trialCatalog||portalFields.some(k=>!env[k])||env.ELITE_BILLING_PORTAL_SECRET===env.ELITE_CHECKOUT_SECRET||env.ELITE_BILLING_PORTAL_SECRET===env.ELITE_SANDBOX_BILLING_SECRET)throw Error('Complete separate sandbox billing portal configuration required');
+  billingPortal=createBillingPortalRelay({endpoint:env.ELITE_BILLING_PORTAL_ENDPOINT,secret:env.ELITE_BILLING_PORTAL_SECRET,allowedOrigin:env.ELITE_BILLING_PORTAL_ORIGIN});
+ }
  const billingSecret=env.ELITE_SANDBOX_BILLING_SECRET;
  if(billingSecret!==undefined&&(!checkoutConfig||!/^[a-f0-9]{64}$/.test(billingSecret)||billingSecret===env.ELITE_CHECKOUT_SECRET||env.ELITE_SANDBOX_BILLING_ACK!=='test-data-only'))throw Error('Explicit separate sandbox billing secret and test-data acknowledgement required');
- return {db,key,port,maxDevices,expectedFingerprint,checkoutConfig,billingSecret,deliverChallenge:endpoint?createEmailDelivery({endpoint,secret}):undefined};
+ return {db,key,port,maxDevices,expectedFingerprint,checkoutConfig,billingSecret,billingPortal,deliverChallenge:endpoint?createEmailDelivery({endpoint,secret}):undefined};
 }
 function readSigningKey(c){
  const fd=openSync(c.key,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);let bytes;
@@ -71,7 +78,7 @@ export async function startStaging(env=process.env){
  const accounts=createAccounts({store,deliverChallenge:c.deliverChallenge});
  let cleanupHealthy=false;
  const purge=()=>{cleanupHealthy=false;store.purgeExpired(Math.floor(Date.now()/1000));cleanupHealthy=true;};purge();
- api=createAccountApi({accounts,issue,devices:billing,billingReceiver:c.billingSecret?createBillingReceiver({secret:Buffer.from(c.billingSecret,'hex'),billing:{record:event=>{if(event?.mode!=='sandbox')throw Error('Sandbox events only');return billing.record(event);}}}):undefined,checkout:c.checkoutConfig?createCheckout({accounts,...c.checkoutConfig,reuseMs:60000,reservationStore:store}):undefined,trialCatalog:c.checkoutConfig?.trialCatalog,checkoutStatus:c.checkoutConfig?(accountId)=>store.checkoutStatus({accountId,now:Date.now()}):undefined,readiness:()=>cleanupHealthy&&store.healthy()&&billing.healthy()});const address=await api.listen(c.port);
+ api=createAccountApi({accounts,issue,devices:billing,billingReceiver:c.billingSecret?createBillingReceiver({secret:Buffer.from(c.billingSecret,'hex'),billing:{record:event=>{if(event?.mode!=='sandbox')throw Error('Sandbox events only');return billing.record(event);}}}):undefined,checkout:c.checkoutConfig?createCheckout({accounts,...c.checkoutConfig,reuseMs:60000,reservationStore:store}):undefined,trialCatalog:c.checkoutConfig?.trialCatalog,billingPortal:c.billingPortal,checkoutStatus:c.checkoutConfig?(accountId)=>store.checkoutStatus({accountId,now:Date.now()}):undefined,readiness:()=>cleanupHealthy&&store.healthy()&&billing.healthy()});const address=await api.listen(c.port);
  timer=setInterval(()=>{try{purge();}catch{console.error('Session cleanup failed');}},60000);timer.unref();
  let stopped=false;
  return {address,async close(){if(stopped)return;stopped=true;clearInterval(timer);try{await api.close();}finally{try{billing.close();}finally{store.close();}}}};

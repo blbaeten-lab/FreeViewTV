@@ -210,3 +210,52 @@ still reports paymentEnabled=false. No card data is accepted or stored.
   Verify hosted eligibility, consent, exact renewal dates, cancellation,
   and webhook replay/duplicate handling using test-mode provider credentials
   before production. Never reuse this staging configuration for live charges.
+
+#### Optional sandbox cancellation and management portal
+
+For trial-mode private staging only, optionally configure all three of
+`ELITE_BILLING_PORTAL_ENDPOINT`, `ELITE_BILLING_PORTAL_SECRET`, and
+`ELITE_BILLING_PORTAL_ORIGIN` (canonical HTTPS origin). The portal secret must
+be separate from checkout and billing event secrets. Authenticated POST
+`/v1/manage-billing` with `{}` requests a hosted account-specific portal.
+The relay receives the server-authenticated account ID, sandbox mode, and
+purpose `manage_or_cancel_subscription`. It must verify the provider account
+mapping and provide a portal with an easy way to cancel; respond with
+`{"mode":"sandbox","cancelSubscriptionAvailable":true,"url":"https://configured-origin/..."}`.
+Untrusted origins, absent cancellation capability, and live mode are refused.
+The link itself does not revoke membership or prove cancellation. Only the
+provider-confirmed cancellation event may update entitlement state; sandbox
+provider integration remains required before setting up a live merchant.
+
+#### Authoritative sandbox trial membership phase
+
+The trusted sandbox billing adapter may send additional snapshot fields
+`phase`, `trialStartedAt`, `trialEndsAt` (epoch seconds), and boolean
+`autoRenew`. They are accepted only for sandbox events, not customer
+requests. A verified HMAC event with `phase:"TRIALING"`, subscription kind,
+`active:true`, `paidUntil:0`, a provider-confirmed start not in the future,
+and exactly 14 days between start and end grants access only until that
+provider-specified end. No local clock or checkout link activates a trial;
+the clock can only expire existing access. Trial dates cannot be reset by
+a later snapshot. The server distinguishes TRIALING, TRIAL_CANCELED
+(autoRenew:false with access until original end), and TRIAL_EXPIRED/TRIAL_ENDED
+(no access). Explicit `phase:"TRIAL_ENDED"`, inactive and autoRenew:false,
+ends access immediately. A signed subsequent `phase:"PAID"` snapshot
+with actual paidUntil is required after renewal; paid subscriptions canceled
+for next renewal remain accessible through their verified paid-through time
+and report CANCELED. Expiry never creates a payment or entitlement.
+
+Trial membership status reports paidUntil=0, trialStartedAt, trialEndsAt,
+autoRenew and phase separately. The existing signed installation license
+protocol retains compatibility by using the trial end exclusively as its
+access bound (not as evidence of payment); local refresh remains bounded by
+seven days and the entitlement end. Existing LEGACY rows remain unchanged
+through transactional migration of both ledger and state. Explicit phase
+state cannot be overwritten by newer legacy events; stale and replayed
+snapshots remain protected. Local repair/reconciliation includes the phase
+fields. Reports distinguish trial counts from paid subscriptions and renewal
+reminders exclude explicitly canceled paid subscriptions.
+
+The provider adapter must independently verify the actual trial, renewal,
+cancellation and account mapping before signing these snapshots. This remains
+test-only; no native provider, merchant, or live payment activation is included.

@@ -4,10 +4,10 @@ import {CheckoutInProgress} from './checkout.mjs';
 import {authenticatedIssuer} from './accounts.mjs';
 // Membership states must be internally consistent before purchase decisions.
 const validMembership = member => member && (member.active === true
-  ? ['LIFETIME','ACTIVE','EXPIRING'].includes(member.status)
-  : member.active === false && ['NONE','INACTIVE','EXPIRED'].includes(member.status));
+  ? ['LIFETIME','ACTIVE','EXPIRING','CANCELED','TRIALING','TRIAL_CANCELED'].includes(member.status)
+  : member.active === false && ['NONE','INACTIVE','EXPIRED','TRIAL_EXPIRED','TRIAL_ENDED'].includes(member.status));
 // Loopback service only; production requires a trusted HTTPS gateway and shared abuse controls.
-export function createAccountApi({accounts,issue,devices,checkout,checkoutStatus,trialCatalog,billingReceiver,readiness,maxConcurrent=4,requestsPerMinute=30,clock=Date.now}){
+export function createAccountApi({accounts,issue,devices,checkout,checkoutStatus,trialCatalog,billingPortal,billingReceiver,readiness,maxConcurrent=4,requestsPerMinute=30,clock=Date.now}){
   const activate=authenticatedIssuer(accounts,issue);
   let windowStart=clock(), used=0, active=0;
   const server=createServer({requestTimeout:10000,headersTimeout:5000,maxHeaderSize:8192},async(req,res)=>{
@@ -24,7 +24,7 @@ export function createAccountApi({accounts,issue,devices,checkout,checkoutStatus
     const path=req.url;
     const billingPath=path==='/internal/sandbox-billing';
     if(billingPath&&!billingReceiver)return send(404,{error:'not_found'});
-    if(!billingPath&&!['/v1/register','/v1/login','/v1/logout','/v1/logout-all','/v1/activate','/v1/request-verification','/v1/verify','/v1/request-reset','/v1/reset','/v1/devices','/v1/devices/release','/v1/membership','/v1/account-summary','/v1/checkout','/v1/purchase-status','/v1/checkout-offers'].includes(path))return send(404,{error:'not_found'});
+    if(!billingPath&&!['/v1/register','/v1/login','/v1/logout','/v1/logout-all','/v1/activate','/v1/request-verification','/v1/verify','/v1/request-reset','/v1/reset','/v1/devices','/v1/devices/release','/v1/membership','/v1/account-summary','/v1/checkout','/v1/purchase-status','/v1/checkout-offers','/v1/manage-billing'].includes(path))return send(404,{error:'not_found'});
     if(req.headers['content-type']?.split(';')[0].trim().toLowerCase()!=='application/json')return send(415,{error:'content_type'});
     active++;
     try{
@@ -56,6 +56,15 @@ export function createAccountApi({accounts,issue,devices,checkout,checkoutStatus
       if(path==='/v1/logout-all'){
         if(typeof accounts.logoutAll!=='function')return send(503,{error:'service_unavailable'});
         return await accounts.logoutAll(token)?send(200,{status:'signed_out_all'}):send(401,{error:'unauthorized'});
+      }
+      if(path==='/v1/manage-billing'){
+        if(Object.keys(body).length!==0)return send(400,{error:'invalid_body'});
+        const accountId=await accounts.authenticate(token);if(!accountId)return send(401,{error:'unauthorized'});
+        if(!billingPortal)return send(503,{error:'billing_portal_unavailable'});
+        const result=await billingPortal(accountId);
+        if(await accounts.authenticate(token)!==accountId)return send(401,{error:'unauthorized'});
+        if(!result||typeof result.url!=='string')return send(503,{error:'billing_portal_unavailable'});
+        return send(200,result);
       }
       if(path==='/v1/checkout-offers'){
         const accountId=await accounts.authenticate(token);if(!accountId)return send(401,{error:'unauthorized'});
