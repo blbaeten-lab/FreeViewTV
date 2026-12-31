@@ -1,0 +1,27 @@
+[
+  {
+    "path": "licensing-server/api.mjs",
+    "before": "f5423bf0406281de484e5c37b26df0c81b3256c77e282b4c72b625fd8484c882",
+    "after": "2e09922d0f71e4456c7247e6d0f4d0307032503463bed9b1e8b41bda0b5f03dd"
+  },
+  {
+    "path": "licensing-server/staging.mjs",
+    "before": "46c8e08989263772d266116dc0fd8afc889142227de1fc3bf038533b0528e02f",
+    "after": "06ce87a9892f60970b4178983a5ddbcfa46e28f68f5f981e2ec80251f9fbf0c6"
+  },
+  {
+    "path": "licensing-server/stripe-webhook.mjs",
+    "before": null,
+    "after": "c9a2b6bc00970bd5ace1ccff49aa309ba2a3987cd78c963342fcfb5904f6587e"
+  },
+  {
+    "path": "licensing-server/stripe-webhook.test.mjs",
+    "before": null,
+    "after": "b441d3ea8b668ba75a6dee1dcb5eb8e4175e469d6ded442ba94f6c5364ae5d7b"
+  },
+  {
+    "path": "licensing-server/stripe-reconciliation-preview.mjs",
+    "before": null,
+    "after": "ca9be9591b077b6ca4b1965aa7030991d9ed097fe85614eb081213fef8814dd3"
+  }
+]

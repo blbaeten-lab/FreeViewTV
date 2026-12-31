@@ -1,0 +1,437 @@
+--- a/licensing-server/api.mjs
++++ b/licensing-server/api.mjs
+@@ -1,3 +1,4 @@
++import {STRIPE_WEBHOOK_PATH,STRIPE_WEBHOOK_MAX_BYTES,StripeWebhookRejected} from './stripe-webhook.mjs';
+ import {TrialTermsRequired,validTrialPlan,publicReservationPlan} from './trial-catalog.mjs';
+ import {createServer} from 'node:http';
+ import {CheckoutInProgress} from './checkout.mjs';
+@@ -7,7 +8,7 @@
+   ? ['LIFETIME','ACTIVE','EXPIRING','CANCELED','TRIALING','TRIAL_CANCELED'].includes(member.status)
+   : member.active === false && ['NONE','INACTIVE','EXPIRED','TRIAL_EXPIRED','TRIAL_ENDED'].includes(member.status));
+ // Loopback service only; production requires a trusted HTTPS gateway and shared abuse controls.
+-export function createAccountApi({accounts,issue,devices,checkout,checkoutStatus,trialCatalog,billingPortal,billingReceiver,readiness,maxConcurrent=4,requestsPerMinute=30,clock=Date.now}){
++export function createAccountApi({accounts,issue,devices,checkout,checkoutStatus,trialCatalog,billingPortal,billingReceiver,stripeWebhookReceiver,readiness,maxConcurrent=4,requestsPerMinute=30,clock=Date.now}){
+   const activate=authenticatedIssuer(accounts,issue);
+   let windowStart=clock(), used=0, active=0;
+   const server=createServer({requestTimeout:10000,headersTimeout:5000,maxHeaderSize:8192},async(req,res)=>{
+@@ -23,13 +24,21 @@
+     if(req.method!=='POST')return send(405,{error:'method'});
+     const path=req.url;
+     const billingPath=path==='/internal/sandbox-billing';
++    const stripePath=path===STRIPE_WEBHOOK_PATH;
++    if(stripePath&&!stripeWebhookReceiver)return send(404,{error:'not_found'});
+     if(billingPath&&!billingReceiver)return send(404,{error:'not_found'});
+-    if(!billingPath&&!['/v1/register','/v1/login','/v1/logout','/v1/logout-all','/v1/activate','/v1/request-verification','/v1/verify','/v1/request-reset','/v1/reset','/v1/devices','/v1/devices/release','/v1/membership','/v1/account-summary','/v1/checkout','/v1/purchase-status','/v1/checkout-offers','/v1/manage-billing'].includes(path))return send(404,{error:'not_found'});
++    if(!billingPath&&!stripePath&&!['/v1/register','/v1/login','/v1/logout','/v1/logout-all','/v1/activate','/v1/request-verification','/v1/verify','/v1/request-reset','/v1/reset','/v1/devices','/v1/devices/release','/v1/membership','/v1/account-summary','/v1/checkout','/v1/purchase-status','/v1/checkout-offers','/v1/manage-billing'].includes(path))return send(404,{error:'not_found'});
+     if(req.headers['content-type']?.split(';')[0].trim().toLowerCase()!=='application/json')return send(415,{error:'content_type'});
+     active++;
+     try{
+       let size=0;const chunks=[];
+-      for await(const chunk of req){size+=chunk.length;if(size>(billingPath?16384:4096)){res.setHeader('Connection','close');send(413,{error:'too_large'});return;}chunks.push(chunk);}
++      for await(const chunk of req){size+=chunk.length;if(size>(stripePath?STRIPE_WEBHOOK_MAX_BYTES:billingPath?16384:4096)){res.setHeader('Connection','close');send(413,{error:'too_large'});return;}chunks.push(chunk);}
++      if(stripePath){
++        // Signature covers raw HTTP bytes; no JSON decoding or reserialization before verification.
++        try{const status=stripeWebhookReceiver({raw:Buffer.concat(chunks),signature:req.headers['stripe-signature']});
++         return send(200,{status});}
++        catch(error){return error instanceof StripeWebhookRejected?send(400,{error:'stripe_event_rejected'}):send(503,{error:'stripe_inbox_unavailable'});}
++      }
+       if(billingPath){
+         try{const applied=billingReceiver({raw:Buffer.concat(chunks),timestamp:req.headers['x-billing-timestamp'],signature:req.headers['x-billing-signature']});return send(200,{status:applied?'applied':'unchanged'});}catch{return send(400,{error:'billing_event_rejected'});}
+       }
+--- a/licensing-server/staging.mjs
++++ b/licensing-server/staging.mjs
+@@ -1,3 +1,4 @@
++import {createStripeVerifier,openStripeWebhookInbox,createStripeWebhookReceiver,validWebhookSecret} from './stripe-webhook.mjs';
+ import {createStripeSandbox} from './stripe-sandbox.mjs';
+ import {createBillingPortalRelay} from './billing-portal-relay.mjs';
+ import {createTrialCatalog} from './trial-catalog.mjs';
+@@ -67,7 +68,10 @@
+  }
+  const billingSecret=env.ELITE_SANDBOX_BILLING_SECRET;
+  if(billingSecret!==undefined&&(!checkoutConfig||!/^[a-f0-9]{64}$/.test(billingSecret)||billingSecret===env.ELITE_CHECKOUT_SECRET||env.ELITE_SANDBOX_BILLING_ACK!=='test-data-only'))throw Error('Explicit separate sandbox billing secret and test-data acknowledgement required');
+- return {db,key,port,maxDevices,expectedFingerprint,checkoutConfig,billingSecret,billingPortal,deliverChallenge:endpoint?createEmailDelivery({endpoint,secret}):undefined};
++ const webhookMode=env.ELITE_STRIPE_WEBHOOK_MODE,webhookSecret=env.ELITE_STRIPE_WEBHOOK_SECRET;
++ if((webhookMode!==undefined||webhookSecret!==undefined)&&(!stripeConfigured||webhookMode!=='test-data-only'||!validWebhookSecret(webhookSecret)||webhookSecret===env.ELITE_STRIPE_SECRET||webhookSecret===env.ELITE_MAIL_SECRET))throw Error('Explicit separate Stripe sandbox webhook configuration required');
++ const stripeVerify=webhookSecret?createStripeVerifier({mode:webhookMode,secret:webhookSecret}):undefined;
++ return {db,key,port,maxDevices,expectedFingerprint,checkoutConfig,billingSecret,billingPortal,stripeVerify,deliverChallenge:endpoint?createEmailDelivery({endpoint,secret}):undefined};
+ }
+ function readSigningKey(c){
+  const fd=openSync(c.key,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);let bytes;
+@@ -77,21 +81,22 @@
+ export function deploymentPreflight(env=process.env){
+  const c=readConfig(env),key=readSigningKey(c);
+  const fingerprint=signingFingerprint(key);
+- return {mode:'private-staging',listen:'127.0.0.1',port:c.port,maxDevices:c.maxDevices,mailConfigured:!!c.deliverChallenge,signingFingerprint:fingerprint,signingFingerprintPinned:!!c.expectedFingerprint,paymentEnabled:false,sandboxCheckoutConfigured:!!c.checkoutConfig,sandboxBillingConfigured:!!c.billingSecret};
++ return {mode:'private-staging',listen:'127.0.0.1',port:c.port,maxDevices:c.maxDevices,mailConfigured:!!c.deliverChallenge,signingFingerprint:fingerprint,signingFingerprintPinned:!!c.expectedFingerprint,paymentEnabled:false,sandboxCheckoutConfigured:!!c.checkoutConfig,sandboxBillingConfigured:!!c.billingSecret,...(c.stripeVerify?{stripeWebhookInboxConfigured:true,stripeWebhookEntitlementGrants:false}:{})};
+ }
+ export async function startStaging(env=process.env){
+- const c=readConfig(env);let store,billing,api,timer;const key=readSigningKey(c);
++ const c=readConfig(env);let store,billing,api,timer,stripeInbox;const key=readSigningKey(c);
+  try{
+  store=openAccountStore(c.db);billing=openBillingStore(c.db,{maxDevices:c.maxDevices});
++ if(c.stripeVerify)stripeInbox=openStripeWebhookInbox(c.db);
+  const issue=createIssuer({privateKey:key,lookup:billing.lookup.bind(billing)});
+  const accounts=createAccounts({store,deliverChallenge:c.deliverChallenge});
+  let cleanupHealthy=false;
+  const purge=()=>{cleanupHealthy=false;store.purgeExpired(Math.floor(Date.now()/1000));cleanupHealthy=true;};purge();
+- api=createAccountApi({accounts,issue,devices:billing,billingReceiver:c.billingSecret?createBillingReceiver({secret:Buffer.from(c.billingSecret,'hex'),billing:{record:event=>{if(event?.mode!=='sandbox')throw Error('Sandbox events only');return billing.record(event);}}}):undefined,checkout:c.checkoutConfig?createCheckout({accounts,...c.checkoutConfig,reuseMs:60000,reservationStore:store}):undefined,trialCatalog:c.checkoutConfig?.trialCatalog,billingPortal:c.billingPortal,checkoutStatus:c.checkoutConfig?(accountId)=>store.checkoutStatus({accountId,now:Date.now()}):undefined,readiness:()=>cleanupHealthy&&store.healthy()&&billing.healthy()});const address=await api.listen(c.port);
++ api=createAccountApi({accounts,issue,devices:billing,stripeWebhookReceiver:stripeInbox?createStripeWebhookReceiver({verify:c.stripeVerify,inbox:stripeInbox}):undefined,billingReceiver:c.billingSecret?createBillingReceiver({secret:Buffer.from(c.billingSecret,'hex'),billing:{record:event=>{if(event?.mode!=='sandbox')throw Error('Sandbox events only');return billing.record(event);}}}):undefined,checkout:c.checkoutConfig?createCheckout({accounts,...c.checkoutConfig,reuseMs:60000,reservationStore:store}):undefined,trialCatalog:c.checkoutConfig?.trialCatalog,billingPortal:c.billingPortal,checkoutStatus:c.checkoutConfig?(accountId)=>store.checkoutStatus({accountId,now:Date.now()}):undefined,readiness:()=>cleanupHealthy&&store.healthy()&&billing.healthy()&&(!stripeInbox||stripeInbox.healthy())});const address=await api.listen(c.port);
+  timer=setInterval(()=>{try{purge();}catch{console.error('Session cleanup failed');}},60000);timer.unref();
+  let stopped=false;
+- return {address,async close(){if(stopped)return;stopped=true;clearInterval(timer);try{await api.close();}finally{try{billing.close();}finally{store.close();}}}};
+- }catch(e){clearInterval(timer);if(api)try{await api.close();}catch{};try{billing?.close();}finally{store?.close();}throw e;}
++ return {address,async close(){if(stopped)return;stopped=true;clearInterval(timer);try{await api.close();}finally{try{stripeInbox?.close();}finally{try{billing.close();}finally{store.close();}}}}};
++ }catch(e){clearInterval(timer);if(api)try{await api.close();}catch{};try{stripeInbox?.close();}finally{try{billing?.close();}finally{store?.close();}}throw e;}
+ }
+ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  try{if(process.argv.includes('--check')){console.log(JSON.stringify(deploymentPreflight(),null,2));}else{const app=await startStaging();console.log(`Private staging API: http://127.0.0.1:${app.address.port}`);for(const sig of ['SIGTERM','SIGINT'])process.once(sig,()=>app.close().catch(()=>{process.exitCode=1;}));}}catch{console.error('Private staging startup failed; verify configuration and permissions.');process.exitCode=1;}
+--- /dev/null
++++ b/licensing-server/stripe-webhook.mjs
+@@ -0,0 +1,103 @@
++// Native Stripe snapshot webhook verification and durable receipt. Never grants membership.
++import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
++import {DatabaseSync} from 'node:sqlite';
++import {privateBillingPath} from './private-billing-path.mjs';
++export const STRIPE_WEBHOOK_PATH='/internal/stripe-sandbox-webhook';
++export const STRIPE_WEBHOOK_MAX_BYTES=131072;
++const EVENT_ID=/^evt_[A-Za-z0-9]{1,160}$/;
++const OBJECT_ID=/^[A-Za-z0-9_]{1,200}$/;
++const TYPE=/^[a-z][a-z0-9_.]{1,127}$/;
++const VERSION=/^\d{4}-\d{2}-\d{2}(?:\.[a-z][a-z0-9_-]{0,40})?$/;
++const INTERESTING=new Set([
++ 'checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','checkout.session.expired',
++ 'customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','customer.subscription.paused','customer.subscription.resumed','customer.subscription.trial_will_end',
++ 'invoice.paid','invoice.payment_failed','invoice.voided','invoice.marked_uncollectible',
++ 'payment_intent.succeeded','payment_intent.payment_failed','payment_intent.canceled',
++ 'charge.refunded','refund.created','refund.updated','refund.failed','charge.dispute.created','charge.dispute.updated','charge.dispute.closed',
++ 'customer.deleted','customer.updated'
++]);
++export class StripeWebhookRejected extends Error {constructor(){super('Stripe webhook rejected');}}
++const reject=()=>{throw new StripeWebhookRejected();};
++export function validWebhookSecret(value){return typeof value==='string'&&/^whsec_[A-Za-z0-9_-]{16,256}$/.test(value);}
++export function stripeEventIdentity(event){
++ if(!event||typeof event!=='object'||Array.isArray(event)||event.object!=='event'||event.livemode!==false||typeof event.id!=='string'||!EVENT_ID.test(event.id)||typeof event.type!=='string'||!TYPE.test(event.type)||!Number.isSafeInteger(event.created)||event.created<=0||event.created>999999999999||typeof event.api_version!=='string'||!VERSION.test(event.api_version)||event.account!=null||event.context!=null)reject();
++ const data=event.data?.object;
++ if(!data||typeof data!=='object'||Array.isArray(data)||typeof data.id!=='string'||!OBJECT_ID.test(data.id)||typeof data.object!=='string'||!TYPE.test(data.object)||(data.livemode!==undefined&&data.livemode!==false))reject();
++ // Reject mismatched resource families before queueing. Unknown types are safely ignored.
++ const expected=event.type.startsWith('checkout.session.')?'checkout.session':event.type.startsWith('customer.subscription.')?'subscription':event.type.startsWith('invoice.')?'invoice':event.type.startsWith('payment_intent.')?'payment_intent':event.type.startsWith('charge.dispute.')?'dispute':event.type.startsWith('charge.')?'charge':event.type.startsWith('refund.')?'refund':event.type.startsWith('customer.')?'customer':null;
++ if(INTERESTING.has(event.type)&&data.object!==expected)reject();
++ return {id:event.id,type:event.type,created:event.created,apiVersion:event.api_version,objectType:data.object,objectId:data.id,interesting:INTERESTING.has(event.type)};
++}
++export function createStripeVerifier({mode,secret,clock=()=>Math.floor(Date.now()/1000),toleranceSeconds=300}){
++ if(mode!=='test-data-only'||!validWebhookSecret(secret)||!Number.isSafeInteger(toleranceSeconds)||toleranceSeconds<1||toleranceSeconds>300)throw Error('Invalid Stripe sandbox webhook configuration');
++ return ({raw,signature})=>{
++  if(!Buffer.isBuffer(raw)||raw.length<1||raw.length>STRIPE_WEBHOOK_MAX_BYTES||typeof signature!=='string'||signature.length<1||signature.length>8192)reject();
++  const parts=signature.split(',');if(parts.length>64)reject();
++  let timestamp=null;const signatures=[];
++  for(const field of parts){
++   const i=field.indexOf('=');if(i<1)continue;
++   const name=field.slice(0,i).trim(),value=field.slice(i+1).trim();
++   if(name==='t'){if(timestamp!==null||! /^[1-9][0-9]{0,11}$/.test(value))reject();timestamp=value;}
++   if(name==='v1'&&/^[a-fA-F0-9]{64}$/.test(value))signatures.push(Buffer.from(value,'hex'));
++   // Ignore v0 and debug/unknown fields; they do not authenticate anything.
++  }
++  if(timestamp===null||signatures.length===0)reject();
++  const now=clock(),signedAt=Number(timestamp);
++  if(!Number.isSafeInteger(now)||now<=0||Math.abs(now-signedAt)>toleranceSeconds)reject();
++  const actual=createHmac('sha256',secret).update(timestamp+'.').update(raw).digest();
++  let match=0;for(const candidate of signatures)match|=Number(timingSafeEqual(actual,candidate));
++  if(!match)reject();
++  let event;try{event=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));}catch{reject();}
++  const identity=stripeEventIdentity(event);
++  if(identity.created>signedAt+toleranceSeconds)reject();
++  return Object.freeze({...identity,receivedAt:now,rawDigest:createHash('sha256').update(raw).digest('hex')});
++ };
++}
++// Same private database as account/billing stores. Persist minimal event identity only, never raw
++// event JSON (which may include customer details or client secrets). Retain event IDs for dedupe.
++export function openStripeWebhookInbox(input,{maxEvents=100000}={}){
++ if(!Number.isSafeInteger(maxEvents)||maxEvents<1||maxEvents>1000000)throw Error('Invalid webhook inbox capacity');
++ const db=new DatabaseSync(privateBillingPath(input));
++ try{
++  db.exec(`PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
++   CREATE TABLE IF NOT EXISTS stripe_webhook_inbox(
++    id TEXT PRIMARY KEY,type TEXT NOT NULL,created INTEGER NOT NULL,apiVersion TEXT NOT NULL,
++    objectType TEXT NOT NULL,objectId TEXT NOT NULL,receivedAt INTEGER NOT NULL,rawDigest TEXT NOT NULL);
++   CREATE INDEX IF NOT EXISTS stripe_webhook_received ON stripe_webhook_inbox(receivedAt,id);`);
++  const count=db.prepare('SELECT count(*) AS n FROM stripe_webhook_inbox');
++  const find=db.prepare('SELECT * FROM stripe_webhook_inbox WHERE id=?');
++  const insert=db.prepare('INSERT INTO stripe_webhook_inbox VALUES(?,?,?,?,?,?,?,?)');
++  return Object.freeze({
++   enqueue(identity){
++    if(!identity?.interesting||!EVENT_ID.test(identity.id??'')||!INTERESTING.has(identity.type)||!VERSION.test(identity.apiVersion??'')||!TYPE.test(identity.objectType??'')||!OBJECT_ID.test(identity.objectId??'')||!Number.isSafeInteger(identity.created)||identity.created<=0||!Number.isSafeInteger(identity.receivedAt)||identity.receivedAt<=0||!/^[a-f0-9]{64}$/.test(identity.rawDigest??''))reject();
++    db.exec('BEGIN IMMEDIATE');try{
++     const prior=find.get(identity.id);
++     if(prior){
++      // Stripe can regenerate delivery metadata and headers. Immutable event identity, not
++      // delivery timestamp or raw JSON hash, is the deduplication key.
++      if(['type','created','apiVersion','objectType','objectId'].some(k=>prior[k]!==identity[k]))reject();
++      db.exec('COMMIT');return 'duplicate';
++     }
++     if(count.get().n>=maxEvents)throw Error('Webhook inbox capacity exceeded');
++     insert.run(identity.id,identity.type,identity.created,identity.apiVersion,identity.objectType,identity.objectId,identity.receivedAt,identity.rawDigest);
++     db.exec('COMMIT');return 'queued';
++    }catch(err){db.exec('ROLLBACK');throw err;}
++   },
++   get(id){if(!EVENT_ID.test(id??''))reject();return find.get(id)??null;},
++   list({after='',limit=100}={}){
++    if(typeof after!=='string'||(after!==''&&!EVENT_ID.test(after))||!Number.isSafeInteger(limit)||limit<1||limit>1000)throw Error('Invalid inbox query');
++    return db.prepare('SELECT * FROM stripe_webhook_inbox WHERE id>? ORDER BY id LIMIT ?').all(after,limit);
++   },
++   healthy(){count.get();return true;},
++   close(){db.close();}
++  });
++ }catch(err){db.close();throw err;}
++}
++export function createStripeWebhookReceiver({verify,inbox}){
++ if(typeof verify!=='function'||typeof inbox?.enqueue!=='function')throw Error('Stripe inbox required');
++ return envelope=>{
++  const identity=verify(envelope);
++  if(!identity.interesting)return 'ignored';
++  return inbox.enqueue(identity);
++ };
++}
+--- /dev/null
++++ b/licensing-server/stripe-webhook.test.mjs
+@@ -0,0 +1,127 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {createHmac,generateKeyPairSync} from 'node:crypto';
++import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
++import {tmpdir} from 'node:os';
++import {join} from 'node:path';
++import {openAccountStore} from './sqlite-store.mjs';
++import {openBillingStore} from './billing.mjs';
++import {createAccountApi} from './api.mjs';
++import {createStripeVerifier,openStripeWebhookInbox,createStripeWebhookReceiver,STRIPE_WEBHOOK_PATH,StripeWebhookRejected} from './stripe-webhook.mjs';
++import {startStaging,readConfig} from './staging.mjs';
++import {createStripeReconciliationPreview} from './stripe-reconciliation-preview.mjs';
++import {createTrialCatalog} from './trial-catalog.mjs';
++const secret=('whsec_'+'abcdefghijklmnopqrstuvwxyz'), now=1800000000;
++const ev=(patch={})=>({id:'evt_A',object:'event',type:'customer.subscription.updated',api_version:'2026-12-16.endive',created:now-60,livemode:false,data:{object:{id:'sub_A',object:'subscription',livemode:false}},...patch});
++const raw=event=>Buffer.from(JSON.stringify(event));
++const sign=(bytes,t=now)=>'t='+t+',v1='+createHmac('sha256',secret).update(t+'.').update(bytes).digest('hex');
++const verify=createStripeVerifier({mode:'test-data-only',secret,clock:()=>now});
++function temporary(){
++ const dir=mkdtempSync(join(tmpdir(),'stripe-inbox-')),path=join(dir,'db');
++ const accounts=openAccountStore(path),billing=openBillingStore(path,{clock:()=>now});
++ accounts.insertAccount({id:'acct_A',email:'test@example.test',salt:'salt',digest:'digest'});accounts.markVerified('acct_A');
++ return {dir,path,accounts,billing,close(){billing.close();accounts.close();rmSync(dir,{recursive:true,force:true});}};
++}
++test('native Stripe HMAC checks exact raw bytes, multiple v1 entries, debug/v0 ignored and timestamp tolerance',()=>{
++ const bytes=Buffer.from(JSON.stringify(ev(),null,2));
++ const signature=sign(bytes);
++ const valid=verify({raw:bytes,signature:'v0='+('0'.repeat(64))+',v1='+('1'.repeat(64))+','+signature+',destination=unknown,payload=debug'});
++ assert.equal(valid.id,'evt_A');assert.equal(valid.objectId,'sub_A');
++ assert.throws(()=>verify({raw:raw(ev()),signature}),StripeWebhookRejected);
++ for(const bad of [sign(bytes,now-301),sign(bytes,now+301),signature.replace('v1=','v0='),signature+',t='+now,'t='+now+',v1=bad',null])assert.throws(()=>verify({raw:bytes,signature:bad}),StripeWebhookRejected);
++ assert.equal(verify({raw:bytes,signature:sign(bytes,now-300)}).id,'evt_A');
++ assert.throws(()=>createStripeVerifier({mode:'live',secret}));
++ assert.throws(()=>createStripeVerifier({mode:'test-data-only',secret,toleranceSeconds:0}));
++});
++test('valid signature cannot admit live/connected/malformed/future events',()=>{
++ for(const event of [ev({livemode:true}),ev({livemode:undefined}),ev({account:'acct_other'}),ev({context:'ctx_other'}),ev({created:now+301}),ev({data:{object:{id:'sub_A',object:'subscription',livemode:true}}}),ev({data:{object:{id:'sub_A',object:'invoice'}}}),ev({data:{object:{id:3,object:'subscription'}}}),ev({api_version:null}),ev({id:'bad'})]){
++  const bytes=raw(event);assert.throws(()=>verify({raw:bytes,signature:sign(bytes)}),StripeWebhookRejected);}
++ for(const bytes of [Buffer.from([0xff]),Buffer.from('not JSON'),Buffer.alloc(131073)])assert.throws(()=>verify({raw:bytes,signature:sign(bytes)}),StripeWebhookRejected);
++});
++test('durable idempotent queue survives reopen, multiple connections and out-of-order arrival; never stores raw or grants',()=>{
++ const t=temporary();let a,b;
++ try{
++  a=openStripeWebhookInbox(t.path);b=openStripeWebhookInbox(t.path);
++  const recv=createStripeWebhookReceiver({verify,inbox:a}),recvB=createStripeWebhookReceiver({verify,inbox:b});
++  const one=raw(ev({pending_webhooks:1,data:{object:{id:'sub_A',object:'subscription',livemode:false,email:'private@example.test',client_secret:'private'}}}));
++  assert.equal(recv({raw:one,signature:sign(one)}),'queued');
++  const retry=raw(ev({pending_webhooks:0}));assert.equal(recvB({raw:retry,signature:sign(retry,now+1)}),'duplicate');
++  const older=raw(ev({id:'evt_B',created:now-100}));assert.equal(recvB({raw:older,signature:sign(older)}),'queued');
++  const conflict=raw(ev({type:'customer.subscription.deleted'}));assert.throws(()=>recvB({raw:conflict,signature:sign(conflict)}),StripeWebhookRejected);
++  assert.equal(a.list().length,2);assert.doesNotMatch(JSON.stringify(a.list()),/private@example|client_secret/);
++  a.close();a=null; b.close();b=null;
++  a=openStripeWebhookInbox(t.path);assert.equal(a.get('evt_A').objectId,'sub_A');
++  assert.equal(createStripeWebhookReceiver({verify,inbox:a})({raw:retry,signature:sign(retry)}),'duplicate');
++  assert.equal(t.billing.membership('acct_A').status,'NONE');
++ }finally{a?.close();b?.close();t.close();}
++});
++test('capacity fails closed, duplicates still ACK and unrelated signed types are ignored',()=>{
++ const t=temporary();let inbox;
++ try{inbox=openStripeWebhookInbox(t.path,{maxEvents:1});const recv=createStripeWebhookReceiver({verify,inbox});
++ const bytes=raw(ev());assert.equal(recv({raw:bytes,signature:sign(bytes)}),'queued');assert.equal(recv({raw:bytes,signature:sign(bytes)}),'duplicate');
++ const next=raw(ev({id:'evt_B'}));assert.throws(()=>recv({raw:next,signature:sign(next)}),/capacity/);
++ const ignored=raw(ev({id:'evt_C',type:'product.created',data:{object:{id:'prod_A',object:'product'}}}));assert.equal(recv({raw:ignored,signature:sign(ignored)}),'ignored');assert.equal(inbox.list().length,1);
++ }finally{inbox?.close();t.close();}
++});
++test('native loopback route is opt-in, uses exact body, returns retryable persistence failure, does not touch existing intake',async()=>{
++ const t=temporary();let inbox,api;let legacy=0;
++ const minimal={accounts:{authenticate:async()=>null},issue:async()=>null,billingReceiver:()=>{legacy++;return true;}};
++ try{
++  api=createAccountApi(minimal);let address=await api.listen();
++  const call=(bytes,signature,path=STRIPE_WEBHOOK_PATH)=>fetch('http://127.0.0.1:'+address.port+path,{method:'POST',headers:{'Content-Type':'application/json','Stripe-Signature':signature},body:bytes});
++  const bytes=Buffer.from(JSON.stringify(ev(),null,2));assert.equal((await call(bytes,sign(bytes))).status,404);
++  await api.close();api=null;
++  inbox=openStripeWebhookInbox(t.path,{maxEvents:1});
++  api=createAccountApi({...minimal,stripeWebhookReceiver:createStripeWebhookReceiver({verify,inbox})});address=await api.listen();
++  assert.equal((await call(raw(ev()),sign(bytes))).status,400);
++  assert.deepEqual(await (await call(bytes,sign(bytes))).json(),{status:'queued'});
++  assert.deepEqual(await (await call(bytes,sign(bytes))).json(),{status:'duplicate'});
++  const second=raw(ev({id:'evt_B'}));assert.equal((await call(second,sign(second))).status,503);
++  assert.deepEqual(await (await call(Buffer.from('{}'),'unused','/internal/sandbox-billing')).json(),{status:'applied'});
++  assert.equal(legacy,1);assert.equal(t.billing.membership('acct_A').status,'NONE');
++ }finally{await api?.close();inbox?.close();t.close();}
++});
++const catalog={MONTHLY:{priceId:'price_Month',amountMinor:199,currency:'USD'},YEARLY:{priceId:'price_Year',amountMinor:1499,currency:'USD'},LIFETIME:{priceId:'price_Life',amountMinor:3999,currency:'USD'}};
++const term=createTrialCatalog(catalog).offers[0];
++const metadata={elite_account_id:'acct_A',elite_plan:'MONTHLY',elite_offer_id:term.offerId};
++const providerPrice={id:'price_Month',object:'price',livemode:false,currency:'usd',unit_amount:199,billing_scheme:'per_unit',custom_unit_amount:null,transform_quantity:null,tiers_mode:null,type:'recurring',recurring:{interval:'month',interval_count:1,usage_type:'licensed'}};
++function previewFixture(t,inbox,modify=()=>undefined){
++ const seen=[];
++ const preview=createStripeReconciliationPreview({mode:'test-data-only',secret:('sk_test_'+'abcdefghijklmnopqrstuvwxyz'),catalog,customers:{acct_A:'cus_A'},inbox,clock:()=>now,accountLookup:id=>t.accounts.findId(id),membershipLookup:id=>t.billing.membership(id),fetcher:async(url,init)=>{
++ const parsed=new URL(url),p=parsed.pathname;seen.push(p);assert.equal(parsed.origin,'https://api.stripe.com');assert.equal(init.method,'GET');assert.equal(init.redirect,'error');
++ let result;
++ if(p==='/v1/events/evt_A')result=ev({data:{object:{id:'sub_A',object:'subscription',livemode:false,status:'trialing'}}});
++ else if(p==='/v1/subscriptions/sub_A')result={object:'subscription',id:'sub_A',livemode:false,customer:'cus_A',metadata,currency:'usd',collection_method:'charge_automatically',status:'canceled',cancel_at_period_end:true,trial_start:now-100,trial_end:now-100+14*86400,items:{data:[{price:providerPrice,quantity:1}],has_more:false}};
++ else if(p==='/v1/customers/cus_A')result={object:'customer',id:'cus_A',livemode:false,metadata:{elite_account_id:'acct_A'}};
++ else if(p==='/v1/checkout/sessions')result={object:'list',url:p,data:[{id:'cs_test_A'}],has_more:false};
++ else if(p==='/v1/checkout/sessions/cs_test_A')result={object:'checkout.session',id:'cs_test_A',livemode:false,customer:'cus_A',subscription:'sub_A',metadata,client_reference_id:'acct_A',mode:'subscription',currency:'usd',status:'complete',payment_method_collection:'always',consent_collection:{terms_of_service:'required'},consent:{terms_of_service:'accepted'}};
++ else if(p==='/v1/checkout/sessions/cs_test_A/line_items')result={object:'list',url:p,data:[{object:'item',price:providerPrice,quantity:1}],has_more:false};
++ else assert.fail('Unexpected Stripe path');
++ return Response.json(modify(p,result)??result);
++ }});
++ return {preview,seen};
++}
++test('read-only reconciliation uses current provider resource, not stale signed event status; no membership grant or revocation',async()=>{
++ const t=temporary();let inbox;
++ try{inbox=openStripeWebhookInbox(t.path);const bytes=raw(ev());createStripeWebhookReceiver({verify,inbox})({raw:bytes,signature:sign(bytes)});
++ const {preview,seen}=previewFixture(t,inbox);const result=await preview('evt_A');
++ assert.equal(result.providerStatus,'canceled');assert.equal(result.trialWindowVerified,true);assert.equal(result.consentConfirmed,true);assert.equal(result.grantsEnabled,false);assert.equal(result.localStatus,'NONE');assert.equal(result.state,'REVIEW_REQUIRED');
++ assert.ok(seen.includes('/v1/checkout/sessions/cs_test_A/line_items'));assert.equal(t.billing.membership('acct_A').status,'NONE');
++ for(const change of [(p,o)=>p.includes('/subscriptions/sub_A')?{...o,customer:'cus_wrong'}:undefined,(p,o)=>p.includes('/subscriptions/sub_A')?{...o,livemode:true}:undefined,(p,o)=>p.endsWith('/line_items')?{...o,data:[{object:'item',quantity:1,price:{...providerPrice,unit_amount:1}}]}:undefined,(p,o)=>p.includes('/events/')?{...o,type:'customer.subscription.deleted'}:undefined])await assert.rejects(previewFixture(t,inbox,change).preview('evt_A'));
++ const unverified=await previewFixture(t,inbox,(p,o)=>p.endsWith('/cs_test_A')?{...o,consent:{terms_of_service:'not_accepted'}}:undefined).preview('evt_A');assert.equal(unverified.consentConfirmed,false);assert.equal(unverified.grantsEnabled,false);
++ }finally{inbox?.close();t.close();}
++});
++test('explicit staging Stripe webhook configuration and durable native inbox survive restart; no provider transport',async()=>{
++ const dir=mkdtempSync(join(tmpdir(),'stripe-webhook-staging-')),db=join(dir,'db'),key=join(dir,'key');
++ const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});writeFileSync(key,privateKey.export({format:'pem',type:'pkcs8'}),{mode:0o600});
++ const env={ELITE_STAGE:'private-staging',ELITE_DB:db,ELITE_SIGNING_KEY:key,ELITE_MAX_DEVICES:'2',ELITE_API_PORT:'0',ELITE_CHECKOUT_MODE:'sandbox',ELITE_TRIAL_CATALOG:JSON.stringify(catalog),ELITE_STRIPE_MODE:'test-data-only',ELITE_STRIPE_SECRET:('sk_test_'+'abcdefghijklmnopqrstuvwxyz'),ELITE_STRIPE_CUSTOMERS:JSON.stringify({acct_A:'cus_A'}),ELITE_STRIPE_PORTAL_CONFIGURATION:'bpc_ABC',ELITE_STRIPE_RETURN_ORIGIN:'https://app.example',ELITE_STRIPE_SUCCESS_URL:'https://app.example/success',ELITE_STRIPE_CANCEL_URL:'https://app.example/cancel',ELITE_STRIPE_MANAGEMENT_RETURN_URL:'https://app.example/account',ELITE_STRIPE_WEBHOOK_MODE:'test-data-only',ELITE_STRIPE_WEBHOOK_SECRET:secret};
++ let app;
++ try{
++  assert.throws(()=>readConfig({...env,ELITE_STRIPE_WEBHOOK_MODE:'live'}));assert.throws(()=>readConfig({...env,ELITE_STRIPE_WEBHOOK_SECRET:''}));
++  app=await startStaging(env);
++  const wall=Math.floor(Date.now()/1000),bytes=raw(ev({created:wall-1}));
++  const post=()=>fetch('http://127.0.0.1:'+app.address.port+STRIPE_WEBHOOK_PATH,{method:'POST',headers:{'Content-Type':'application/json','Stripe-Signature':sign(bytes,wall)},body:bytes});
++  assert.deepEqual(await (await post()).json(),{status:'queued'});await app.close();app=await startStaging(env);
++  assert.deepEqual(await (await post()).json(),{status:'duplicate'});
++ }finally{await app?.close();rmSync(dir,{recursive:true,force:true});}
++});
+--- /dev/null
++++ b/licensing-server/stripe-reconciliation-preview.mjs
+@@ -0,0 +1,111 @@
++// Read-only provider evidence preview. This module deliberately has no billing.record dependency.
++// A native Stripe event receipt or browser return is not a membership grant.
++import {STRIPE_API_VERSION} from './stripe-sandbox.mjs';
++import {stripeEventIdentity} from './stripe-webhook.mjs';
++import {createTrialCatalog} from './trial-catalog.mjs';
++const API='https://api.stripe.com';
++const fail=()=>{throw Error('Stripe reconciliation evidence unavailable');};
++const stripeId=(value,prefix)=>typeof value==='string'&&value.startsWith(prefix)&&/^[A-Za-z0-9_]{1,200}$/.test(value);
++function exact(value,type,id){if(!value||value.object!==type||value.id!==id||value.livemode!==false||value.deleted===true)fail();return value;}
++function one(list,path){
++ if(!list||list.object!=='list'||list.has_more!==false||list.url!==path||!Array.isArray(list.data)||list.data.length!==1)fail();
++ return list.data[0];
++}
++export function createStripeReconciliationPreview({mode,secret,catalog,customers,inbox,accountLookup,membershipLookup,fetcher,timeoutMs=10000,clock=()=>Math.floor(Date.now()/1000)}){
++ if(mode!=='test-data-only'||typeof secret!=='string'||!/^(?:sk_test_|rk_test_)[A-Za-z0-9]{16,256}$/.test(secret)||typeof inbox?.get!=='function'||typeof accountLookup!=='function'||typeof membershipLookup!=='function'||typeof fetcher!=='function'||!Number.isSafeInteger(timeoutMs)||timeoutMs<100||timeoutMs>10000)fail();
++ const plans=createTrialCatalog(catalog),reverse=new Map();
++ if(!customers||typeof customers!=='object'||Array.isArray(customers))fail();
++ for(const [id,customer] of Object.entries(customers)){if(!/^[A-Za-z0-9_-]{1,200}$/.test(id)||!stripeId(customer,'cus_')||reverse.has(customer))fail();reverse.set(customer,id);}
++ async function get(path,signal){
++  const url=new URL(path,API);if(url.origin!==API)fail();
++  const response=await fetcher(url.href,{method:'GET',redirect:'error',headers:{Authorization:'Bearer '+secret,'Stripe-Version':STRIPE_API_VERSION,Accept:'application/json','Cache-Control':'no-store'},signal});
++  if(!response.ok||response.redirected||!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')??'')){await response.body?.cancel();fail();}
++  const reader=response.body.getReader();let size=0;const chunks=[];
++  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>262144)fail();chunks.push(Buffer.from(value));}}finally{await reader.cancel();reader.releaseLock();}
++  const value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)));if(!value||typeof value!=='object'||Array.isArray(value)||value.livemode===true)fail();return value;
++ }
++ function terms(resource,account){
++  if(resource.metadata?.elite_account_id!==account)fail();
++  return plans.verify(resource.metadata.elite_plan,resource.metadata.elite_offer_id,true);
++ }
++ function priceMatches(price,term){
++  exact(price,'price',term.priceId);
++  if(price.currency!=='usd'||price.unit_amount!==term.offer.amountMinor||price.billing_scheme!=='per_unit'||price.custom_unit_amount!==null||price.transform_quantity!==null||price.tiers_mode!==null)fail();
++  if(term.offer.plan==='LIFETIME'){
++   if(price.type!=='one_time'||price.recurring!==null)fail();
++  }else if(price.type!=='recurring'||price.recurring?.interval!==term.offer.billingPeriod||price.recurring.interval_count!==1||price.recurring.usage_type!=='licensed')fail();
++ }
++ async function customerAccount(customerId,signal){
++  const accountId=reverse.get(customerId);if(!accountId)fail();
++  const customer=exact(await get('/v1/customers/'+customerId,signal),'customer',customerId);
++  if(customer.metadata?.elite_account_id!==accountId)fail();
++  const account=await accountLookup(accountId);
++  if(!account||account.id!==accountId||account.verified!==true||account.disabled!==false)fail();
++  return accountId;
++ }
++ async function checkoutEvidence(session,account,signal){
++  const term=terms(session,account);
++  if(session.client_reference_id!==account||session.mode!==(term.offer.plan==='LIFETIME'?'payment':'subscription')||session.currency!=='usd'||session.payment_method_collection!=='always')fail();
++  const linePath='/v1/checkout/sessions/'+session.id+'/line_items';
++  const line=one(await get(linePath+'?limit=2',signal),linePath);
++  if(line.object!=='item'||line.quantity!==1)fail();
++  priceMatches(line.price,term);
++  const consentConfirmed=session.status==='complete'&&session.consent_collection?.terms_of_service==='required'&&session.consent?.terms_of_service==='accepted';
++  return {term,consentConfirmed};
++ }
++ async function subscriptionEvidence(subscription,account,term){
++  if(subscription.currency!=='usd'||subscription.collection_method!=='charge_automatically'||subscription.items?.has_more!==false||!Array.isArray(subscription.items.data)||subscription.items.data.length!==1||subscription.items.data[0].quantity!==1||term.offer.plan==='LIFETIME')fail();
++  priceMatches(subscription.items.data[0].price,term);
++  if(typeof subscription.cancel_at_period_end!=='boolean'||!['trialing','active','canceled','incomplete','incomplete_expired','past_due','unpaid','paused'].includes(subscription.status))fail();
++  const now=clock();
++  if(!Number.isSafeInteger(now)||now<=0)fail();
++  const trialVerified=Number.isSafeInteger(subscription.trial_start)&&Number.isSafeInteger(subscription.trial_end)&&subscription.trial_start>0&&subscription.trial_end-subscription.trial_start===14*86400&&subscription.trial_start<=now;
++  return {providerStatus:subscription.status,providerCancelAtPeriodEnd:subscription.cancel_at_period_end,trialWindowVerified:trialVerified,trialStart:trialVerified?subscription.trial_start:null,trialEnd:trialVerified?subscription.trial_end:null};
++ }
++ return async function preview(id){
++  try{
++   const receipt=inbox.get(id);
++   if(!receipt||receipt.id!==id||!stripeId(id,'evt_'))fail();
++   const signal=AbortSignal.timeout(timeoutMs);
++   // Event re-fetch proves this signed ID exists in our test account. The immutable event
++   // object identifies only what to inspect; it is never treated as current membership state.
++   const event=stripeEventIdentity(await get('/v1/events/'+id,signal));
++   if(!event.interesting||['id','type','created','apiVersion','objectType','objectId'].some(k=>event[k]!==receipt[k]))fail();
++   let account,session,subscription,term,consentConfirmed=false,evidence={};
++   if(event.objectType==='checkout.session'){
++    if(!stripeId(event.objectId,'cs_test_'))fail();
++    session=exact(await get('/v1/checkout/sessions/'+event.objectId,signal),'checkout.session',event.objectId);
++    account=await customerAccount(session.customer,signal);
++    ({term,consentConfirmed}=await checkoutEvidence(session,account,signal));
++    if(term.offer.plan!=='LIFETIME'&&stripeId(session.subscription,'sub_')){
++     subscription=exact(await get('/v1/subscriptions/'+session.subscription,signal),'subscription',session.subscription);
++     if(subscription.customer!==session.customer||terms(subscription,account).offer.offerId!==term.offer.offerId)fail();
++     evidence=await subscriptionEvidence(subscription,account,term);
++    }else evidence={providerStatus:session.status,paymentStatus:session.payment_status};
++   }else if(event.objectType==='subscription'){
++    if(!stripeId(event.objectId,'sub_'))fail();
++    subscription=exact(await get('/v1/subscriptions/'+event.objectId,signal),'subscription',event.objectId);
++    account=await customerAccount(subscription.customer,signal);
++    term=terms(subscription,account);
++    evidence=await subscriptionEvidence(subscription,account,term);
++    // Require exactly one related Checkout session, then retrieve it independently. No
++    // current subscription state alone establishes original informed trial consent.
++    const list=await get('/v1/checkout/sessions?'+new URLSearchParams({subscription:subscription.id,customer:subscription.customer,status:'complete',limit:'2'}),signal);
++    const linked=one(list,'/v1/checkout/sessions');
++    if(!stripeId(linked.id,'cs_test_'))fail();
++    session=exact(await get('/v1/checkout/sessions/'+linked.id,signal),'checkout.session',linked.id);
++    if(session.customer!==subscription.customer||session.subscription!==subscription.id)fail();
++    const verified=await checkoutEvidence(session,account,signal);
++    if(verified.term.offer.offerId!==term.offer.offerId)fail();
++    consentConfirmed=verified.consentConfirmed;
++   }else{
++    // Refund/dispute/invoice/payment and customer-change records are retained. Do not
++    // infer current entitlement from those events: full charge/invoice graph is still required.
++    return Object.freeze({eventId:id,state:'REVIEW_REQUIRED',reason:'RESOURCE_GRAPH_NOT_IMPLEMENTED',grantsEnabled:false});
++   }
++   const local=await membershipLookup(account);
++   if(!local||typeof local.active!=='boolean'||typeof local.status!=='string')fail();
++   return Object.freeze({eventId:id,accountId:account,plan:term.offer.plan,consentConfirmed,...evidence,localStatus:local.status,state:'REVIEW_REQUIRED',grantsEnabled:false});
++  }catch{fail();}
++ };
++}
