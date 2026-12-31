@@ -1,0 +1,179 @@
+name: Elite LibVLC source-modified native replacement rehearsal (artifact only)
+on:
+  push:
+    branches: ['dot/elite-libvlc-modified-relink-validation-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: elite-libvlc-modified-relink-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  modify:
+    if: github.ref == 'refs/heads/dot/elite-libvlc-modified-relink-validation-20261231'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64
+            run: 53018503800
+            image: registry.videolan.org/vlc-debian-android@sha256:a4a15ef55059372cd546e71995988eda0e2be6aecbca7edd93dc02a246cb69e0
+            config: sha256:0d08d975f161419baf8b130830c7e1430f811fb72f777e6ab66e07aba94156e9
+            root: /tmp/elite-libvlc-alt-source
+          - abi: armv7
+            run: 53021482417
+            image: registry.videolan.org/vlc-debian-android-3.0@sha256:f29ed632a96e3df06716e185aff3d7927036c6c526d0bef2feba3ee7dd2413b6
+            config: sha256:cd868e0bab7fa18de21263fb648f83505dbf4ee9f0d7bd861fd86a444d5c6136
+            root: /tmp/elite-libvlc-alt-source-armv7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          repository: blbaeten-lab/FreeViewTV
+          name: LibVLC-3.6.5-${{ matrix.abi }}-source-capture-evidence
+          path: modified-stage/evidence
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          repository: blbaeten-lab/FreeViewTV
+          name: LibVLC-3.6.5-${{ matrix.abi }}-core-source-review
+          path: modified-stage/core
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          repository: blbaeten-lab/FreeViewTV
+          name: LibVLC-3.6.5-${{ matrix.abi }}-contrib-source-review
+          path: modified-stage/contrib
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          repository: blbaeten-lab/FreeViewTV
+          name: LibVLC-3.6.5-${{ matrix.abi }}-relink-input-review
+          path: modified-stage/relink
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53026875273
+          repository: blbaeten-lab/FreeViewTV
+          name: LibVLC-3.6.5-${{ matrix.abi }}-native-relink-review-only
+          path: modified-stage/proven
+      - name: Pull exact source capture image
+        env:
+          IMAGE: ${{ matrix.image }}
+          CONFIG: ${{ matrix.config }}
+        run: |
+          set -euo pipefail
+          mkdir -p modified-stage/out
+          docker pull "$IMAGE" 2>&1 | tee modified-stage/out/container-pull.txt
+          docker image inspect --format '{{.Id}} {{json .RepoDigests}} {{.Os}} {{.Architecture}}' "$IMAGE" > modified-stage/out/container-identity.txt
+          grep -F "$CONFIG" modified-stage/out/container-identity.txt
+          grep -F "${IMAGE#*@}" modified-stage/out/container-identity.txt
+      - name: Exact input restoration, actual link replay, source modification and relink (offline container)
+        env:
+          IMAGE: ${{ matrix.image }}
+          ABI: ${{ matrix.abi }}
+          ROOT: ${{ matrix.root }}
+        run: |
+          set -euo pipefail
+          docker run --rm --platform linux/amd64 --network none --user 0:0 \
+            --mount "type=bind,source=$PWD/tools/libvlc-modified-relink,target=/validation,readonly" \
+            --mount "type=bind,source=$PWD/modified-stage/evidence,target=/captured/evidence,readonly" \
+            --mount "type=bind,source=$PWD/modified-stage/core,target=/captured/core,readonly" \
+            --mount "type=bind,source=$PWD/modified-stage/contrib,target=/captured/contrib,readonly" \
+            --mount "type=bind,source=$PWD/modified-stage/relink,target=/captured/relink,readonly" \
+            --mount "type=bind,source=$PWD/modified-stage/proven,target=/proven,readonly" \
+            --mount "type=bind,source=$PWD/modified-stage/out,target=/out" \
+            --entrypoint /bin/bash "$IMAGE" -c '
+              set -euo pipefail
+              trap '\''rc=$?; printf "exit=%s\n" "$rc" > /out/process-exit.txt'\'' EXIT
+              python3 /validation/prepare-relink.py "$1" /validation/spec.json "$2" /captured/evidence /captured/core /captured/contrib /captured/relink /out
+              python3 /validation/modify-relink.py "$1" /validation/spec.json /out /proven /captured/evidence
+            ' -- "$ABI" "$ROOT" 2>&1 | tee modified-stage/out/rehearsal.txt
+      - name: Upload private relink and NDK notice evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LibVLC-3.6.5-${{ matrix.abi }}-modified-source-relink-review-only
+          path: modified-stage/out/
+          if-no-files-found: warn
+          retention-days: 14
+  package:
+    needs: modify
+    if: github.ref == 'refs/heads/dot/elite-libvlc-modified-relink-validation-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53018503800
+          repository: blbaeten-lab/FreeViewTV
+          name: LibVLC-3.6.5-arm64-source-capture-evidence
+          path: package-stage/arm64
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53021482417
+          repository: blbaeten-lab/FreeViewTV
+          name: LibVLC-3.6.5-armv7-source-capture-evidence
+          path: package-stage/armv7
+      - uses: actions/download-artifact@v4
+        with:
+          name: LibVLC-3.6.5-arm64-modified-source-relink-review-only
+          path: package-stage/modified-arm64
+      - uses: actions/download-artifact@v4
+        with:
+          name: LibVLC-3.6.5-armv7-modified-source-relink-review-only
+          path: package-stage/modified-armv7
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install SDK and construct audited baseline/modified dual AARs
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$MANAGER" ]]; then MANAGER=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1); fi
+          test -x "$MANAGER"
+          "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          mkdir -p package-stage/out
+          python3 tools/libvlc-modified-relink/assemble-modified-dual.py merge tools/libvlc-modified-relink/spec.json package-stage/arm64 package-stage/armv7 package-stage/modified-arm64 package-stage/modified-armv7 package-stage/out
+          cp -a tools/libvlc-modified-relink/harness package-stage/harness
+          mkdir -p package-stage/harness/app/libs
+      - name: Compile baseline and modified private unsigned APKs; exact two native payload replacements
+        run: |
+          set -euo pipefail
+          for variant in baseline modified; do
+            cp "package-stage/out/$variant-dual.aar" package-stage/harness/app/libs/libvlc-replacement.aar
+            gradle -p package-stage/harness clean :app:assembleRelease --stacktrace --console=plain 2>&1 | tee "package-stage/out/$variant-compile.txt"
+            cp package-stage/harness/app/build/outputs/apk/release/app-release-unsigned.apk "package-stage/out/$variant-unsigned.apk"
+            python3 tools/libvlc-modified-relink/assemble-modified-dual.py audit "package-stage/out/$variant-dual.aar" "package-stage/out/$variant-unsigned.apk" "package-stage/out/$variant-apk-audit.json"
+          done
+          python3 tools/libvlc-modified-relink/assemble-modified-dual.py apk-pair package-stage/out/baseline-unsigned.apk package-stage/out/modified-unsigned.apk package-stage/out/apk-replacement-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Elite-dual-arm-modified-library-replacement-review-only
+          path: package-stage/out/
+          if-no-files-found: warn
+          retention-days: 14

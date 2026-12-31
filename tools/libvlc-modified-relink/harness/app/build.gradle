@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.elitevision.relinkcheck'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.elitevision.relinkcheck'
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName 'private-relink-rehearsal'
+        ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }
+    }
+    packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += ['**/*.so'] } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation files('libs/libvlc-replacement.aar')
+    implementation 'androidx.annotation:annotation:1.7.1'
+    implementation 'androidx.legacy:legacy-support-v4:1.0.0'
+}
