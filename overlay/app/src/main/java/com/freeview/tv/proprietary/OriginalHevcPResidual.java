@@ -58,7 +58,7 @@ final class OriginalHevcPResidual {
     private static void interTree(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int root,int x,int y,int n,int d,boolean parentCb,boolean parentCr,int[][] residual,int[] splits)throws IOException{
         if(n<8||d>2)throw new IOException("unsupported inter 4x4 transform");
         boolean split=n>p.maxTransformSize();
-        if(!split&&n>p.minTransformSize()&&d<p.interTransformDepth()&&bank.decision(BASE+123+5-Integer.numberOfTrailingZeros(n))!=0)throw new IOException("unsupported signaled P inter transform split");
+        if(!split&&n>p.minTransformSize()&&d<p.interTransformDepth())split=bank.decision(BASE+123+5-Integer.numberOfTrailingZeros(n))!=0;
         if(split&&n<=8)throw new IOException("unsupported inter 4x4 transform");
         int ctx=d==0?14:BASE+125+d;
         boolean cb=parentCb&&bank.decision(ctx)==1,cr=parentCr&&bank.decision(ctx)==1;

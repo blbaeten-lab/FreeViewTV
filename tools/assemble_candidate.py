@@ -55,7 +55,14 @@ with zipfile.ZipFile(BASE) as original, zipfile.ZipFile(OUTPUT, "w", zipfile.ZIP
     for name, file in sorted(changes.items()):
         if not name.startswith(("app/src/main/", "tests/", "tools/")):
             raise SystemExit("unexpected overlay path: " + name)
-        result.write(file, name)
+        # GitHub archives and local checkout mtimes differ. Normalize new entries
+        # so the identical reviewed source produces identical ZIP bytes on the
+        # same compression implementation, independent of filesystem timestamps.
+        info = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+        info.create_system = 3
+        info.compress_type = zipfile.ZIP_DEFLATED
+        info.external_attr = (0o100755 if file.stat().st_mode & 0o111 else 0o100644) << 16
+        result.writestr(info, file.read_bytes())
         changed += 1
 if changed == 0:
     raise SystemExit("no source changes")
