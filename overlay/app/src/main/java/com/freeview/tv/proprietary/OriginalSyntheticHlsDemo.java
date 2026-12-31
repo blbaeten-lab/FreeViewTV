@@ -12,18 +12,21 @@ final class OriginalSyntheticHlsDemo implements Closeable {
     private static final String A="9cf3198b715914ef074295c2fa37c08b0a1e397f2e988ca4c78f135e01ee226e";
     private static final String B="9ef88119b9b6a62004eaa99984c5429caace77f9d38a31028b7cb7e2c96ce6fa";
     private static final String HD_A="02aca40479e5600ddd6ffa1d473c604508aa7174837bc8a64d6414839c0d670d",HD_B="a38e2522550f0f0452926483d45f2143863dc58e46fef63b4c9c7784387e8ccd";
+    private static final String HD_MULTI="2fc56c83c2eb18d3edf0c3458ae55b2b94dde9d9cf0d962550c05cd22f706ac8";
     private static final String BOOK="5517035d29cc2b88ecd94e3483049cf21896a3dfe32c56dfb3b153295e276c64";
     private static final byte[] PLAYLIST=("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:20\n#EXTINF:0.8,\na.ts\n#EXTINF:0.8,\nb.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII);
     private final byte[] a,b,playlist;
-    private final boolean fullHD;
+    private final boolean fullHD,multiGop;
     private final ServerSocket server;
     private final Thread thread;
     private volatile boolean closed;
     private volatile Socket active;
     OriginalSyntheticHlsDemo(InputStream first,InputStream second)throws IOException{this(first,second,false);}
-    OriginalSyntheticHlsDemo(InputStream first,InputStream second,boolean fullHD)throws IOException{
-        this.fullHD=fullHD;a=verified(first,fullHD?HD_A:A);b=verified(second,fullHD?HD_B:B);
-        playlist=fullHD?new String(PLAYLIST,StandardCharsets.US_ASCII).replace("0.8","0.4").getBytes(StandardCharsets.US_ASCII):PLAYLIST;
+    OriginalSyntheticHlsDemo(InputStream first,InputStream second,boolean fullHD)throws IOException{this(first,second,fullHD,false);}
+    OriginalSyntheticHlsDemo(InputStream first,InputStream second,boolean fullHD,boolean multiGop)throws IOException{
+        if(multiGop&&(!fullHD||second!=null))throw new IOException("invalid multi-GOP demo profile");
+        this.fullHD=fullHD;this.multiGop=multiGop;a=verified(first,multiGop?HD_MULTI:fullHD?HD_A:A);b=multiGop?null:verified(second,fullHD?HD_B:B);
+        playlist=multiGop?("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:90\n#EXTINF:0.8,\na.ts\n#EXT-X-ENDLIST\n").getBytes(StandardCharsets.US_ASCII):fullHD?new String(PLAYLIST,StandardCharsets.US_ASCII).replace("0.8","0.4").getBytes(StandardCharsets.US_ASCII):PLAYLIST;
         server=new ServerSocket();server.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"),0),4);
         thread=new Thread(this::serve,"EliteOriginalDemoLoopback");thread.setDaemon(true);thread.start();
     }
@@ -48,9 +51,15 @@ final class OriginalSyntheticHlsDemo implements Closeable {
     }
     List<OriginalLiveHevcAv.Batch> decode(long now)throws IOException{
         if(closed)throw new IOException("Demo closed");
-        try(var source=OriginalLiveHevcAv.checkpointed(1,65536,now,zeroSpectrumBooks())){
+        try(var source=multiGop?OriginalLiveHevcAv.checkpointedMultiGop(1,65536,now,zeroSpectrumBooks()):OriginalLiveHevcAv.checkpointed(1,65536,now,zeroSpectrumBooks())){
             source.source(0,URI.create("http://127.0.0.1:"+server.getLocalPort()+"/playlist"),now);source.refresh(0);
-            var x=source.next(0);var y=source.next(0);
+            var x=source.next(0);
+            if(multiGop){
+                if(x==null||x.video().video().size()!=4||source.next(0)!=null)throw new IOException("Unexpected synthetic multi-GOP demo");
+                for(var frame:x.video().video())if(frame.frame().width!=1920||frame.frame().height!=1080)throw new IOException("Unexpected demo geometry");
+                return List.of(x);
+            }
+            var y=source.next(0);
             int frames=fullHD?2:4,w=fullHD?1920:32,h=fullHD?1080:32;
             if(x==null||y==null||source.next(0)!=null||x.video().video().size()!=frames||y.video().video().size()!=frames)throw new IOException("Unexpected synthetic demo stream");
             for(var batch:List.of(x,y))for(var frame:batch.video().video())if(frame.frame().width!=w||frame.frame().height!=h)throw new IOException("Unexpected demo geometry");

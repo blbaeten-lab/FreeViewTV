@@ -14,8 +14,8 @@ import java.io.*;
 /** Explicit local-file or range-capable HTTP experiment. Platform APIs are output sinks only, not decoders. */
 public final class OriginalOutputActivity extends Activity {
  private static final long LIMIT=64L*1024*1024;
- public static final String EXPERIMENT_HEVC="original_hevc_trial",EXPERIMENT_HLS_DEMO="original_hls_demo",EXPERIMENT_FULL_HD_DEMO="original_fullhd_demo";
- private boolean hevc,hlsDemo,fullHdDemo;
+ public static final String EXPERIMENT_HEVC="original_hevc_trial",EXPERIMENT_HLS_DEMO="original_hls_demo",EXPERIMENT_FULL_HD_DEMO="original_fullhd_demo",EXPERIMENT_MULTI_GOP_DEMO="original_multigop_demo";
+ private boolean hevc,hlsDemo,fullHdDemo,multiGopDemo;
  private volatile java.util.concurrent.atomic.AtomicLong rendered=new java.util.concurrent.atomic.AtomicLong();
  private volatile boolean stop,paused;
  private volatile MediaInput activeInput;
@@ -29,7 +29,7 @@ public final class OriginalOutputActivity extends Activity {
  private static long now(){return SystemClock.elapsedRealtimeNanos()/1000;}
  @Override public void onCreate(Bundle state){super.onCreate(state);
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-  hevc=getIntent().getBooleanExtra(EXPERIMENT_HEVC,false);hlsDemo=getIntent().getBooleanExtra(EXPERIMENT_HLS_DEMO,false);fullHdDemo=getIntent().getBooleanExtra(EXPERIMENT_FULL_HD_DEMO,false)&&getIntent().getData()==null;
+  hevc=getIntent().getBooleanExtra(EXPERIMENT_HEVC,false);hlsDemo=getIntent().getBooleanExtra(EXPERIMENT_HLS_DEMO,false);fullHdDemo=getIntent().getBooleanExtra(EXPERIMENT_FULL_HD_DEMO,false)&&getIntent().getData()==null;multiGopDemo=hlsDemo&&fullHdDemo&&getIntent().getBooleanExtra(EXPERIMENT_MULTI_GOP_DEMO,false);
   LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xff000000);
   status=new TextView(this);status.setTextColor(0xffffffff);status.setText(hlsDemo?"Original HLS synthetic HEVC / AAC demonstration":hevc?"Original HEVC / FLAC experiment":"Original player • MJPEG / limited AVC + FLAC or PCM");root.addView(status);
   picture=new ImageView(this);picture.setScaleType(ImageView.ScaleType.FIT_CENTER);root.addView(picture,new LinearLayout.LayoutParams(-1,0,1));
@@ -104,7 +104,7 @@ public final class OriginalOutputActivity extends Activity {
   * This is not a general AAC decoder or an alternate provider playback route. */
  private void runLiveDemo(){
   AudioTrack[] track={null};int[] cfg={0,0};long[] submitted={0},origin={0};
-  try(InputStream first=getAssets().open(fullHdDemo?"original-hls-fullhd-0.ts":"original-hls-0.ts");InputStream second=getAssets().open(fullHdDemo?"original-hls-fullhd-1.ts":"original-hls-1.ts");var demo=new OriginalSyntheticHlsDemo(first,second,fullHdDemo)){
+  try(InputStream first=getAssets().open(multiGopDemo?"original-hls-fullhd-multigop.ts":fullHdDemo?"original-hls-fullhd-0.ts":"original-hls-0.ts");InputStream second=multiGopDemo?null:getAssets().open(fullHdDemo?"original-hls-fullhd-1.ts":"original-hls-1.ts");var demo=new OriginalSyntheticHlsDemo(first,second,fullHdDemo,multiGopDemo)){
    var p=new OriginalLivePresentation(now(),fullHdDemo?64L*1024*1024:2L*1024*1024,false);
    OriginalLivePresentation.Sink sink=new OriginalLivePresentation.Sink(){
     public void discontinuity(long pts){

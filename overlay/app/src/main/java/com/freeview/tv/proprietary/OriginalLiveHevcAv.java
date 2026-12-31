@@ -26,7 +26,7 @@ public final class OriginalLiveHevcAv implements Closeable {
     private final OriginalAacBookSet books;
     private final long[] last;
     private final int bytesLimit,replayLimit;
-    private final boolean checkpointed;
+    private final boolean checkpointed,multiGop;
     private final History[] history;
     private record Encoded(long pts,byte[] payload){Encoded{payload=payload.clone();}}
     private record History(OriginalAacTransport.Config config,long start,long frames,List<Encoded> units,long bytes,OriginalAacPacketSession checkpoint){
@@ -35,17 +35,21 @@ public final class OriginalLiveHevcAv implements Closeable {
     private record AudioResult(List<Audio> audio,History history){}
     public OriginalLiveHevcAv(int slots,int bytesLimit,long now,OriginalAacBookSet books){this(slots,bytesLimit,now,books,0);}
     /** replayLimit is a strict count of retained AAC units since last reset, max 4096. */
-    public OriginalLiveHevcAv(int slots,int bytesLimit,long now,OriginalAacBookSet books,int replayLimit){this(slots,bytesLimit,now,books,replayLimit,false);}
+    public OriginalLiveHevcAv(int slots,int bytesLimit,long now,OriginalAacBookSet books,int replayLimit){this(slots,bytesLimit,now,books,replayLimit,false,false);}
     /** Constant-size state forks, with AAC decoded for each slot even when muted.
      * Explicit opt-in: no encoded history accumulation, and no audio emitted for muted slots. */
     public static OriginalLiveHevcAv checkpointed(int slots,int bytesLimit,long now,OriginalAacBookSet books){
-        return new OriginalLiveHevcAv(slots,bytesLimit,now,books,0,true);
+        return new OriginalLiveHevcAv(slots,bytesLimit,now,books,0,true,false);
     }
-    private OriginalLiveHevcAv(int slots,int bytesLimit,long now,OriginalAacBookSet books,int replayLimit,boolean checkpointed){
+    /** Explicit multi-GOP selected-audio HLS experiment with independent IDR epochs. */
+    public static OriginalLiveHevcAv checkpointedMultiGop(int slots,int bytesLimit,long now,OriginalAacBookSet books){
+        return new OriginalLiveHevcAv(slots,bytesLimit,now,books,0,true,true);
+    }
+    private OriginalLiveHevcAv(int slots,int bytesLimit,long now,OriginalAacBookSet books,int replayLimit,boolean checkpointed,boolean multiGop){
         if(books==null)throw new IllegalArgumentException("explicit reviewed AAC books required");
         if(replayLimit<0||replayLimit>4096)throw new IllegalArgumentException("AAC replay limit");
         live=new OriginalLivePackets(slots,bytesLimit,now);last=new long[slots];java.util.Arrays.fill(last,-1);
-        this.bytesLimit=bytesLimit;this.books=books;this.replayLimit=replayLimit;this.checkpointed=checkpointed;history=new History[slots];
+        this.bytesLimit=bytesLimit;this.books=books;this.replayLimit=replayLimit;this.checkpointed=checkpointed;this.multiGop=multiGop;history=new History[slots];
     }
     public synchronized void source(int slot,URI uri,long now)throws IOException{live.source(slot,uri,now);last[slot]=-1;history[slot]=null;}
     public synchronized void refresh(int slot)throws IOException{live.refresh(slot);}
@@ -53,7 +57,7 @@ public final class OriginalLiveHevcAv implements Closeable {
     public synchronized Batch next(int slot)throws IOException{
         Batch[] decoded={null};History[] candidate={history[slot]};
         var raw=live.next(slot,batch->{
-            var video=OriginalLiveHevc.decode(batch,last[slot],bytesLimit);
+            var video=OriginalLiveHevc.decode(batch,last[slot],bytesLimit,multiGop);
             AudioResult result=batch.audioSelected||replayLimit>0||checkpointed?audio(batch,history[slot]):new AudioResult(List.of(),null);
             candidate[0]=result.history();
             decoded[0]=new Batch(video,result.audio());
