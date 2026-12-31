@@ -7,7 +7,7 @@ import java.util.List;
 /** Opt-in original P slice: square explicit inter, skip, restricted intra and residual; no temporal MVP. */
 public final class OriginalHevcNonResidualP {
     private OriginalHevcNonResidualP(){}
-    public record Result(List<OriginalHevcDisplayQueue.Frame> frames,int explicitLeaves,int movingLeaves,int skipLeaves,int nonzeroMvdLeaves,int residualLeaves,int intraLeaves){
+    public record Result(List<OriginalHevcDisplayQueue.Frame> frames,int explicitLeaves,int movingLeaves,int skipLeaves,int nonzeroMvdLeaves,int residualLeaves,int intraLeaves,int saoChanged){
         public Result {frames=List.copyOf(frames);}
     }
     public static Result decode(OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int poc,OriginalHevcInterSequence sequence)throws IOException{
@@ -19,16 +19,18 @@ public final class OriginalHevcNonResidualP {
     private static Result decode(OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int poc,OriginalHevcInterSequence sequence,boolean allowResidual)throws IOException{
         if(p==null||h==null||sequence==null||h.sliceType()!=1||h.l0Count()!=1||h.l1Count()!=0||!h.l0Modification().isEmpty()||!h.l1Modification().isEmpty()
                 ||(p.profileIdc()!=1&&p.profileIdc()!=2)||(p.depth()!=8&&p.depth()!=10)||h.maxMergeCandidates()<1||h.maxMergeCandidates()>5
-                ||h.temporal()||h.cabacInit()||h.weights()!=null||h.saoLuma()||h.saoChroma()||!p.deblockDisabled()||p.overrideDeblock()
+                ||h.temporal()||h.cabacInit()||h.weights()!=null||((h.saoLuma()||h.saoChroma())&&!allowResidual)||!p.deblockDisabled()||p.overrideDeblock()
                 ||p.transquantBypass()||(h.nalType()!=0&&h.nalType()!=1)||p.pocBits()<4||p.pocBits()>16||Math.floorMod(poc,1<<p.pocBits())!=h.pocLsb())
             throw new IOException("unsupported explicit P configuration");
         var grid=new OriginalHevcMotionGrid(p.width(),p.height(),p.minCbSize(),p.parallelMergeLog2());
         // P CABAC: split (3), skip (3), merge_idx, pred_mode, part_mode first, merge_flag, MVD0/1, MVP, root CBF.
         var bank=new OriginalHevcContextBank(new OriginalAvcCabacCore(h.payload()),OriginalHevcPResidual.init(new int[]{107,139,126,197,185,201,122,149,154,110,140,198,168,79,149,111}),h.qp());
+        OriginalHevcSaoPicture sao=h.saoLuma()||h.saoChroma()?new OriginalHevcSaoPicture(p.width(),p.height(),p.ctuSize(),p.depth(),h.saoLuma(),h.saoChroma(),bank,OriginalHevcPResidual.SAO_MERGE,OriginalHevcPResidual.SAO_TYPE):null;
         var blocks=new ArrayList<OriginalHevcInterSequence.Block>();int[] stats={0,0,0,0,0,0};
         int columns=p.width()/p.minCbSize();int[] intraModes=new int[columns*(p.height()/p.minCbSize())];
         java.util.Arrays.fill(intraModes,1);
         OriginalHevcSkipTree.read(p.width(),p.height(),p.minCbSize(),p.ctuSize(),new OriginalHevcSkipTree.Bins(){
+            public void beginCtu(int x,int y)throws IOException{if(sao!=null)sao.ctu(x,y);}
             public int split(int context)throws IOException{return bank.decision(context);}
             public int skip(int context)throws IOException{return bank.decision(3+context);}
             void append(int x,int y,int n,OriginalHevcMotionGrid.Vector mv,int[][] residual)throws IOException{
@@ -85,7 +87,10 @@ public final class OriginalHevcNonResidualP {
             }
             public int terminate()throws IOException{return bank.terminate();}
         });
-        try{return new Result(sequence.inter(poc,h.references(),h.nalType()==1,h.output(),1,null,0,null,blocks),stats[0],stats[1],stats[2],stats[3],stats[4],stats[5]);}
+        try{
+         var frames=sequence.inter(poc,h.references(),h.nalType()==1,h.output(),1,null,0,null,blocks,sao==null?null:sao::filter);
+         return new Result(frames,stats[0],stats[1],stats[2],stats[3],stats[4],stats[5],sao==null?0:sao.changed());
+        }
         catch(IllegalArgumentException|IllegalStateException e){throw new IOException("invalid explicit P reference state",e);}
     }
 }

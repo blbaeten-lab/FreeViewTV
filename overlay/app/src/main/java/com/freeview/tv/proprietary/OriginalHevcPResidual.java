@@ -15,11 +15,11 @@ final class OriginalHevcPResidual {
             154,196,196,167,154,152,167,182,182,134,149,136,153,121,136,137,169,194,166,167,154,167,137,182,
             107,167,91,122,107,167};
         if(base.length!=BASE||table.length!=119)throw new IllegalArgumentException("context layout");
-        int[] out=Arrays.copyOf(base,base.length+table.length+2);System.arraycopy(table,0,out,base.length,table.length);
+        int[] out=Arrays.copyOf(base,base.length+table.length+4);System.arraycopy(table,0,out,base.length,table.length);
         // P slice prev_intra_luma_pred_flag and intra_chroma_pred_mode (H.265 Tables 9-12/13).
-        out[base.length+table.length]=154;out[base.length+table.length+1]=152;return out;
+        out[base.length+table.length]=154;out[base.length+table.length+1]=152;out[base.length+table.length+2]=153;out[base.length+table.length+3]=185;return out;
     }
-    static final int INTRA_LUMA=BASE+119,INTRA_CHROMA=BASE+120;
+    static final int INTRA_LUMA=BASE+119,INTRA_CHROMA=BASE+120,SAO_MERGE=BASE+121,SAO_TYPE=BASE+122;
     static int[][] decodeIntra(OriginalHevcContextBank bank,OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int n)throws IOException{
         if(n!=16||p.ctuSize()!=16||p.minCbSize()!=16||p.intraTransformDepth()!=0||n<p.minTransformSize()||n>p.maxTransformSize()||p.scalingEnabled()||p.transformSkip()||p.qpDelta()||p.chromaOffsets())throw new IOException("unsupported P intra transform configuration");
         // Chroma root CBF and luma depth-0 CBF share already adapted P contexts.

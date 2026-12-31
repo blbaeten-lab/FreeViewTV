@@ -28,6 +28,10 @@ public final class OriginalHevcInterSequence {
  }
  public List<OriginalHevcDisplayQueue.Frame> intra(int poc,OriginalHevcShortTermRps rps,boolean reference,boolean output,int[][] planes){return display.commit(refs,poc,rps,reference,output,planes);}
  public List<OriginalHevcDisplayQueue.Frame> inter(int poc,OriginalHevcShortTermRps rps,boolean reference,boolean output,int count0,int[] mod0,int count1,int[] mod1,List<Block> blocks){
+  return inter(poc,rps,reference,output,count0,mod0,count1,mod1,blocks,null);
+ }
+ interface PictureFilter {int[][] filter(int[][] pixels);}
+ List<OriginalHevcDisplayQueue.Frame> inter(int poc,OriginalHevcShortTermRps rps,boolean reference,boolean output,int count0,int[] mod0,int count1,int[] mod1,List<Block> blocks,PictureFilter filter){
   if(blocks==null||blocks.isEmpty()||count0<0||count0>16||count1<0||count1>16||count0+count1==0||count0==0&&mod0!=null||count1==0&&mod1!=null)throw new IllegalArgumentException("inter configuration");
   int[] l0=count0==0?new int[0]:refs.referenceList(poc,rps,false,count0,mod0),l1=count1==0?new int[0]:refs.referenceList(poc,rps,true,count1,mod1);
   refs.begin();try{
@@ -37,7 +41,7 @@ public final class OriginalHevcInterSequence {
     if(t.weights==null)refs.block(t.plane,t.x,t.y,t.w,t.h,a,ax,ay,b,t.bx,t.by,t.residual);
     else {int[] v=t.weights;refs.weightedBlock(t.plane,t.x,t.y,t.w,t.h,a,ax,ay,b,t.bx,t.by,t.residual,v[0],v[left?1:3],v[left?2:4],v[3],v[4]);}
    }
-   return display.commit(refs,poc,rps,reference,output,refs.finish());
+   int[][] picture=refs.finish();return display.commit(refs,poc,rps,reference,output,filter==null?picture:filter.filter(picture));
   }finally{refs.begin();}
  }
  public Set<Integer> references(){return refs.referencePocs();}
