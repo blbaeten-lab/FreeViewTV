@@ -11,10 +11,10 @@ public final class OriginalHevcMotion {
   private Plane(int[] samples,int width,int height,int depth,boolean sharedImmutable){
    if(width<1||height<1||(long)width*height>Integer.MAX_VALUE||samples==null||samples.length!=(long)width*height||(depth!=8&&depth!=10))throw new IllegalArgumentException("reference dimensions or depth");
    this.samples=sharedImmutable?samples:samples.clone();this.width=width;this.height=height;this.depth=depth;
-   for(int v:this.samples)if(v<0||v>=(1<<depth))throw new IllegalArgumentException("reference sample range");
+   if(!sharedImmutable)for(int v:this.samples)if(v<0||v>=(1<<depth))throw new IllegalArgumentException("reference sample range");
   }
-  // Only the display queue's private immutable snapshot may be shared.
-  static Plane sharedSnapshot(int[] samples,int width,int height,int depth){return new Plane(samples,width,height,depth,true);}
+  // Only the display queue can supply its already validated private immutable snapshot.
+  static Plane sharedValidatedSnapshot(int[] samples,int width,int height,int depth){return new Plane(samples,width,height,depth,true);}
   private int at(long x,long y){return samples[(int)Math.max(0,Math.min(height-1L,y))*width+(int)Math.max(0,Math.min(width-1L,x))];}
   private int horizontal(long x,long y,int[] coeff,int offset){int a=0;for(int i=0;i<coeff.length;i++)a+=coeff[i]*at(x+i-offset,y);return a;}
   // Numerator at scale 2^(20-depth). Fractional phase is constant

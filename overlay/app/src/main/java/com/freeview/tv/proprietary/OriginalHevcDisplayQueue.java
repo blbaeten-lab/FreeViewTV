@@ -7,6 +7,13 @@ public final class OriginalHevcDisplayQueue {
   public final int poc,width,height,depth; private final int[][] planes;
   private Frame(int poc,int width,int height,int depth,int[][] planes){this.poc=poc;this.width=width;this.height=height;this.depth=depth;this.planes=planes;}
   public int[][] planes(){return copy(planes);}
+  /** The frame can create read-only motion planes without exposing its arrays.
+   * Its private snapshot was validated before publication. */
+  OriginalHevcMotion.Plane[] referencePlanes(){
+   OriginalHevcMotion.Plane[] p=new OriginalHevcMotion.Plane[3];
+   for(int i=0;i<3;i++)p[i]=OriginalHevcMotion.Plane.sharedValidatedSnapshot(planes[i],i==0?width:width/2,i==0?height:height/2,depth);
+   return p;
+  }
   /** Internal presentation only: immutable private snapshots are read directly;
    * callers receive a newly allocated ARGB array, never the reference planes. */
   OriginalMjpeg.Frame displayArgb(boolean bt709){return new OriginalMjpeg.Frame(width,height,OriginalVideoDecoder.i420IntPlanes(planes,width,height,depth,bt709));}
@@ -35,14 +42,19 @@ public final class OriginalHevcDisplayQueue {
   this.width=width;this.height=height;this.depth=depth;this.reorder=reorder;
  }
  private static int[][] copy(int[][] src){int[][] out=new int[src.length][];for(int i=0;i<src.length;i++)out[i]=src[i].clone();return out;}
- private void validatePlanes(int[][] planes){
+ private void validateShape(int[][] planes){
   if(planes==null||planes.length!=3)throw new IllegalArgumentException("planes");
-  for(int i=0;i<3;i++){if(planes[i]==null||planes[i].length!=(i==0?width*height:width*height/4))throw new IllegalArgumentException("plane dimensions");for(int s:planes[i])if(s<0||s>=(1<<depth))throw new IllegalArgumentException("sample range");}
+  for(int i=0;i<3;i++)if(planes[i]==null||planes[i].length!=(i==0?width*height:width*height/4))throw new IllegalArgumentException("plane dimensions");
+ }
+ private void validatePlanes(int[][] planes){
+  validateShape(planes);
+  for(int[] plane:planes)for(int s:plane)if(s<0||s>=(1<<depth))throw new IllegalArgumentException("sample range");
  }
  private Frame validate(int poc,int[][] planes){
   if(ended||pending.containsKey(poc)||(last!=null&&poc<=last)||planes==null||planes.length!=3)throw new IllegalArgumentException("display order or planes");
-  validatePlanes(planes);
-  return new Frame(poc,width,height,depth,copy(planes));
+  validateShape(planes);
+  int[][] privateSnapshot=copy(planes);validatePlanes(privateSnapshot);
+  return new Frame(poc,width,height,depth,privateSnapshot);
  }
  private Frame pop(){Frame f=pending.pollFirstEntry().getValue();last=f.poc;return f;}
  public List<Frame> offer(int poc,int[][] planes){Frame f=validate(poc,planes);pending.put(poc,f);return pending.size()>reorder?List.of(pop()):List.of();}
@@ -53,7 +65,7 @@ public final class OriginalHevcDisplayQueue {
   Frame f=output?validate(poc,planes):null;
   // A displayed reference picture already owns a validated private copy.
   // Both readers may share it without exposing mutable caller-owned planes.
-  if(f!=null&&reference)refs.commitSharedSnapshot(poc,rps,true,f.planes);
+  if(f!=null&&reference)refs.commitSharedSnapshot(poc,rps,f);
   else refs.commit(poc,rps,reference,planes);
   if(f==null)return List.of();pending.put(poc,f);return pending.size()>reorder?List.of(pop()):List.of();
  }

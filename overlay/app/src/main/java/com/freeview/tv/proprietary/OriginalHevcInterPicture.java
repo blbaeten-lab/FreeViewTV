@@ -17,17 +17,23 @@ public final class OriginalHevcInterPicture {
  public Set<Integer> referencePocs(){return Collections.unmodifiableSet(new LinkedHashSet<>(refs.keySet()));}
  /** Atomically apply short-term marking and optionally insert the completed picture.
   * Unused-but-retained RPS entries are preserved. Long-term references are unsupported. */
- public void commit(int poc,OriginalHevcShortTermRps rps,boolean reference,int[][] planes){commit(poc,rps,reference,planes,false);}
+ public void commit(int poc,OriginalHevcShortTermRps rps,boolean reference,int[][] planes){commit(poc,rps,reference,planes,null);}
  // Caller is the display queue after it created a private immutable snapshot.
- void commitSharedSnapshot(int poc,OriginalHevcShortTermRps rps,boolean reference,int[][] planes){commit(poc,rps,reference,planes,true);}
- private void commit(int poc,OriginalHevcShortTermRps rps,boolean reference,int[][] planes,boolean sharedImmutable){
+ void commitSharedSnapshot(int poc,OriginalHevcShortTermRps rps,OriginalHevcDisplayQueue.Frame frame){
+  if(frame==null||frame.poc!=poc||!matches(frame.width,frame.height,frame.depth))throw new IllegalArgumentException("shared reference format");
+  commit(poc,rps,true,null,frame);
+ }
+ private void commit(int poc,OriginalHevcShortTermRps rps,boolean reference,int[][] planes,OriginalHevcDisplayQueue.Frame shared){
   if(rps==null||refs.containsKey(poc))throw new IllegalArgumentException("RPS or duplicate POC");
   LinkedHashMap<Integer,OriginalHevcMotion.Plane[]> next=new LinkedHashMap<>();
   int[] deltas=rps.deltas();boolean[] used=rps.used();
   for(int i=0;i<deltas.length;i++){long k=(long)poc+deltas[i];if(k<Integer.MIN_VALUE||k>Integer.MAX_VALUE)throw new IllegalArgumentException("reference POC overflow");
    OriginalHevcMotion.Plane[] old=refs.get((int)k);if(old!=null)next.put((int)k,old);else if(used[i])throw new IllegalArgumentException("missing active reference");}
-  if(reference){if(next.size()>=limit||planes==null||planes.length!=3)throw new IllegalArgumentException("reference capacity or planes");
-   OriginalHevcMotion.Plane[] p=new OriginalHevcMotion.Plane[3];for(int i=0;i<3;i++)p[i]=sharedImmutable?OriginalHevcMotion.Plane.sharedSnapshot(planes[i],i==0?width:width/2,i==0?height:height/2,depth):new OriginalHevcMotion.Plane(planes[i],i==0?width:width/2,i==0?height:height/2,depth);next.put(poc,p);}
+  if(reference){if(next.size()>=limit||shared==null&&(planes==null||planes.length!=3))throw new IllegalArgumentException("reference capacity or planes");
+   OriginalHevcMotion.Plane[] p;
+   if(shared!=null)p=shared.referencePlanes();
+   else{p=new OriginalHevcMotion.Plane[3];for(int i=0;i<3;i++)p[i]=new OriginalHevcMotion.Plane(planes[i],i==0?width:width/2,i==0?height:height/2,depth);}
+   next.put(poc,p);}
   refs.clear();refs.putAll(next);
  }
  public void release(int poc){refs.remove(poc);}
