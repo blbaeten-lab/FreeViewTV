@@ -23,6 +23,29 @@ def patch_main_activity(data):
     patched = data.replace(MAIN_OLD.encode(), MAIN_NEW.encode(), 1)
     if hashlib.sha256(patched).hexdigest() != MAIN_AFTER:
         raise SystemExit("R85 MainActivity patch hash mismatch")
+    # The R191 MainActivity is the exact already verified experimental base.
+    import json, os, subprocess, tempfile
+    folder = Path(__file__).resolve().parent / "firestick-ui"
+    pins = json.loads((folder / "pins.json").read_text(encoding="utf-8"))
+    patch = folder / "MainActivity.patch"
+    if hashlib.sha256(patched).hexdigest() != pins["baseline_main_sha256"] or hashlib.sha256(patch.read_bytes()).hexdigest() != pins["patch_sha256"]:
+        raise SystemExit("Firestick UI baseline or code patch mismatch")
+    reference = os.environ.get("ELITE_FIRESTICK_REFERENCE_MAIN")
+    if reference:
+        p = Path(reference)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(patched)
+    with tempfile.TemporaryDirectory() as directory:
+        file = Path(directory) / "MainActivity.java"
+        file.write_bytes(patched)
+        subprocess.run(["patch", "--batch", "--forward", "--fuzz=0", str(file), "-i", str(patch)], check=True)
+        patched = file.read_bytes()
+    if hashlib.sha256(patched).hexdigest() != pins["candidate_main_sha256"]:
+        raise SystemExit("exact Firestick UI output mismatch")
+    for rel, digest in pins["code_files"].items():
+        file = OVERLAY / rel
+        if not file.is_file() or hashlib.sha256(file.read_bytes()).hexdigest() != digest:
+            raise SystemExit("exact Firestick UI code file mismatch: " + rel)
     return patched
 
 if hashlib.sha256(BASE.read_bytes()).hexdigest() != BASE_SHA:
