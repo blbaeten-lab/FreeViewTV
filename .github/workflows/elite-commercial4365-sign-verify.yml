@@ -1,4 +1,4 @@
-name: Android 4365 signed candidate and emulator upgrade (no publish)
+name: Android 4365 exact signed upgrade retry (no publish)
 on:
   push:
     branches: ['dot/elite-commercial4365-sign-20261231']
@@ -7,98 +7,21 @@ permissions:
   contents: read
   actions: read
 jobs:
-  sign:
+  upgrade:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: Elite-4365-validation-only
-          run-id: 52978377782
+          name: Elite-4365-signed-validation-only
+          run-id: 52978997962
           github-token: ${{ github.token }}
           repository: blbaeten-lab/FreeViewTV
-          path: ${{ runner.temp }}/candidate
-      - name: Verify exact CI run and prepare artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh run view 52978377782 --repo blbaeten-lab/FreeViewTV --json status,conclusion,headSha | python3 -c 'import json,sys; assert json.load(sys.stdin)=={"status":"completed","conclusion":"success","headSha":"a50d0aa60ea55ed0ebe3acf429840b74eff3794a"}'
-          mapfile -t apks < <(find "$RUNNER_TEMP/candidate" -name app-release-unsigned.apk)
-          mapfile -t sources < <(find "$RUNNER_TEMP/candidate" -name EliteVision-4365-Android-Project.zip)
-          test "${#apks[@]}" -eq 1 && test "${#sources[@]}" -eq 1
-          cp "${apks[0]}" "$RUNNER_TEMP/unsigned.apk"
-          unzip -tq "${sources[0]}"
-          unzip -q "${sources[0]}" -d "$RUNNER_TEMP/elite-source"
-          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          M="$SDK/cmdline-tools/latest/bin/sdkmanager"
-          if [[ ! -x "$M" ]];then M=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1);fi
-          "$M" --sdk_root="$SDK" 'build-tools;35.0.0'
-          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
-      - name: Sign exact validated APK using existing repository signing key
-        env:
-          SIGNING_BUNDLE: ${{ secrets.FREEVIEW_SIGNING }}
-        run: |
-          set -euo pipefail
-          test -n "$SIGNING_BUNDLE" || { echo 'Existing signing secret unavailable'; exit 1; }
-          export SIGNING_PASSWORD="$(printf '%s\n' "$SIGNING_BUNDLE" | head -n 1 | tr -d '\r')"
-          test -n "$SIGNING_PASSWORD"
-          echo "::add-mask::$SIGNING_PASSWORD"
-          KEY="$RUNNER_TEMP/signing.p12"
-          trap 'rm -f "$KEY"' EXIT
-          umask 077
-          printf '%s\n' "$SIGNING_BUNDLE" | tail -n +2 | tr -d '\r\n ' | base64 -d > "$KEY"
-          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-          "$TOOLS/zipalign" -f 4 "$RUNNER_TEMP/unsigned.apk" "$RUNNER_TEMP/aligned.apk"
-          "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias freeview --ks-pass env:SIGNING_PASSWORD --out "$RUNNER_TEMP/EliteVision-4365.apk" "$RUNNER_TEMP/aligned.apk"
-      - name: Verify signing, APK package, native ABIs and exact stable baseline
-        run: |
-          set -euo pipefail
-          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-          SRC="$RUNNER_TEMP/elite-source"
-          curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 --max-time 180 --max-filesize 157286400 'https://github.com/blbaeten-lab/FreeViewTV/releases/download/v4363/FreeViewTV.apk' -o "$RUNNER_TEMP/EliteVision-4363.apk"
-          echo "8afe679404045e455e85834f1cb66ba3ad7342fa3d3d7f8fbbea0478729990eb  $RUNNER_TEMP/EliteVision-4363.apk" | sha256sum -c -
-          for v in 4363 4365;do
-            "$TOOLS/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/EliteVision-$v.apk" > "$RUNNER_TEMP/signature-$v.txt"
-            "$TOOLS/aapt" dump badging "$RUNNER_TEMP/EliteVision-$v.apk" > "$RUNNER_TEMP/badging-$v.txt"
-            python3 "$SRC/tools/verify-apk.py" "$RUNNER_TEMP/badging-$v.txt" "$v"
-          done
-          python3 "$SRC/tools/verify-upgrade-signer4110.py" "$RUNNER_TEMP/signature-4363.txt" "$RUNNER_TEMP/signature-4365.txt"
-          "$TOOLS/zipalign" -c 4 "$RUNNER_TEMP/EliteVision-4365.apk"
-          python3 "$SRC/tools/verify-bridge-apk4107.py" "$RUNNER_TEMP/EliteVision-4365.apk"
-          python3 "$SRC/tools/verify-native4113.py" "$RUNNER_TEMP/EliteVision-4365.apk"
-          mkdir -p "$RUNNER_TEMP/verified"
-          cp "$RUNNER_TEMP"/EliteVision-{4363,4365}.apk "$RUNNER_TEMP/verified/"
-          (cd "$RUNNER_TEMP/verified"; sha256sum EliteVision-4365.apk > EliteVision-4365.apk.sha256)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Elite-4365-signed-validation-only
-          path: ${{ runner.temp }}/verified/
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: Elite-4365-signature-evidence
-          path: |
-            ${{ runner.temp }}/signature-*.txt
-            ${{ runner.temp }}/badging-*.txt
-          if-no-files-found: ignore
-  upgrade:
-    needs: sign
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: Elite-4365-signed-validation-only
           path: ${{ runner.temp }}/verified
-      - name: Verify exact signed update on Android emulator
+      - name: Verify exact previously signed update on Android emulator
         run: bash tools/emulator-upgrade.sh
       - uses: actions/upload-artifact@v4
         if: always()

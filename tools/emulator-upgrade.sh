@@ -8,26 +8,38 @@ M="$SDK/cmdline-tools/latest/bin/sdkmanager"
 if [[ ! -x "$M" ]];then M=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1);fi
 A="$(dirname "$M")/avdmanager"
 export PATH="$SDK/platform-tools:$SDK/emulator:$PATH"
+# Both Java avdmanager and native emulator must resolve the same explicit AVD home.
+export ANDROID_USER_HOME="$RUNNER_TEMP/elite-android-user"
+export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+adb(){ timeout --kill-after=5s 45s "$SDK/platform-tools/adb" "$@"; }
 test -e /dev/kvm || { echo 'KVM unavailable; exact APK emulator acceptance not established'; exit 1; }
 sudo chmod a+rw /dev/kvm
 "$M" --sdk_root="$SDK" 'emulator' 'platform-tools' 'system-images;android-30;google_apis;x86_64'
-echo no | "$A" create avd --force --name elite4365 --package 'system-images;android-30;google_apis;x86_64'
+printf "no\n" | timeout 90 "$A" create avd --force --name elite4365 --path "$ANDROID_AVD_HOME/elite4365.avd" --package 'system-images;android-30;google_apis;x86_64'
+test -f "$ANDROID_AVD_HOME/elite4365.ini"
+test -f "$ANDROID_AVD_HOME/elite4365.avd/config.ini"
+emulator -list-avds | tee "$E/avds.txt"
+grep -Fxq elite4365 "$E/avds.txt"
 emulator -avd elite4365 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data > "$E/emulator.log" 2>&1 &
 EMU=$!
 python3 "$GITHUB_WORKSPACE/tools/synthetic-art-server.py" > "$E/art-server.log" 2>&1 &
 ART=$!
-cleanup(){ adb logcat -d -t 1500 > "$E/logcat.txt" 2>/dev/null || true; kill "$EMU" "$ART" 2>/dev/null || true; }
+cleanup(){ timeout --kill-after=2s 12s "$SDK/platform-tools/adb" logcat -d -t 1500 > "$E/logcat.txt" 2>/dev/null || true; kill "$EMU" "$ART" 2>/dev/null || true; }
 trap cleanup EXIT
-timeout 240 adb wait-for-device
-for n in $(seq 1 120);do
- [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] && break
+# Poll the process as well as ADB, without blocking after emulator exits.
+timeout 10 "$SDK/platform-tools/adb" start-server
+for n in $(seq 1 100);do
+ kill -0 "$EMU" 2>/dev/null || { echo 'Emulator process exited before boot';cat "$E/emulator.log";exit 1; }
+ if [[ "$(timeout --kill-after=2s 4s "$SDK/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]];then break;fi
  sleep 2
 done
 [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { echo 'Emulator boot failed';exit 1; }
 adb shell getprop ro.product.cpu.abilist | tee "$E/abis.txt"
 grep -Eq 'arm64-v8a|armeabi-v7a' "$E/abis.txt" || { echo 'Emulator has no ARM application support; do not claim exact package acceptance';exit 1; }
 adb root
-timeout 45 adb wait-for-device
+timeout --kill-after=5s 45s "$SDK/platform-tools/adb" wait-for-device
 adb shell test "$(adb shell id -u | tr -d '\r')" = 0
 adb shell input keyevent 82
 cd "$RUNNER_TEMP/verified"
