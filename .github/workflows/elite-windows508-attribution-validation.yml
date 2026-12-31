@@ -52,7 +52,10 @@ jobs:
           foreach ($Relative in @('main.py','build_windows.py','smoke.py','attribution_payload.py','attribution_ui.py','tests/test_attribution508.py')) {
             Copy-Item -LiteralPath (Join-Path $Root ("overlay/"+$Relative)) -Destination (Join-Path $Source $Relative) -Force
           }
-          $Native = Join-Path $Root 'exact-native508/EliteVision-508-Windows-x64.zip'
+          $NativeMatches = @(Get-ChildItem (Join-Path $Root 'exact-native508') -Recurse -File -Filter 'EliteVision-508-Windows-x64.zip')
+          if ($NativeMatches.Count -ne 1) { throw 'Expected exactly one nested Windows508 native ZIP' }
+          $Native = $NativeMatches[0].FullName
+          if ((Get-FileHash -LiteralPath $Native -Algorithm SHA256).Hash.ToLower() -ne 'e4ee5225a4f14ae954ea4561bf0e331e0a77b623c51a6ee74ee1f78e72f5c76a') { throw 'Exact Windows508 native archive mismatch' }
           python tools/reconstruct_notices.py --cache (Join-Path $env:RUNNER_TEMP 'elite-official-notices-cache') --native $Native --out (Join-Path $Source 'attribution') 2>&1 | Tee-Object (Join-Path $Evidence '01-source-reconstruction.log')
           if ($LASTEXITCODE -ne 0) { throw 'Scoped notice reconstruction failed' }
           python (Join-Path $Source 'stage_media.py') (Join-Path $Root 'exact-8bit') (Join-Path $Root 'exact-main10') (Join-Path $Source 'commercial_media')
