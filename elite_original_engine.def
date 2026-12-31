@@ -22,3 +22,24 @@ EXPORTS
     elite_ts_packet_header
     elite_ts_demux
     elite_flac_decode_frame
+    elite_audio_pcm
+    elite_audio_float
+    elite_audio_g711
+    elite_audio_ima
+    elite_audio_ms
+    elite_audio_acm_parse
+    elite_audio_acm_packet
+    elite_aac_config_parse
+    elite_aac_config_bytes
+    elite_aac_raw_unit
+    elite_aac_adts
+    elite_aac_bits_init
+    elite_aac_bits_read
+    elite_aac_geometry_read
+    elite_aac_sections_read
+    elite_aac_book_create
+    elite_aac_book_destroy
+    elite_aac_book_decode
+    elite_aac_scales
+    elite_aac_tuple
+    elite_aac_band

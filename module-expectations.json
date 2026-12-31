@@ -63,5 +63,21 @@
     "generator": "GenerateFlacVectors",
     "swift": "SwiftFlacReference.swift",
     "exact_count": "2581"
+  },
+  "audio": {
+    "source_pins_sha256": "c33fc2f0a1fb6cda397c4862e9691f62735303822a47d7981663ba569b711bb2",
+    "vector_sha256": "59f9d08ec581d9a562afd7f7eb74be80e821c245a54f626cd6c3dc4923198321",
+    "fnv": "76f87dffff216a5c",
+    "generator": "GenerateAudioVectors",
+    "swift": "SwiftAudioReference.swift",
+    "exact_count": "16187"
+  },
+  "aac": {
+    "source_pins_sha256": "a22ffdf123ee7289d97b16ecb2ac03cdce526360753cd1589eb5f02c79f51ffc",
+    "vector_sha256": "16258e330b0b017b6698a5aef1bbcd4cd0c00729f0c96d785eb967eac849370d",
+    "fnv": "80e7e00aebe9c65f",
+    "generator": "GenerateAacVectors",
+    "swift": "SwiftAacReference.swift",
+    "exact_count": "68868"
   }
 }

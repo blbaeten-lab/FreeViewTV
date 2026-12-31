@@ -1,0 +1,20 @@
+{
+  "files": {
+    ".github/workflows/elite-original-portable-audio-r175.yml": "c10ecde00231daa9d224fc29b0e896297d0fce073e5be616ea3a86aded147421",
+    "include/elite_original_audio.h": "7ed1a670516297144d5267a62598c4b00fe8c67ba2c03891bad964d28255b40f",
+    "include/module.modulemap": "5bba0ca32616c940eb0a9d1f9b7bcf8e96aff7cf6e2d374e6c9b3eb3e70cf034",
+    "reference-java/MatroskaDemuxer.java": "0bb5f7484c04068b55e029f524f3b76b10e538839fbac785e66e34a5d76e59a9",
+    "reference-java/MediaInput.java": "102b6a5ed8f8bc1bbce499ddd26832ecb525fd14b1949edb7b7ffd73738eeea7",
+    "reference-java/OriginalAudioDecoder.java": "18b313dddcce7da8785bd02df976c9f6443983a57f708431eff5f29b24e71710",
+    "reference-java/OriginalFlac.java": "8b240fbef080cf3bf59381626aac510ac44cb5d77013d9eaede86af5e2f5e265",
+    "reference-java/OriginalPacketAudio.java": "8b7e5413c3f15bf5d118801c56ef83839c0564e41d46ecd62bc3a02321c85894",
+    "reference-java/RangeMediaReader.java": "20b6bad8ae3eb6212d35e70730163a06b33e731a4e88b07324416621075ab3b4",
+    "src/elite_original_audio.c": "946145765d7a02915a4187d073b30d961ad353aefd3c55ce81da725095f735d0",
+    "swift/SwiftAudioReference.swift": "c883689b89a86975d3e3b39cdb37f330c644f882ddac48173bf2259dc244a2d3",
+    "tests/GenerateAudioVectors.java": "0abb5cb53bde9d0ac0376c4775100b74613b6610d1def73cbce2613b2f4227c5",
+    "tests/reference_runner.c": "00cc32b80472df545ba2890222d4e3749feb8276c588bb08f2dd90fb058d7379",
+    "tools/local-proof.sh": "2e4661ae59b7ef7f6ba80e2d0b364dce3afbdf6b10f84288651efd6862297a3c",
+    "tools/verify-pins.py": "f6318df4b2021964db5034165fbdb5561601863bc727e660a84370d0c7e0f6ed"
+  },
+  "vector_sha256": "59f9d08ec581d9a562afd7f7eb74be80e821c245a54f626cd6c3dc4923198321"
+}

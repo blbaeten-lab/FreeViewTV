@@ -8,4 +8,6 @@
 #include "elite_original_matroska.h"
 #include "elite_original_ts.h"
 #include "elite_original_flac.h"
+#include "elite_original_audio.h"
+#include "elite_original_aac.h"
 #endif

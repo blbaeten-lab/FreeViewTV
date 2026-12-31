@@ -64,6 +64,24 @@ static int chain_audio(const char *path){
  }
  fclose(f);CHECK(negative>0);printf("PASS unified demux/FLAC: two procedural frames, %" PRIu32 " exact signed PCM samples through each Matroska and TS PES route\n",total);return 0;
 }
+static int extra_audio_aac(void){
+ uint8_t asc[]={0x11,0x90},adts[]={0xff,0xf1,0x4c,0x80,1,0x1f,0xfc,0x60};
+ elite_aac_config ac;CHECK(elite_aac_config_parse(asc,2,&ac)==0&&ac.sample_rate==48000&&ac.channels==2);
+ elite_aac_unit unit;size_t count=0;
+ CHECK(elite_aac_adts(adts,sizeof(adts),0,&unit,1,&count)==0&&count==1&&unit.payload_size==1&&unit.payload_offset==7);
+ int32_t codes[]={0,2,3},lengths[]={1,2,2},symbols[]={-7,19,42};elite_aac_book *book=NULL;elite_aac_bits b;int32_t x=0,y=0;
+ CHECK(elite_aac_book_create(codes,lengths,symbols,3,&book)==0&&book);
+ CHECK(elite_aac_bits_init(&b,adts+unit.payload_offset,unit.payload_size,3)==0);
+ CHECK(elite_aac_book_decode(book,&b,&x)==0&&elite_aac_book_decode(book,&b,&y)==0&&x==-7&&y==42&&b.pos==3);
+ elite_aac_book_destroy(book);
+ uint8_t pcm[]={0,128,255},law[]={255,0,128},ima[]={0,0,0,0,0x11,0x11,0x11,0x11};
+ int16_t out[9];
+ CHECK(elite_audio_pcm(pcm,3,8,0,out,9,&count)==0&&count==3&&out[0]==-32768&&out[1]==0&&out[2]==32512);
+ CHECK(elite_audio_g711(law,3,0,out,9,&count)==0&&count==3&&out[0]==0&&out[1]==-32124&&out[2]==32124);
+ CHECK(elite_audio_ima(ima,8,1,0,out,9,&count)==0&&count==9&&out[1]==1);
+ CHECK(elite_audio_ima(ima,8,1,1,out,9,&count)==0&&count==9&&out[1]==2);
+ puts("PASS unified AAC synthetic-prefix symbols -7,42; PCM/G711 and distinct WAV/ACM IMA outputs");return 0;
+}
 int main(int argc,char **argv){
  CHECK(argc==2);
  uint32_t samples=0;
@@ -93,5 +111,6 @@ int main(int argc,char **argv){
 #endif
  printf("PASS unified link: five video math modules, 8/10 bit, %" PRIu32 " reconstructed output samples\n",samples);
  CHECK(chain_audio(argv[1])==0);
+ CHECK(extra_audio_aac()==0);
  return 0;
 }

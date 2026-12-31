@@ -1,3 +1,5 @@
+import EliteOriginalAac
+import EliteOriginalAudio
 import Foundation
 import EliteOriginalMatroska
 import EliteOriginalTs
@@ -94,3 +96,25 @@ for _ in 0..<2{
 }
 precondition(negatives>0)
 print("PASS unified Swift demux/FLAC: two procedural frames, \(audioCount) exact signed PCM samples through each Matroska and TS PES route")
+
+let asc:[UInt8]=[0x11,0x90],adts:[UInt8]=[0xff,0xf1,0x4c,0x80,1,0x1f,0xfc,0x60]
+var ac=elite_aac_config(),unit=elite_aac_unit(),count=0
+precondition(elite_aac_config_parse(asc,2,&ac)==0&&ac.sample_rate==48000&&ac.channels==2)
+precondition(elite_aac_adts(adts,adts.count,0,&unit,1,&count)==0&&count==1&&unit.payload_size==1&&unit.payload_offset==7)
+let codes:[Int32]=[0,2,3],lengths:[Int32]=[1,2,2],symbols:[Int32]=[-7,19,42]
+var book:OpaquePointer?=nil
+precondition(elite_aac_book_create(codes,lengths,symbols,3,&book)==0&&book != nil)
+let payload=Array(adts[Int(unit.payload_offset)..<Int(unit.payload_offset)+Int(unit.payload_size)])
+payload.withUnsafeBufferPointer { p in
+    var b=elite_aac_bits(),x:Int32=0,y:Int32=0
+    precondition(elite_aac_bits_init(&b,p.baseAddress,p.count,3)==0)
+    precondition(elite_aac_book_decode(book,&b,&x)==0&&elite_aac_book_decode(book,&b,&y)==0&&x == -7&&y==42&&b.pos==3)
+}
+elite_aac_book_destroy(book)
+let pcm:[UInt8]=[0,128,255],law:[UInt8]=[255,0,128],ima:[UInt8]=[0,0,0,0,0x11,0x11,0x11,0x11]
+var out=[Int16](repeating:0,count:9)
+precondition(elite_audio_pcm(pcm,3,8,0,&out,9,&count)==0&&count==3&&out[0] == -32768&&out[1]==0&&out[2]==32512)
+precondition(elite_audio_g711(law,3,0,&out,9,&count)==0&&count==3&&out[0]==0&&out[1] == -32124&&out[2]==32124)
+precondition(elite_audio_ima(ima,8,1,0,&out,9,&count)==0&&count==9&&out[1]==1)
+precondition(elite_audio_ima(ima,8,1,1,&out,9,&count)==0&&count==9&&out[1]==2)
+print("PASS unified AAC synthetic-prefix symbols -7,42; PCM/G711 and distinct WAV/ACM IMA outputs")

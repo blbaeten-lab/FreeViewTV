@@ -54,7 +54,7 @@ for name,m in meta.items():
     require(sha(vector)==m['vector_sha256'],name+' exact vector hash')
     (evidence/(name+'-vector-sha.txt')).write_text(sha(vector)+'\n')
 exports=set(re.findall(r'^    (elite_\w+)$',(root/'elite_original_engine.def').read_text(),re.M))
-require(len(exports)==22,'export contract')
+require(len(exports)==43,'export contract')
 src=sorted((root/'src').glob('*.c'))
 include=root/'include'
 def validate_build(tag,ubsan=False):
@@ -67,12 +67,12 @@ def validate_build(tag,ubsan=False):
     if win:
         run(['cl','/nologo','/TC','/std:c11','/O2','/W4','/WX','/LD','/I'+str(include),*src,'/link','/DEF:'+str(root/'elite_original_engine.def'),'/OUT:'+str(lib),'/IMPLIB:'+str(b/'elite_original_engine.lib')],tag+'-dll-build',b)
         exp=run(['dumpbin','/exports',lib],tag+'-exports',b)
-        got=set(re.findall(r'\b(elite_(?:hevc|cabac|mkv|ts|flac)_\w+)\b',exp))
+        got=set(re.findall(r'\b(elite_(?:hevc|cabac|mkv|ts|flac|audio|aac)_\w+)\b',exp))
     else:
         format_flags=['-dynamiclib','-Wl,-install_name,@rpath/libelite_original_engine.dylib'] if mac else ['-shared','-Wl,-soname,libelite_original_engine.so']
         run([compiler,*flags,'-fPIC',*format_flags,*src,'-o',lib],tag+'-shared-build',b)
         exp=run(['nm','-gU' if mac else '-D','--defined-only',lib] if not mac else ['nm','-gU',lib],tag+'-exports',b)
-        got=set(re.findall(r'\b_?(elite_(?:hevc|cabac|mkv|ts|flac)_\w+)\b',exp))
+        got=set(re.findall(r'\b_?(elite_(?:hevc|cabac|mkv|ts|flac|audio|aac)_\w+)\b',exp))
     require(got==exports,'export set mismatch '+str(got^exports))
     (evidence/(tag+'-library-sha.txt')).write_text(sha(lib)+'\n')
     def link_test(source,label,vector=None,swift=False):
@@ -92,7 +92,7 @@ def validate_build(tag,ubsan=False):
         out=run([exe,*([vector] if vector else [])],tag+'-'+label+'-result',b)
         return out
     out=link_test(root/'tests/engine_link.c','unified',work/'flac.vectors')
-    require('five video math modules, 8/10 bit, 32 reconstructed output samples' in out and '32 exact signed PCM samples through each Matroska and TS PES route' in out,'cross-module gate')
+    require('five video math modules, 8/10 bit, 32 reconstructed output samples' in out and '32 exact signed PCM samples through each Matroska and TS PES route' in out and 'AAC synthetic-prefix symbols -7,42; PCM/G711 and distinct WAV/ACM IMA outputs' in out,'cross-module gate')
     if win:require(str(lib).lower() in out.lower(),'actual loaded DLL path not exact')
     for name,m in meta.items():
         out=link_test(root/'modules'/name/'tests/reference_runner.c',name+'-c',work/(name+'.vectors'))
@@ -102,7 +102,7 @@ def validate_build(tag,ubsan=False):
             require('output FNV1a64='+m['fnv'] in out and m['exact_count'] in out,name+' Swift exact output')
     if mac:
         out=link_test(root/'swift/SwiftEngineLink.swift','unified-swift',work/'flac.vectors',swift=True)
-        require('five video math modules, 8/10 bit, 32 reconstructed output samples' in out and '32 exact signed PCM samples through each Matroska and TS PES route' in out,'Swift cross-module gate')
-    print('PASS '+tag+' one shared library, 22 exports, all eight exact reference runners linked')
+        require('five video math modules, 8/10 bit, 32 reconstructed output samples' in out and '32 exact signed PCM samples through each Matroska and TS PES route' in out and 'AAC synthetic-prefix symbols -7,42; PCM/G711 and distinct WAV/ACM IMA outputs' in out,'Swift cross-module gate')
+    print('PASS '+tag+' one shared library, 43 exports, all ten exact reference runners linked')
 validate_build('native')
 if system=='Linux':validate_build('ubsan',True)

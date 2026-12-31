@@ -1,14 +1,14 @@
-name: Original R175 consolidated C engine v2 (validation evidence only)
+name: Original R175 consolidated C engine v3 (validation evidence only)
 on:
   workflow_dispatch:
   push:
     branches:
-      - dot/elite-original-portable-engine-v2-r175-20261231
+      - dot/elite-original-portable-engine-v3-r175-20261231
 permissions:
   contents: read
 jobs:
   windows-msvc-dll:
-    if: github.ref == 'refs/heads/dot/elite-original-portable-engine-v2-r175-20261231'
+    if: github.ref == 'refs/heads/dot/elite-original-portable-engine-v3-r175-20261231'
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -34,12 +34,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: R175-original-engine-v2-Windows-MSVC-linked-evidence
+          name: R175-original-engine-v3-Windows-MSVC-linked-evidence
           path: work/evidence/
           if-no-files-found: ignore
           retention-days: 7
   macos-clang-swift-dylib:
-    if: github.ref == 'refs/heads/dot/elite-original-portable-engine-v2-r175-20261231'
+    if: github.ref == 'refs/heads/dot/elite-original-portable-engine-v3-r175-20261231'
     runs-on: macos-15
     timeout-minutes: 20
     steps:
@@ -61,7 +61,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: R175-original-engine-v2-macOS-Swift-linked-evidence
+          name: R175-original-engine-v3-macOS-Swift-linked-evidence
           path: work/evidence/
           if-no-files-found: ignore
           retention-days: 7
