@@ -392,12 +392,12 @@ for depth in 8 10;do
  complete "native-wavefront-mkv-$depth-replay" 2 Playback 5 48000 256x192
  grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames • [1-9][0-9]* native SAO planes • [1-9][0-9]* native intra blocks • [1-9][0-9]* native motion blocks • [1-9][0-9]* native Matroska indexes • [1-9][0-9]* native FLAC frames' "$E/native-wavefront-mkv-$depth-replay.xml"
  adb shell am force-stop com.freeview.tv
- adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true --ei original_wavefront_depth "$depth" --ez original_native_math true --ez original_native_color true --ez original_native_sao true --ez original_native_intra true --ez original_native_motion true | tee "$E/start-native-wavefront-hls-$depth.txt"
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true --ei original_wavefront_depth "$depth" --ez original_native_math true --ez original_native_color true --ez original_native_sao true --ez original_native_intra true --ez original_native_motion true --ez original_native_ts true | tee "$E/start-native-wavefront-hls-$depth.txt"
  grep -F 'Status: ok' "$E/start-native-wavefront-hls-$depth.txt"
  complete "native-wavefront-hls-$depth" 1 'Live demo' 5 49152 256x192
- grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames • [1-9][0-9]* native SAO planes • [1-9][0-9]* native intra blocks • [1-9][0-9]* native motion blocks' "$E/native-wavefront-hls-$depth.xml"
+ grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames • [1-9][0-9]* native SAO planes • [1-9][0-9]* native intra blocks • [1-9][0-9]* native motion blocks • [1-9][0-9]* native TS segments' "$E/native-wavefront-hls-$depth.xml"
  restart "native-wavefront-hls-$depth"
  complete "native-wavefront-hls-$depth-replay" 2 'Live demo' 5 49152 256x192
- grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames • [1-9][0-9]* native SAO planes • [1-9][0-9]* native intra blocks • [1-9][0-9]* native motion blocks' "$E/native-wavefront-hls-$depth-replay.xml"
+ grep -Eq 'Native math [1-9][0-9]* transforms • [1-9][0-9]* native color frames • [1-9][0-9]* native SAO planes • [1-9][0-9]* native intra blocks • [1-9][0-9]* native motion blocks • [1-9][0-9]* native TS segments' "$E/native-wavefront-hls-$depth-replay.xml"
 done
 echo 'Native transform and separately opted-in color/SAO/intra/motion kernels actually invoked, exact displayed independent bitmap digests and audio-frame counts verified on private Main/Main10 MKV/HLS first/replays.'

@@ -7,6 +7,7 @@ sha256sum -c tools/native-original/portable/intra.sha256
 sha256sum -c tools/native-original/portable/motion.sha256
 sha256sum -c tools/native-original/portable/matroska.sha256
 sha256sum -c tools/native-original/portable/flac.sha256
+sha256sum -c tools/native-original/portable/ts.sha256
 NDK="${1:?exact Android NDK directory required}"
 toolchain="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
 for abi in armeabi-v7a arm64-v8a;do

@@ -241,3 +241,35 @@ cleanup:
     if(bad){invalid(env,"native FLAC frame");return NULL;}
     return result;
 }
+
+// Finite local synthetic TS/PES bridge. Native PTS remains 90 kHz; Java converts
+// using the exact original transport convention.
+#include "elite_original_ts.h"
+JNIEXPORT jbyteArray JNICALL Java_com_freeview_tv_proprietary_OriginalHevcNativeMath_tsNative
+ (JNIEnv *env,jclass cls,jbyteArray media){
+    (void)cls;
+    if(media==NULL){invalid(env,"native TS input");return NULL;}
+    jsize n=(*env)->GetArrayLength(env,media);
+    if(n<1||n>8*1024*1024||n%188!=0){invalid(env,"native TS size");return NULL;}
+    const size_t sc=128,pc=100000;
+    elite_ts_stream *streams=calloc(sc,sizeof(*streams));elite_ts_pes *packets=calloc(pc,sizeof(*packets));uint8_t *arena=malloc((size_t)n),*encoded=NULL;jbyte *data=NULL;jbyteArray result=NULL;bool bad=false,oom=false;
+    if(streams==NULL||packets==NULL||arena==NULL){oom=true;goto cleanup;}
+    data=(*env)->GetByteArrayElements(env,media,NULL);if(data==NULL)goto cleanup;
+    size_t ns=0,np=0,na=0;
+    int rc=elite_ts_demux((const uint8_t *)data,(size_t)n,streams,sc,packets,pc,arena,(size_t)n,&ns,&np,&na);
+    (*env)->ReleaseByteArrayElements(env,media,data,JNI_ABORT);data=NULL;
+    if(rc!=ELITE_TS_OK||ns>sc||np>pc||na>(size_t)n){bad=true;goto cleanup;}
+    size_t len=16+ns*8+np*32+na;encoded=malloc(len);if(encoded==NULL){oom=true;goto cleanup;}
+    uint8_t *at=encoded;write32(&at,0x31535445U);write32(&at,(uint32_t)ns);write32(&at,(uint32_t)np);write32(&at,(uint32_t)na);
+    for(size_t i=0;i<ns;i++){write32(&at,streams[i].pid);write32(&at,streams[i].stream_type);}
+    for(size_t i=0;i<np;i++){write32(&at,packets[i].pid);write32(&at,packets[i].stream_type);write32(&at,packets[i].size);write32(&at,packets[i].finish_phase);write64(&at,(uint64_t)packets[i].pts90k);write64(&at,packets[i].payload_offset);}
+    memcpy(at,arena,na);at+=na;
+    if((size_t)(at-encoded)!=len){bad=true;goto cleanup;}
+    result=(*env)->NewByteArray(env,(jsize)len);if(result!=NULL)(*env)->SetByteArrayRegion(env,result,0,(jsize)len,(const jbyte *)encoded);
+cleanup:
+    if(data!=NULL)(*env)->ReleaseByteArrayElements(env,media,data,JNI_ABORT);
+    free(encoded);free(arena);free(packets);free(streams);
+    if(oom){jclass c=(*env)->FindClass(env,"java/lang/OutOfMemoryError");if(c!=NULL)(*env)->ThrowNew(env,c,"native TS buffers");return NULL;}
+    if(bad){invalid(env,"native TS demux");return NULL;}
+    return result;
+}
