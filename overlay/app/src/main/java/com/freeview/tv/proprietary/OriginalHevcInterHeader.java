@@ -65,7 +65,7 @@ public final class OriginalHevcInterHeader {
         }
     }
 
-    public record Parameters(int spsId, int ppsId, int width, int height, int depth, int pocBits, int minCbSize, int ctuSize, int profileIdc,
+    public record Parameters(int spsId, int ppsId, int width, int height, int depth, int pocBits, int minCbSize, int ctuSize, int profileIdc, int parallelMergeLog2,
             List<OriginalHevcShortTermRps> rps, boolean temporal, boolean sao, boolean outputFlag,
             int extraBits, boolean cabacInit, int defaultL0, int defaultL1, int baseQp,
             boolean chromaOffsets, boolean weightedP, boolean weightedB, boolean listModification,
@@ -130,10 +130,10 @@ public final class OriginalHevcInterHeader {
         }
         p.requireZero("PPS scaling list data");
         boolean modification = p.flag();
-        p.ue(6);
+        int parallelMergeLog2=2+p.ue(ctuLog-2);
         boolean extension = p.flag();
         p.requireZero("PPS extension");
-        return new Parameters(sid, pid, width, height, depth, pocBits, 1 << minCbLog, 1 << ctuLog, profileIdc, sets, temporal, sao,
+        return new Parameters(sid, pid, width, height, depth, pocBits, 1 << minCbLog, 1 << ctuLog, profileIdc, parallelMergeLog2, sets, temporal, sao,
                 output, extra, cabac, default0, default1, base, chroma, weightedP, weightedB,
                 modification, across, override, disabled, transquant, extension);
     }
