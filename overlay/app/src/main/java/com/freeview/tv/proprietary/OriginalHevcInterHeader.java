@@ -65,7 +65,8 @@ public final class OriginalHevcInterHeader {
         }
     }
 
-    public record Parameters(int spsId, int ppsId, int width, int height, int depth, int pocBits, int minCbSize, int ctuSize, int profileIdc, int parallelMergeLog2,
+    public record Parameters(int spsId, int ppsId, int width, int height, int depth, int pocBits, int minCbSize, int ctuSize, int profileIdc, int parallelMergeLog2, int minTransformSize, int maxTransformSize, int interTransformDepth,
+            boolean scalingEnabled, boolean signHiding, boolean transformSkip, boolean qpDelta, int cbOffset, int crOffset,
             List<OriginalHevcShortTermRps> rps, boolean temporal, boolean sao, boolean outputFlag,
             int extraBits, boolean cabacInit, int defaultL0, int defaultL1, int baseQp,
             boolean chromaOffsets, boolean weightedP, boolean weightedB, boolean listModification,
@@ -91,8 +92,10 @@ public final class OriginalHevcInterHeader {
         s.bit(); s.ue(16); s.ue(16); s.ue(1048575);
         int minCbLog = 3 + s.ue(3), ctuLog = minCbLog + s.ue(3);
         if (ctuLog > 6) throw bad("coding tree size");
-        for (int i = 0; i < 4; i++) s.ue(6);
-        if (s.flag()) s.requireZero("scaling list data");
+        int minTransformLog=2+s.ue(3),maxTransformLog=minTransformLog+s.ue(3);
+        int interDepth=s.ue(6);s.ue(6);
+        if(maxTransformLog>5)throw bad("transform size");
+        boolean scalingEnabled=s.flag();if(scalingEnabled)s.requireZero("scaling list data");
         s.bit();
         boolean sao = s.flag();
         s.requireZero("PCM");
@@ -109,13 +112,13 @@ public final class OriginalHevcInterHeader {
         p.requireZero("dependent slices");
         boolean output = p.flag();
         int extra = p.read(3);
-        p.bit();
+        boolean signHiding=p.flag();
         boolean cabac = p.flag();
         int default0 = 1 + p.ue(15), default1 = 1 + p.ue(15);
         int base = 26 + p.se(-26, 25);
-        p.bit(); p.bit();
-        if (p.flag()) p.ue(6);
-        p.se(-12, 12); p.se(-12, 12);
+        p.bit(); boolean transformSkip=p.flag();
+        boolean qpDelta=p.flag();if(qpDelta)p.ue(6);
+        int cbOffset=p.se(-12,12),crOffset=p.se(-12,12);
         boolean chroma = p.flag();
         boolean weightedP = p.flag(), weightedB = p.flag();
         boolean transquant = p.flag();
@@ -133,7 +136,7 @@ public final class OriginalHevcInterHeader {
         int parallelMergeLog2=2+p.ue(ctuLog-2);
         boolean extension = p.flag();
         p.requireZero("PPS extension");
-        return new Parameters(sid, pid, width, height, depth, pocBits, 1 << minCbLog, 1 << ctuLog, profileIdc, parallelMergeLog2, sets, temporal, sao,
+        return new Parameters(sid, pid, width, height, depth, pocBits, 1 << minCbLog, 1 << ctuLog, profileIdc, parallelMergeLog2, 1<<minTransformLog,1<<maxTransformLog,interDepth,scalingEnabled,signHiding,transformSkip,qpDelta,cbOffset,crOffset,sets, temporal, sao,
                 output, extra, cabac, default0, default1, base, chroma, weightedP, weightedB,
                 modification, across, override, disabled, transquant, extension);
     }

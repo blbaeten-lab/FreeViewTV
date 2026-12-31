@@ -7,10 +7,16 @@ import java.util.List;
 /** Opt-in experimental P slice: full-square explicit inter motion or skip, no residual or temporal MVP. */
 public final class OriginalHevcNonResidualP {
     private OriginalHevcNonResidualP(){}
-    public record Result(List<OriginalHevcDisplayQueue.Frame> frames,int explicitLeaves,int movingLeaves,int skipLeaves,int nonzeroMvdLeaves){
+    public record Result(List<OriginalHevcDisplayQueue.Frame> frames,int explicitLeaves,int movingLeaves,int skipLeaves,int nonzeroMvdLeaves,int residualLeaves){
         public Result {frames=List.copyOf(frames);}
     }
     public static Result decode(OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int poc,OriginalHevcInterSequence sequence)throws IOException{
+        return decode(p,h,poc,sequence,false);
+    }
+    public static Result decodeWithResidual(OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int poc,OriginalHevcInterSequence sequence)throws IOException{
+        return decode(p,h,poc,sequence,true);
+    }
+    private static Result decode(OriginalHevcInterHeader.Parameters p,OriginalHevcInterHeader.Header h,int poc,OriginalHevcInterSequence sequence,boolean allowResidual)throws IOException{
         if(p==null||h==null||sequence==null||h.sliceType()!=1||h.l0Count()!=1||h.l1Count()!=0||!h.l0Modification().isEmpty()||!h.l1Modification().isEmpty()
                 ||(p.profileIdc()!=1&&p.profileIdc()!=2)||(p.depth()!=8&&p.depth()!=10)||h.maxMergeCandidates()<1||h.maxMergeCandidates()>5
                 ||h.temporal()||h.cabacInit()||h.weights()!=null||h.saoLuma()||h.saoChroma()||!p.deblockDisabled()||p.overrideDeblock()
@@ -18,15 +24,15 @@ public final class OriginalHevcNonResidualP {
             throw new IOException("unsupported explicit P configuration");
         var grid=new OriginalHevcMotionGrid(p.width(),p.height(),p.minCbSize(),p.parallelMergeLog2());
         // P CABAC: split (3), skip (3), merge_idx, pred_mode, part_mode first, merge_flag, MVD0/1, MVP, root CBF.
-        var bank=new OriginalHevcContextBank(new OriginalAvcCabacCore(h.payload()),new int[]{107,139,126,197,185,201,122,149,154,110,140,198,168,79},h.qp());
-        var blocks=new ArrayList<OriginalHevcInterSequence.Block>();int[] stats={0,0,0,0};
+        var bank=new OriginalHevcContextBank(new OriginalAvcCabacCore(h.payload()),OriginalHevcPResidual.init(new int[]{107,139,126,197,185,201,122,149,154,110,140,198,168,79,149,111}),h.qp());
+        var blocks=new ArrayList<OriginalHevcInterSequence.Block>();int[] stats={0,0,0,0,0};
         OriginalHevcSkipTree.read(p.width(),p.height(),p.minCbSize(),p.ctuSize(),new OriginalHevcSkipTree.Bins(){
             public int split(int context)throws IOException{return bank.decision(context);}
             public int skip(int context)throws IOException{return bank.decision(3+context);}
-            void append(int x,int y,int n,OriginalHevcMotionGrid.Vector mv)throws IOException{
+            void append(int x,int y,int n,OriginalHevcMotionGrid.Vector mv,int[][] residual)throws IOException{
                 grid.store(x,y,n,mv);if(mv.x()!=0||mv.y()!=0)stats[1]++;
                 for(int plane=0;plane<3;plane++){
-                    int s=plane==0?1:2;blocks.add(new OriginalHevcInterSequence.Block(plane,x/s,y/s,n/s,n/s,0,mv.x(),mv.y(),-1,0,0,null,null));
+                    int s=plane==0?1:2;blocks.add(new OriginalHevcInterSequence.Block(plane,x/s,y/s,n/s,n/s,0,mv.x(),mv.y(),-1,0,0,residual==null?null:residual[plane],null));
                 }
             }
             public void merge(int x,int y,int n)throws IOException{
@@ -34,22 +40,37 @@ public final class OriginalHevcNonResidualP {
                     public int first()throws IOException{return bank.decision(6);}
                     public int bypass()throws IOException{return bank.bypass();}
                 });
-                stats[2]++;append(x,y,n,grid.merge(x,y,n,h.maxMergeCandidates(),index));
+                stats[2]++;append(x,y,n,grid.merge(x,y,n,h.maxMergeCandidates(),index),null);
             }
             public void nonSkip(int x,int y,int n)throws IOException{
                 if(bank.decision(7)!=0)throw new IOException("intra CU unsupported in explicit P");
                 if(bank.decision(8)!=1)throw new IOException("non-square partition unsupported in explicit P");
-                if(bank.decision(9)!=0)throw new IOException("non-skip merge with residual unsupported");
-                int[] diff=OriginalHevcMotionSyntax.difference(OriginalHevcMotionSyntax.cabac(bank,10,11));
-                if(diff[0]!=0||diff[1]!=0)stats[3]++;
-                var pred=grid.mvp(x,y,n)[bank.decision(12)];
-                int[] vector=OriginalHevcMotionSyntax.resolve(pred.x(),pred.y(),diff);
-                if(bank.decision(13)!=0)throw new IOException("inter residual unsupported");
-                stats[0]++;append(x,y,n,new OriginalHevcMotionGrid.Vector(vector[0],vector[1]));
+                boolean merged=bank.decision(9)!=0;
+                OriginalHevcMotionGrid.Vector vector;
+                boolean hasResidual;
+                if(merged){
+                    if(!allowResidual)throw new IOException("non-skip merge with residual unsupported");
+                    int index=OriginalHevcInterSyntax.mergeIndex(h.maxMergeCandidates(),new OriginalHevcInterSyntax.MergeBins(){
+                        public int first()throws IOException{return bank.decision(6);}
+                        public int bypass()throws IOException{return bank.bypass();}
+                    });
+                    vector=grid.merge(x,y,n,h.maxMergeCandidates(),index);hasResidual=true;
+                }else{
+                    int[] diff=OriginalHevcMotionSyntax.difference(OriginalHevcMotionSyntax.cabac(bank,10,11));
+                    if(diff[0]!=0||diff[1]!=0)stats[3]++;
+                    var pred=grid.mvp(x,y,n)[bank.decision(12)];
+                    int[] mv=OriginalHevcMotionSyntax.resolve(pred.x(),pred.y(),diff);
+                    vector=new OriginalHevcMotionGrid.Vector(mv[0],mv[1]);hasResidual=bank.decision(13)!=0;
+                    stats[0]++;
+                }
+                if(hasResidual&&!allowResidual)throw new IOException("inter residual unsupported");
+                int[][] residual=hasResidual?OriginalHevcPResidual.decode(bank,p,h,n):null;
+                if(hasResidual)stats[4]++;
+                append(x,y,n,vector,residual);
             }
             public int terminate()throws IOException{return bank.terminate();}
         });
-        try{return new Result(sequence.inter(poc,h.references(),h.nalType()==1,h.output(),1,null,0,null,blocks),stats[0],stats[1],stats[2],stats[3]);}
+        try{return new Result(sequence.inter(poc,h.references(),h.nalType()==1,h.output(),1,null,0,null,blocks),stats[0],stats[1],stats[2],stats[3],stats[4]);}
         catch(IllegalArgumentException|IllegalStateException e){throw new IOException("invalid explicit P reference state",e);}
     }
 }
