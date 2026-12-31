@@ -1,0 +1,334 @@
+--- a/app/src/main/java/com/freeview/tv/AccountTransport3865.java
++++ b/app/src/main/java/com/freeview/tv/AccountTransport3865.java
+@@ -25,9 +25,9 @@
+   return decoded;
+  }
+  public String post(String route,String json,String token) throws IOException {
+-  if(route==null||!route.matches("login|activate|logout|logout-all|register|request-verification|request-reset|verify|reset|membership|account-summary|devices|devices/release|checkout|purchase-status"))throw new IllegalArgumentException("Invalid route");
++  if(route==null||!route.matches("login|activate|logout|logout-all|register|request-verification|request-reset|verify|reset|membership|account-summary|devices|devices/release|checkout|purchase-status|checkout-offers|manage-billing"))throw new IllegalArgumentException("Invalid route");
+   if(token!=null&&!token.matches("[a-f0-9]{64}"))throw new IllegalArgumentException("Invalid session");
+-  if(route.matches("activate|logout|logout-all|membership|account-summary|devices|devices/release|checkout|purchase-status")&&token==null)throw new IllegalArgumentException("Session required");
++  if(route.matches("activate|logout|logout-all|membership|account-summary|devices|devices/release|checkout|purchase-status|checkout-offers|manage-billing")&&token==null)throw new IllegalArgumentException("Session required");
+   if(json==null)throw new IllegalArgumentException("Request required");
+   if(json.trim().isEmpty())throw new IllegalArgumentException("Request required");
+   byte[] body=json.getBytes(StandardCharsets.UTF_8);if(body.length>4096)throw new IOException("Request too large");
+--- a/app/src/main/java/com/freeview/tv/MainActivity.java
++++ b/app/src/main/java/com/freeview/tv/MainActivity.java
+@@ -809,8 +809,13 @@
+     StringBuilder report=new StringBuilder(releaseNotice).append("Membership: ").append(member.getString("kind")).append(member.getBoolean("active")?" (active)":" (inactive)");
+     String membershipStatus=member.optString("status", "");
+     report.append("\n").append(MembershipDisplay3903.describe(membershipStatus,member.getBoolean("active")));
+-    String paidThrough=MembershipDisplay3903.paidThrough(member.optLong("paidUntil"));
+-    if(!paidThrough.isEmpty())report.append("\nPaid through: ").append(paidThrough);
++    if(MembershipDisplay3903.trialStatus(membershipStatus)){
++     String trialEnd=MembershipDisplay3903.trialThrough(membershipStatus,member.optLong("trialStartedAt"),member.optLong("trialEndsAt"));
++     report.append("\nScheduled trial end: ").append(trialEnd.isEmpty()?"Unavailable":trialEnd);
++    }else{
++     String paidThrough=MembershipDisplay3903.paidThrough(member.optLong("paidUntil"));
++     if(!paidThrough.isEmpty())report.append("\nPaid through: ").append(paidThrough);
++    }
+     report.append("\nDevice limit: ").append(member.isNull("maxDevices")?"Not set":member.getString("maxDevices"));
+     report.append("\n\nRegistered devices: ").append(devices.length());
+     for(int i=0;i<devices.length();i++){
+@@ -966,7 +971,13 @@
+    page.addView(button("Membership & registered devices",()->membershipLogin3868(accountOrigin,null)),new LinearLayout.LayoutParams(-1,rowHeight(56)));
+    page.addView(button("Sign out all online sessions",()->logoutAll3895(accountOrigin)),new LinearLayout.LayoutParams(-1,rowHeight(56)));
+    String checkoutOrigin=getString(R.string.elite_checkout_origin);
+-   if(!checkoutOrigin.isEmpty())page.addView(button("Choose membership",()->new AlertDialog.Builder(this).setTitle("Choose Elite Vision membership").setItems(new String[]{"Subscription","Lifetime access"},(d,i)->checkoutLogin3875(accountOrigin,checkoutOrigin,i==0?"SUBSCRIPTION":"LIFETIME")).setNegativeButton("Cancel",null).show()),new LinearLayout.LayoutParams(-1,rowHeight(56)));
++   String sandboxAccount=getString(R.string.elite_sandbox_account_origin),sandboxCheckout=getString(R.string.elite_sandbox_checkout_origin),sandboxPortal=getString(R.string.elite_sandbox_portal_origin);
++   if(SandboxMembershipPolicy.enabled(accountOrigin,checkoutOrigin,sandboxAccount,sandboxCheckout,sandboxPortal)){
++    SandboxMembershipUi sandbox=new SandboxMembershipUi(this,accountOrigin,checkoutOrigin,sandboxAccount,sandboxCheckout,sandboxPortal);
++    page.addView(button("Choose membership (sandbox)",()->sandbox.login(false)),new LinearLayout.LayoutParams(-1,rowHeight(56)));
++    page.addView(button("Manage / cancel membership (sandbox)",()->sandbox.login(true)),new LinearLayout.LayoutParams(-1,rowHeight(56)));
++   }
++   else if(sandboxAccount.isEmpty()&&sandboxCheckout.isEmpty()&&sandboxPortal.isEmpty()&&!checkoutOrigin.isEmpty())page.addView(button("Choose membership",()->new AlertDialog.Builder(this).setTitle("Choose Elite Vision membership").setItems(new String[]{"Subscription","Lifetime access"},(d,i)->checkoutLogin3875(accountOrigin,checkoutOrigin,i==0?"SUBSCRIPTION":"LIFETIME")).setNegativeButton("Cancel",null).show()),new LinearLayout.LayoutParams(-1,rowHeight(56)));
+ 
+    page.addView(button("Check saved license",()->{String status;try{status=new AccountActivation3865(this,accountOrigin,accountKey).status().name();}catch(Exception ignored){status="UNAVAILABLE";}new AlertDialog.Builder(this).setTitle("Saved license").setMessage(status).setPositiveButton("Close",null).show();}),new LinearLayout.LayoutParams(-1,rowHeight(56)));
+   }
+--- a/app/src/main/java/com/freeview/tv/MembershipDisplay3903.java
++++ b/app/src/main/java/com/freeview/tv/MembershipDisplay3903.java
+@@ -10,11 +10,21 @@
+    case "ACTIVE": return "Subscription active. Paid-through date is not a guarantee of automatic renewal.";
+    case "EXPIRING": return "Expires within 30 days. Refresh membership after renewal.";
+    case "EXPIRED": return "Subscription expired. Restore membership after renewal.";
++   case "TRIALING": return active ? "Provider reports an active trial. Automatic renewal is enabled unless canceled." : "Trial status inconsistent; check again.";
++   case "TRIAL_CANCELED": return active ? "Provider reports automatic renewal canceled. Trial access remains through the reported end." : "Trial status inconsistent; check again.";
++   case "TRIAL_EXPIRED": return active ? "Trial status inconsistent; check again." : "Trial expired. Paid renewal has not been confirmed.";
++   case "TRIAL_ENDED": return active ? "Trial status inconsistent; check again." : "Provider reports the trial ended early.";
++   case "CANCELED": return active ? "Automatic renewal canceled; access remains through the reported paid-through date." : "Membership inactive.";
+    case "LIFETIME": return "Lifetime membership — no subscription expiration.";
+    case "UNAVAILABLE": return "Membership status temporarily unavailable. Try again later.";
+    default: return active ? "Membership reported active. Detailed renewal status unavailable." : "Membership not active. Detailed status unavailable.";
+   }
+  }
++ public static String trialThrough(String status,long started,long ends) {
++  if(!trialStatus(status)||started<=0||ends>253402300799L||ends-started!=14*86400L)return "";
++  return paidThrough(ends);
++ }
++ public static boolean trialStatus(String status){return "TRIALING".equals(status)||"TRIAL_CANCELED".equals(status)||"TRIAL_EXPIRED".equals(status)||"TRIAL_ENDED".equals(status);}
+  public static String paidThrough(long seconds) {
+   if(seconds <= 0 || seconds > 253402300799L) return "";
+   java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("MMM d, yyyy 'at' HH:mm z", java.util.Locale.US);
+--- /dev/null
++++ b/app/src/main/java/com/freeview/tv/SandboxMembershipPolicy.java
+@@ -0,0 +1,62 @@
++package com.freeview.tv;
++
++import java.util.Locale;
++
++/** Validates server-sourced terms without Android dependencies; never grants access. */
++public final class SandboxMembershipPolicy {
++ private SandboxMembershipPolicy() {}
++ public static boolean enabled(String account, String legacy, String sandboxAccount, String checkout, String portal) {
++  try {
++   // Explicit opt-in to a configured sandbox account, NEVER alongside a legacy checkout.
++   if(account==null||account.isEmpty()||!"".equals(legacy)||!account.equals(sandboxAccount))return false;
++   new AccountTransport3865(account);
++   CheckoutPolicy3875.validate(checkout,checkout);
++   CheckoutPolicy3875.validate(portal,portal);
++   return true;
++  }catch(RuntimeException e){return false;}
++ }
++ private static long integer(Object v) {
++  if(!(v instanceof Integer)&&!(v instanceof Long))throw new IllegalArgumentException("Non-integral terms");
++  return ((Number)v).longValue();
++ }
++ private static String string(Object v) {
++  if(!(v instanceof String))throw new IllegalArgumentException("Invalid terms");
++  return (String)v;
++ }
++ public static final class Offer {
++  public final String plan,id,period,price,description;
++  public final boolean recurring;
++  private Offer(String plan,String id,String period,long minor,boolean recurring) {
++   this.plan=plan;this.id=id;this.period=period;this.recurring=recurring;
++   price=String.format(Locale.US,"$%,d.%02d USD",minor/100,minor%100);
++   description=recurring?"Eligible new customers: 14 days free, then "+price+" every "+period+" until canceled. Cancel before the trial ends in hosted billing to avoid the first charge. Eligibility and exact dates are confirmed at checkout.":price+" one-time payment; no trial, subscription, or automatic renewal.";
++  }
++  public String request(boolean accepted) {
++   if(!accepted)throw new IllegalArgumentException("Explicit consent required");
++   return "{\"plan\":\""+plan+"\",\"offerId\":\""+id+"\",\"acceptedTerms\":true}";
++  }
++ }
++ public static Offer offer(Object plan,Object id,Object amount,Object currency,Object period,Object days,Object renew,Object eligibility) {
++  String p=string(plan), i=string(id), d=string(period);
++  boolean recurring="MONTHLY".equals(p)||"YEARLY".equals(p);
++  if(!recurring&&!"LIFETIME".equals(p))throw new IllegalArgumentException("Unknown plan");
++  String expected="MONTHLY".equals(p)?"month":"YEARLY".equals(p)?"year":"once";
++  long minor=integer(amount);
++  if(!i.matches("[a-f0-9]{64}")||minor<=0||minor>100000000||!"USD".equals(currency)||!expected.equals(d)
++      ||integer(days)!=(recurring?14:0)||!Boolean.valueOf(recurring).equals(renew)
++      ||!(recurring?"provider_verified_new_customer_only":"not_applicable").equals(eligibility))
++   throw new IllegalArgumentException("Invalid offer");
++  return new Offer(p,i,d,minor,recurring);
++ }
++ public static void validateCatalog(Object mode,Offer[] offers) {
++  if(!"sandbox".equals(mode)||offers==null||offers.length!=3)throw new IllegalArgumentException("Sandbox catalog required");
++  java.util.Set<String> plans=new java.util.HashSet<>(), ids=new java.util.HashSet<>();
++  for(Offer offer:offers)if(offer==null||!plans.add(offer.plan)||!ids.add(offer.id))throw new IllegalArgumentException("Duplicate offer");
++ }
++ public static String destination(Object target,String trusted) {
++  String url=string(target);
++  if(url.length()>4096)throw new IllegalArgumentException("Invalid hosted URL");
++  for(char c:url.toCharArray())if(c<=32||c==127||c==92)throw new IllegalArgumentException("Invalid hosted URL");
++  return CheckoutPolicy3875.validate(url,trusted);
++ }
++}
+--- /dev/null
++++ b/app/src/main/java/com/freeview/tv/SandboxMembershipUi.java
+@@ -0,0 +1,133 @@
++package com.freeview.tv;
++
++import android.app.Activity;
++import android.app.AlertDialog;
++import android.content.Intent;
++import android.net.Uri;
++import android.view.WindowManager;
++import android.widget.*;
++import org.json.JSONObject;
++import org.json.JSONArray;
++
++/** Sandbox-only test UI. No card handling; no local membership or payment decisions. */
++final class SandboxMembershipUi {
++ private final Activity activity;
++ private final String origin,checkout,portal;
++ SandboxMembershipUi(Activity activity,String origin,String legacy,String sandbox,String checkout,String portal) {
++  if(!SandboxMembershipPolicy.enabled(origin,legacy,sandbox,checkout,portal))throw new IllegalArgumentException("Sandbox configuration required");
++  this.activity=activity;this.origin=origin;this.checkout=checkout;this.portal=portal;
++ }
++ private boolean alive(){return !activity.isFinishing()&&!activity.isDestroyed();}
++ private void alert(String title,String message){
++  if(alive())new AlertDialog.Builder(activity).setTitle(title).setMessage(message).setPositiveButton("Close",null).show();
++ }
++ private LinearLayout column(){
++  LinearLayout fields=new LinearLayout(activity);fields.setOrientation(1);
++  int pad=(int)(16*activity.getResources().getDisplayMetrics().density);fields.setPadding(pad,pad,pad,pad);return fields;
++ }
++ private TextView text(String message){TextView t=new TextView(activity);t.setText(message);t.setTextSize(16);return t;}
++ private AlertDialog secure(AlertDialog dialog){dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);return dialog;}
++ void login(boolean manage){
++  LinearLayout fields=column();
++  fields.addView(text("Sandbox test only. Use a test account and test payment details at hosted checkout; do not enter real card details."));
++  EditText email=new EditText(activity),password=new EditText(activity);
++  email.setHint("Test account email");email.setInputType(33);email.setSingleLine(true);email.setSaveEnabled(false);fields.addView(email);
++  password.setHint("Test account password");password.setInputType(129);password.setSingleLine(true);password.setSaveEnabled(false);fields.addView(password);
++  AlertDialog dialog=secure(new AlertDialog.Builder(activity).setTitle(manage?"Manage / cancel sandbox membership":"Sandbox membership plans").setView(fields).setNegativeButton("Cancel",null).setPositiveButton("Sign in",null).create());
++  dialog.setOnDismissListener(d->{email.setText("");password.setText("");});
++  dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
++   String address=email.getText().toString().trim(),secret=password.getText().toString();
++   if(!AccountInput3866.validIdentity(address,false)){email.setError("Enter test account email");return;}
++   if(!AccountInput3866.validPassword(secret)){password.setError("Enter test account password");return;}
++   dialog.dismiss();
++   new Thread(()->fetch(address,secret,manage),"sandbox-membership-fetch").start();
++  }));
++  dialog.show();
++ }
++ private static SandboxMembershipPolicy.Offer[] catalog(AccountTransport3865 transport,String token)throws Exception {
++  JSONObject obj=new JSONObject(transport.post("checkout-offers","{}",token));
++  JSONArray rows=obj.getJSONArray("offers");
++  if(rows.length()!=3)throw new IllegalArgumentException("Incomplete offers");
++  SandboxMembershipPolicy.Offer[] offers=new SandboxMembershipPolicy.Offer[3];
++  for(int i=0;i<3;i++){
++   JSONObject row=rows.getJSONObject(i);
++   offers[i]=SandboxMembershipPolicy.offer(row.get("plan"),row.get("offerId"),row.get("amountMinor"),row.get("currency"),row.get("billingPeriod"),row.get("trialDays"),row.get("autoRenew"),row.get("trialEligibility"));
++  }
++  SandboxMembershipPolicy.validateCatalog(obj.get("mode"),offers);
++  return offers;
++ }
++ private static void logout(AccountTransport3865 transport,String token){
++  if(token!=null)try{transport.post("logout","{}",token);}catch(Exception ignored){}
++ }
++ private void fetch(String address,String secret,boolean manage){
++  AccountTransport3865 transport=new AccountTransport3865(origin);
++  String token=null;boolean handedOff=false;
++  try{
++   Object value=new JSONObject(transport.post("login",new JSONObject().put("email",address).put("password",secret).toString(),null)).get("token");
++   if(!(value instanceof String)||!((String)value).matches("[a-f0-9]{64}"))throw new IllegalArgumentException("Invalid session");
++   token=(String)value;
++   SandboxMembershipPolicy.Offer[] offers=catalog(transport,token);
++   if(manage){
++    String url=SandboxMembershipPolicy.destination(new JSONObject(transport.post("manage-billing","{}",token)).get("url"),portal);
++    activity.runOnUiThread(()->open(url,true));
++   }else{
++    final String session=token;
++    activity.runOnUiThread(()->{
++     if(alive())try{choose(offers,transport,session);return;}catch(RuntimeException ignored){}
++     new Thread(()->logout(transport,session),"sandbox-sign-out").start();
++    });
++    handedOff=true;
++   }
++  }catch(Exception ignored){
++   activity.runOnUiThread(()->alert("Sandbox unavailable","Sign-in or sandbox terms could not be confirmed. No payment or cancellation is confirmed. Check the test account and try again."));
++  }finally{if(!handedOff)logout(transport,token);}
++ }
++ private void choose(SandboxMembershipPolicy.Offer[] offers,AccountTransport3865 transport,String token){
++  LinearLayout fields=column();fields.addView(text("Choose test membership. Prices below are returned by the sandbox server, not retail offers."));
++  RadioGroup choices=new RadioGroup(activity);choices.setOrientation(1);
++  int[] ids=new int[offers.length];
++  for(int i=0;i<offers.length;i++){
++   SandboxMembershipPolicy.Offer o=offers[i];RadioButton b=new RadioButton(activity);ids[i]=android.view.View.generateViewId();b.setId(ids[i]);
++   b.setText(o.plan+"\n"+o.description);b.setPadding(0,12,0,12);choices.addView(b);
++  }
++  fields.addView(choices);
++  CheckBox accepted=new CheckBox(activity);accepted.setText("I affirmatively accept the selected sandbox offer and its billing terms.");accepted.setChecked(false);accepted.setEnabled(false);fields.addView(accepted);
++  ScrollView scroll=new ScrollView(activity);scroll.addView(fields);
++  final boolean[] submitted={false};
++  AlertDialog dialog=secure(new AlertDialog.Builder(activity).setTitle("Review sandbox billing terms").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Continue to hosted checkout",null).create());
++  dialog.setOnDismissListener(d->{if(!submitted[0])new Thread(()->logout(transport,token),"sandbox-sign-out").start();});
++  dialog.setOnShowListener(d->{
++   android.widget.Button next=dialog.getButton(AlertDialog.BUTTON_POSITIVE);next.setEnabled(false);
++   choices.setOnCheckedChangeListener((group,id)->{accepted.setChecked(false);accepted.setEnabled(id!=-1);next.setEnabled(false);});
++   accepted.setOnCheckedChangeListener((v,checked)->next.setEnabled(checked&&choices.getCheckedRadioButtonId()!=-1));
++   next.setOnClickListener(v->{
++    if(submitted[0]||!accepted.isChecked())return;
++    int selected=-1;for(int i=0;i<ids.length;i++)if(ids[i]==choices.getCheckedRadioButtonId())selected=i;
++    if(selected<0)return;
++    final String request=offers[selected].request(accepted.isChecked());submitted[0]=true;next.setEnabled(false);dialog.dismiss();
++    new Thread(()->submit(transport,token,request),"sandbox-checkout").start();
++   });
++  });
++  dialog.show();
++ }
++ private void submit(AccountTransport3865 transport,String token,String request){
++  try {
++   String url=SandboxMembershipPolicy.destination(new JSONObject(transport.post("checkout",request,token)).get("url"),checkout);
++   activity.runOnUiThread(()->open(url,false));
++  }catch(AccountTransport3865.HttpFailure failure){
++   String message=failure.status==400?"The offer may have changed. Sign in again and review the current terms.":failure.status==409?"A membership or checkout may already be active or pending. Check membership and purchase status before retrying.":"Checkout was not confirmed. Check purchase status before retrying.";
++   activity.runOnUiThread(()->alert("Sandbox checkout unavailable",message));
++  }catch(Exception ignored){activity.runOnUiThread(()->alert("Sandbox checkout unavailable","Checkout was not confirmed. Check purchase status before retrying."));}
++  finally{logout(transport,token);}
++ }
++ private void open(String url,boolean manage){
++  if(!alive())return;
++  String title=manage?"Open sandbox billing management?":"Open sandbox checkout?";
++  String message=manage?"Use the hosted sandbox page to manage or cancel the test membership. Opening or returning from the page does not confirm cancellation. Return to Membership & registered devices to check provider-reported status.":"Review eligibility, exact dates and terms on the hosted sandbox page. Use only test payment details. Opening or returning from checkout does not confirm membership or payment. Check membership and purchase status afterward.";
++  secure(new AlertDialog.Builder(activity).setTitle(title).setMessage(message).setNegativeButton("Cancel",null).setPositiveButton("Open browser",(d,w)->{
++   if(!alive())return;
++   try{Intent intent=new Intent(Intent.ACTION_VIEW,Uri.parse(url));intent.addCategory(Intent.CATEGORY_BROWSABLE);activity.startActivity(intent);}
++   catch(RuntimeException ignored){alert("Browser unavailable","The hosted page could not be opened. No payment or cancellation is confirmed.");}
++  }).create()).show();
++ }
++}
+--- a/app/src/main/res/values/account_staging.xml
++++ b/app/src/main/res/values/account_staging.xml
+@@ -2,4 +2,7 @@
+  <string name="elite_account_origin" translatable="false"></string>
+  <string name="elite_account_public_key" translatable="false"></string>
+  <string name="elite_checkout_origin" translatable="false"></string>
++ <string name="elite_sandbox_account_origin" translatable="false"></string>
++ <string name="elite_sandbox_checkout_origin" translatable="false"></string>
++ <string name="elite_sandbox_portal_origin" translatable="false"></string>
+ </resources>
+--- /dev/null
++++ b/tests/SandboxMembershipPolicyTest.java
+@@ -0,0 +1,49 @@
++package com.freeview.tv;
++public final class SandboxMembershipPolicyTest {
++ static int assertions;
++ static void check(boolean ok){assertions++;if(!ok)throw new AssertionError("Failed check "+assertions);}
++ static void rejects(Runnable r){assertions++;try{r.run();throw new AssertionError("Expected rejection "+assertions);}catch(IllegalArgumentException expected){}}
++ public static void main(String[] args){
++  String a="a".repeat(64),b="b".repeat(64),c="c".repeat(64);
++  SandboxMembershipPolicy.Offer month=SandboxMembershipPolicy.offer("MONTHLY",a,199,"USD","month",14,true,"provider_verified_new_customer_only");
++  SandboxMembershipPolicy.Offer year=SandboxMembershipPolicy.offer("YEARLY",b,1499L,"USD","year",14,true,"provider_verified_new_customer_only");
++  SandboxMembershipPolicy.Offer lifetime=SandboxMembershipPolicy.offer("LIFETIME",c,3999,"USD","once",0,false,"not_applicable");
++  check(month.description.contains("14 days free")&&month.description.contains("$1.99 USD every month until canceled"));
++  check(year.description.contains("$14.99 USD every year")&&year.description.contains("Cancel before"));
++  check(lifetime.description.contains("$39.99 USD one-time")&&lifetime.description.contains("no trial"));
++  check(month.request(true).equals("{\"plan\":\"MONTHLY\",\"offerId\":\""+a+"\",\"acceptedTerms\":true}"));
++  rejects(()->month.request(false));
++  rejects(()->SandboxMembershipPolicy.offer("MONTHLY",a,199,"USD","month",0,true,"provider_verified_new_customer_only"));
++  rejects(()->SandboxMembershipPolicy.offer("MONTHLY",a,199.0,"USD","month",14,true,"provider_verified_new_customer_only"));
++  rejects(()->SandboxMembershipPolicy.offer("MONTHLY",a,199,"EUR","month",14,true,"provider_verified_new_customer_only"));
++  rejects(()->SandboxMembershipPolicy.offer("MONTHLY",a,199,"USD","month",14,"true","provider_verified_new_customer_only"));
++  rejects(()->SandboxMembershipPolicy.offer("LIFETIME",c,3999,"USD","once",14,false,"not_applicable"));
++  rejects(()->SandboxMembershipPolicy.offer("YEARLY",b,0,"USD","year",14,true,"provider_verified_new_customer_only"));
++  rejects(()->SandboxMembershipPolicy.offer("YEARLY","bad",1499,"USD","year",14,true,"provider_verified_new_customer_only"));
++  rejects(()->SandboxMembershipPolicy.offer("SUBSCRIPTION",a,199,"USD","month",14,true,"provider_verified_new_customer_only"));
++  SandboxMembershipPolicy.validateCatalog("sandbox",new SandboxMembershipPolicy.Offer[]{month,year,lifetime});assertions++;
++  rejects(()->SandboxMembershipPolicy.validateCatalog("live",new SandboxMembershipPolicy.Offer[]{month,year,lifetime}));
++  rejects(()->SandboxMembershipPolicy.validateCatalog("sandbox",new SandboxMembershipPolicy.Offer[]{month,month,lifetime}));
++  rejects(()->SandboxMembershipPolicy.validateCatalog("sandbox",new SandboxMembershipPolicy.Offer[]{month,year}));
++  String acct="https://sandbox.example",checkout="https://checkout.example",portal="https://portal.example";
++  check(SandboxMembershipPolicy.enabled(acct,"",acct,checkout,portal));
++  check(!SandboxMembershipPolicy.enabled(acct,checkout,acct,checkout,portal));
++  check(!SandboxMembershipPolicy.enabled(acct,"","https://production.example",checkout,portal));
++  check(!SandboxMembershipPolicy.enabled(acct,"",acct,checkout,""));
++  check(!SandboxMembershipPolicy.enabled(acct,"",acct,"http://checkout.example",portal));
++  check(!SandboxMembershipPolicy.enabled("","","","",""));
++  check(SandboxMembershipPolicy.destination(checkout+"/session?nonce=ok",checkout).equals(checkout+"/session?nonce=ok"));
++  for(String bad:new String[]{"http://checkout.example/x","https://checkout.example.evil/x","https://user@checkout.example/x","https://checkout.example:999/x","https://checkout.example/#x","https://checkout.example/\\evil","https://checkout.example/ x"})rejects(()->SandboxMembershipPolicy.destination(bad,checkout));
++  check(MembershipDisplay3903.describe("TRIALING",true).contains("Automatic renewal is enabled"));
++  check(MembershipDisplay3903.describe("TRIAL_CANCELED",true).contains("renewal canceled"));
++  check(MembershipDisplay3903.describe("TRIAL_EXPIRED",false).contains("not been confirmed"));
++  check(MembershipDisplay3903.trialStatus("TRIAL_ENDED"));
++  check(!MembershipDisplay3903.trialThrough("TRIALING",10000,10000+14*86400).isEmpty());
++  check(MembershipDisplay3903.trialThrough("TRIALING",10000,10001).isEmpty());
++  check(MembershipDisplay3903.trialThrough("ACTIVE",10000,10000+14*86400).isEmpty());
++  check(MembershipDisplay3903.paidThrough(0).isEmpty());
++  AccountTransport3865 t=new AccountTransport3865(acct);
++  for(String route:new String[]{"checkout-offers","manage-billing"})rejects(()->{try{t.post(route,"{}",null);}catch(java.io.IOException e){throw new AssertionError(e);}});
++  System.out.println("PASS sandbox membership policy "+assertions+" assertions");
++ }
++}

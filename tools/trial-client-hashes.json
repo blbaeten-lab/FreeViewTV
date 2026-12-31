@@ -1,0 +1,37 @@
+[
+  {
+    "path": "app/src/main/java/com/freeview/tv/AccountTransport3865.java",
+    "before": "30625c36ebd7c1bf797a40c871d13cec947ce6ee61fcadf46fecd6deeaa50234",
+    "after": "132be049105c9ebefef7b33cbcceb7a843f54e9f917887e6507b48cfb4e64636"
+  },
+  {
+    "path": "app/src/main/java/com/freeview/tv/MainActivity.java",
+    "before": "b09cc2ee9791334a857a70f6313f21aa24301c21f781b63d11f4167012cc7b94",
+    "after": "1d367b2c8ad650ba1e1f9e0206c2004bb0e4ce3de8f3fc5112387cf47f7fe68c"
+  },
+  {
+    "path": "app/src/main/java/com/freeview/tv/MembershipDisplay3903.java",
+    "before": "1381b37d80239516ccfbce94375ea9241f1db0cc625a1c19852c0bc4672121d5",
+    "after": "a2239bc60acf965576b28ef3c3ca88cef41a3590a198e411d10af40a48208eca"
+  },
+  {
+    "path": "app/src/main/java/com/freeview/tv/SandboxMembershipPolicy.java",
+    "before": null,
+    "after": "289e5476400d341fd259f661fde333beb448b061c4612db43dc79c83bacf239a"
+  },
+  {
+    "path": "app/src/main/java/com/freeview/tv/SandboxMembershipUi.java",
+    "before": null,
+    "after": "b489235087056fa454289e500dd39cb9ed50da44534c4c4c8c0d4bf2f320d53b"
+  },
+  {
+    "path": "app/src/main/res/values/account_staging.xml",
+    "before": "085fd948666055f44587f094b7121db4b94790fe40d64b06cae3268b8f807a45",
+    "after": "c2c82a931dc20e5018274117644dc172306a98dee40fa00ba9286330db120cfa"
+  },
+  {
+    "path": "tests/SandboxMembershipPolicyTest.java",
+    "before": null,
+    "after": "98bdede234a7e1f11442feefa2c3de3bd133d9aea560dcae94f4746fb47a7386"
+  }
+]

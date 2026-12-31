@@ -23,7 +23,8 @@ jobs:
         run: |
           set -euo pipefail
           curl --fail --location --retry 2 --silent --show-error 'https://raw.githubusercontent.com/blbaeten-lab/FreeViewTV/674a7f3e662bec29f42b6326799adcbf81458787/experimental/EliteVision-4364-R67-Android-Project.zip' -o "$RUNNER_TEMP/R67.zip"
-          python3 tools/assemble_candidate.py "$RUNNER_TEMP/R67.zip" "$RUNNER_TEMP/EliteVision-trial-sandbox-source.zip"
+          python3 tools/assemble_candidate.py "$RUNNER_TEMP/R67.zip" "$RUNNER_TEMP/EliteVision-trial-base.zip"
+          python3 tools/apply_trial_client.py "$RUNNER_TEMP/EliteVision-trial-base.zip" "$RUNNER_TEMP/EliteVision-trial-sandbox-source.zip"
           unzip -q "$RUNNER_TEMP/EliteVision-trial-sandbox-source.zip" -d "$RUNNER_TEMP/elite-source"
           cd "$RUNNER_TEMP/elite-source"
           node --test licensing-server/*.test.mjs 2>&1 | tee "$RUNNER_TEMP/elite-trial-sandbox-tests.txt"
@@ -34,4 +35,43 @@ jobs:
           path: |
             ${{ runner.temp }}/EliteVision-trial-sandbox-source.zip
             ${{ runner.temp }}/elite-trial-sandbox-tests.txt
+          if-no-files-found: ignore
+
+  android-client:
+    needs: sandbox
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: EliteVision-trial-sandbox-validation
+          path: ${{ runner.temp }}/trial
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compile exact sandbox Android client and run policy tests
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK"
+          if [[ ! -f "$SDK/platforms/android-35/android.jar" || ! -x "$SDK/build-tools/35.0.0/aapt" ]]; then
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            if [[ ! -x "$MANAGER" ]]; then MANAGER=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1); fi
+            "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
+          fi
+          unzip -q "$RUNNER_TEMP/trial/EliteVision-trial-sandbox-source.zip" -d "$RUNNER_TEMP/elite-trial-client"
+          gradle -p "$RUNNER_TEMP/elite-trial-client" :app:assembleRelease --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/trial-android-compile.txt"
+          cd "$RUNNER_TEMP/elite-trial-client"
+          bash tools/run-regression.sh 2>&1 | tee "$RUNNER_TEMP/trial-android-regression.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: EliteVision-trial-android-validation-only
+          path: |
+            ${{ runner.temp }}/trial-android-*.txt
+            ${{ runner.temp }}/elite-trial-client/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: ignore
