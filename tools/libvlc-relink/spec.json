@@ -1,0 +1,88 @@
+{
+  "arm64": {
+    "root": "/tmp/elite-libvlc-alt-source",
+    "tuple": "aarch64-linux-android",
+    "android_abi": "arm64-v8a",
+    "api": 21,
+    "ndk": "/sdk/android-sdk-linux/ndk/28.2.13676358",
+    "ndk_version": "28.2.13676358",
+    "vlc_ldflags": "-z max-page-size=16384",
+    "plugins": 266,
+    "aar": "LibVLC-3.6.5-arm64-license-l-VALIDATION-CANDIDATE.aar",
+    "aar_sha256": "fc1421eb412475c82b5f80bc79e4e45ded25a2b36d1e2bb2906a77f79b8925b2",
+    "native_sha256": {
+      "jni/arm64-v8a/libc++_shared.so": "ab4e6c71b96b851de45a8a9bd86369e7dbc2130a44b3b4520564be94847910f2",
+      "jni/arm64-v8a/libvlc.so": "267b15cf79e740d02dd249c34ae4e2f00b4daf5bad7e04d3d80ac1f39837cbf3",
+      "jni/arm64-v8a/libvlcjni.so": "2d869a2d53a1b78f291fc0e4f1f2c3d558ad5c1b19b0b6f357a59ee1a458cec9"
+    },
+    "evidence_sha256": {
+      "source-bundle-manifest.json": "9f65f2523c1396c70f196b1d54f468eb6cff2bad23cdf1907ff44e853d10c2b6",
+      "native-gate.txt": "9dc21155ca8a0a0f78c4baaf07b4a986ab151fd00be6b503cce0f05d4b541057",
+      "build.log": "6e8411f7e7e093359c1a4c11fb16f38a0640b42defc43a5295876f5e9d588525",
+      "redefined-vlc-module-paths.txt": "d3d6698427e3e3821c50afe8ca46683c1872471ef8779c3a3d7d0996486c6efe",
+      "contrib-pkg-config-link-flags.txt": "662a111335df00418b5d91915b8da598f698ab8d0ba1db57384d93d398ab1c1e",
+      "toolchain.txt": "51a8597eea8cf00ed79b509fefdd4fba90afe0d32d915c6e40d10e90acc7b5ca",
+      "native-config-audit.json": "ea113d1b91808a757ec2f1746d1ed4d7afc87aab0f970751712bd8dba0bf6d82",
+      "pinned-commits.txt": "345ac8347d2551bfbe70175cdac81f7775eb48934026e5b2ea33ffd5dc4d9f0b",
+      "generated-relink-source.sha256": "d9c753501963b52e444663543bc318bee47664ce8d12378083879b5147fa9b20"
+    },
+    "png_tar_sha256": "4df396518620a7aa3651443e87d1b2862e4e88cad135a8b93423e01706232307",
+    "ndk_system_libraries": [
+      "EGL",
+      "GLESv2",
+      "m",
+      "log",
+      "c",
+      "dl",
+      "atomic",
+      "unwind",
+      "android_support",
+      "gcc"
+    ],
+    "ndk_source_properties_sha256": "c00aa236fdb205e9be9edd9e2169763e48aca52735efff4e16f34205d49783b5",
+    "clang_sha256": "6156dd4e5e466333197a00b8d20bca72c292186643b749dcaaa3aa9164afb1de"
+  },
+  "armv7": {
+    "root": "/tmp/elite-libvlc-alt-source-armv7",
+    "tuple": "arm-linux-androideabi",
+    "android_abi": "armeabi-v7a",
+    "api": 17,
+    "ndk": "/sdk/android-sdk-linux/ndk/21.4.7075529",
+    "ndk_version": "21.4.7075529",
+    "vlc_ldflags": "-landroid_support",
+    "plugins": 269,
+    "aar": "LibVLC-3.6.5-armv7-license-l-VALIDATION-CANDIDATE.aar",
+    "aar_sha256": "1163bbc1dd2cab3e8e61ddbe0c7bf936bccec04e6f299a472982c3328f027377",
+    "native_sha256": {
+      "jni/armeabi-v7a/libc++_shared.so": "092a44574c247982e265743acb1227e11a2f079a765814fef1b627dbfb2b79d5",
+      "jni/armeabi-v7a/libvlc.so": "bb0c329db9e9b3f1d1e3ea69342bc8d295b643fe80823e55c2d939a9724f9169",
+      "jni/armeabi-v7a/libvlcjni.so": "a92de01f33f14f38f928a1761a20a05d395046a8ec2b28d14eeda58823bfb473"
+    },
+    "evidence_sha256": {
+      "source-bundle-manifest.json": "20c74761db499cb3068c8718e0150597a9f2aabbd2deec1ccfba18fb7dadfee0",
+      "native-gate.txt": "9dc21155ca8a0a0f78c4baaf07b4a986ab151fd00be6b503cce0f05d4b541057",
+      "build.log": "2d1a9edbc51657944348d72358c917a674cc868631872397b6ef11edccf37bda",
+      "redefined-vlc-module-paths.txt": "0f9ccdbadbc9117460ff378b75d86cc0b984d968e6b298dd0dec82a75fe13f47",
+      "contrib-pkg-config-link-flags.txt": "3bc5b6fb92a2ecde181fb277f403340cfb0592885566c5b86cb368cfba9828f7",
+      "toolchain.txt": "f2722c5b47779439b3853ad3f6c53a5af6edbbc86d59a84a4374224c1b9efd98",
+      "native-config-audit.json": "a1747c6803ca6a138119f226aadfb70d8b6cdc70078e30237e4dfb3ca137b80f",
+      "pinned-commits.txt": "012811b1ef8275f8044173094536fb3d9d1a765550f5e5f78aaa941e637dbdd5",
+      "generated-relink-source.sha256": "f327a87343201944e5e435d2098be5136915d1f4b0f07fc604e5b3ba71f55d76"
+    },
+    "png_tar_sha256": "4df396518620a7aa3651443e87d1b2862e4e88cad135a8b93423e01706232307",
+    "ndk_system_libraries": [
+      "EGL",
+      "GLESv2",
+      "m",
+      "log",
+      "c",
+      "dl",
+      "atomic",
+      "unwind",
+      "android_support",
+      "gcc"
+    ],
+    "ndk_source_properties_sha256": "f60a3592fa8ee5a77759aa6855d91def4cc8f774dc31137becf65f0a34374ad2",
+    "clang_sha256": "2a84cf3e2b19aab7df1b78b4ae7a5794293cff2648e53d2d306b12001fd19ce9"
+  }
+}

@@ -1,0 +1,101 @@
+name: Elite LibVLC exact captured native relink rehearsal (artifact only)
+on:
+  push:
+    branches: ['dot/elite-libvlc-relink-validation-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: elite-libvlc-relink-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  relink:
+    if: github.ref == 'refs/heads/dot/elite-libvlc-relink-validation-20261231'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64
+            run: 53018503800
+            image: registry.videolan.org/vlc-debian-android@sha256:a4a15ef55059372cd546e71995988eda0e2be6aecbca7edd93dc02a246cb69e0
+            config: sha256:0d08d975f161419baf8b130830c7e1430f811fb72f777e6ab66e07aba94156e9
+            root: /tmp/elite-libvlc-alt-source
+          - abi: armv7
+            run: 53021482417
+            image: registry.videolan.org/vlc-debian-android-3.0@sha256:f29ed632a96e3df06716e185aff3d7927036c6c526d0bef2feba3ee7dd2413b6
+            config: sha256:cd868e0bab7fa18de21263fb648f83505dbf4ee9f0d7bd861fd86a444d5c6136
+            root: /tmp/elite-libvlc-alt-source-armv7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          repository: blbaeten-lab/FreeViewTV
+          name: LibVLC-3.6.5-${{ matrix.abi }}-source-capture-evidence
+          path: relink-stage/evidence
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          repository: blbaeten-lab/FreeViewTV
+          name: LibVLC-3.6.5-${{ matrix.abi }}-core-source-review
+          path: relink-stage/core
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          repository: blbaeten-lab/FreeViewTV
+          name: LibVLC-3.6.5-${{ matrix.abi }}-contrib-source-review
+          path: relink-stage/contrib
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          repository: blbaeten-lab/FreeViewTV
+          name: LibVLC-3.6.5-${{ matrix.abi }}-relink-input-review
+          path: relink-stage/relink
+      - name: Pull exact source capture image
+        env:
+          IMAGE: ${{ matrix.image }}
+          CONFIG: ${{ matrix.config }}
+        run: |
+          set -euo pipefail
+          mkdir -p relink-stage/out
+          docker pull "$IMAGE" 2>&1 | tee relink-stage/out/container-pull.txt
+          docker image inspect --format '{{.Id}} {{json .RepoDigests}} {{.Os}} {{.Architecture}}' "$IMAGE" > relink-stage/out/container-identity.txt
+          grep -F "$CONFIG" relink-stage/out/container-identity.txt
+          grep -F "${IMAGE#*@}" relink-stage/out/container-identity.txt
+      - name: Exact input restoration, native relink and comparison (offline container)
+        env:
+          IMAGE: ${{ matrix.image }}
+          ABI: ${{ matrix.abi }}
+          ROOT: ${{ matrix.root }}
+        run: |
+          set -euo pipefail
+          docker run --rm --platform linux/amd64 --network none --user 0:0 \
+            --mount "type=bind,source=$PWD/tools/libvlc-relink,target=/validation,readonly" \
+            --mount "type=bind,source=$PWD/relink-stage/evidence,target=/captured/evidence,readonly" \
+            --mount "type=bind,source=$PWD/relink-stage/core,target=/captured/core,readonly" \
+            --mount "type=bind,source=$PWD/relink-stage/contrib,target=/captured/contrib,readonly" \
+            --mount "type=bind,source=$PWD/relink-stage/relink,target=/captured/relink,readonly" \
+            --mount "type=bind,source=$PWD/relink-stage/out,target=/out" \
+            --entrypoint /bin/bash "$IMAGE" -c '
+              set -euo pipefail
+              trap '\''rc=$?; printf "exit=%s\n" "$rc" > /out/process-exit.txt'\'' EXIT
+              python3 /validation/prepare-relink.py "$1" /validation/spec.json "$2" /captured/evidence /captured/core /captured/contrib /captured/relink /out
+              python3 /validation/run-relink.py "$1" /validation/spec.json /out
+            ' -- "$ABI" "$ROOT" 2>&1 | tee relink-stage/out/rehearsal.txt
+      - name: Upload private relink and NDK notice evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LibVLC-3.6.5-${{ matrix.abi }}-native-relink-review-only
+          path: relink-stage/out/
+          if-no-files-found: warn
+          retention-days: 14
