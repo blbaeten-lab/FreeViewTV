@@ -60,9 +60,8 @@ public final class OriginalHevcMovingStream {
         if(idr){
             if(sequence!=null)throw new IOException("explicit reset required at second IDR");
             var q=OriginalHevcInterHeader.parameters(nextSps,nextPps);
-            long codedPixels=(long)q.width()*q.height();
-            if(q.ppsId()!=p.ppsId||q.spsId()!=p.spsId||codedPixels>2100000||codedPixels>1048576&&q.maxReorder()!=0)throw new IOException("parameter linkage or bounds");
-            int referenceCapacity=codedPixels>1048576?2:8;
+            if(q.ppsId()!=p.ppsId||q.spsId()!=p.spsId)throw new IOException("parameter linkage");
+            int referenceCapacity=OriginalHevcPlaybackBounds.references(q.width(),q.height(),q.maxReorder(),q.maxDpbPictures());
             var pixels=OriginalHevcFlatIdr.decode(nextSps,nextPps,slice);
             var nextSequence=new OriginalHevcInterSequence(q.width(),q.height(),q.depth(),referenceCapacity,q.maxReorder(),6L*q.width()*q.height()*(q.maxReorder()+1));
             List<OriginalHevcDisplayQueue.Frame> output=nextSequence.intra(0,OriginalHevcShortTermRps.empty(),true,true,pixels);

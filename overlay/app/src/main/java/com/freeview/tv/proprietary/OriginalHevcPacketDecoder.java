@@ -8,7 +8,7 @@ final class OriginalHevcPacketDecoder {
     private final OriginalHevcConfig config;
     private final byte[] sps,pps;
     private final OriginalHevcInterHeader.Parameters parameters;
-    private final boolean bt709;
+    private final boolean bt709;private final int referenceCapacity;
     private OriginalHevcInterSequence sequence;
     private boolean failed;
     private int lastPoc;private long lastOutputNs=-1;private final Map<Integer,Long> pendingPts=new HashMap<>();
@@ -27,6 +27,7 @@ final class OriginalHevcPacketDecoder {
             sps=a;pps=b;parameters=OriginalHevcInterHeader.parameters(sps,pps);
             if((parameters.depth()!=8&&parameters.depth()!=10)||parameters.maxReorder()>3||(long)parameters.width()*parameters.height()>2100000
                     ||config.info.width!=parameters.displayWidth()||config.info.height!=parameters.displayHeight())throw new IOException("unsupported HEVC packet configuration");
+            referenceCapacity=OriginalHevcPlaybackBounds.references(parameters.width(),parameters.height(),parameters.maxReorder(),parameters.maxDpbPictures());
         }catch(IllegalArgumentException e){throw new IOException("malformed HEVC configuration",e);}
     }
     boolean reordered(){return parameters.maxReorder()!=0;}
@@ -60,7 +61,7 @@ final class OriginalHevcPacketDecoder {
                 if(sequence!=null){append(sequence.finish(),ready);if(!pendingPts.isEmpty())throw new IOException("undisplayed prior GOP timestamp");}
                 var seed=OriginalHevcFlatIdr.decode(sps,pps,vcl.bytes);
                 long bytes=6L*parameters.width()*parameters.height()*(parameters.maxReorder()+1L);
-                sequence=new OriginalHevcInterSequence(parameters.width(),parameters.height(),parameters.depth(),reordered()?8:(long)parameters.width()*parameters.height()>1048576?2:8,parameters.maxReorder(),bytes);
+                sequence=new OriginalHevcInterSequence(parameters.width(),parameters.height(),parameters.depth(),referenceCapacity,parameters.maxReorder(),bytes);
                 remember(0,ptsNs);
                 output=sequence.intra(0,OriginalHevcShortTermRps.empty(),true,true,seed);
                 lastPoc=0;
