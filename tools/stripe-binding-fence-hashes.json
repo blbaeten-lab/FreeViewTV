@@ -1,0 +1,47 @@
+[
+  {
+    "path": "licensing-server/checkout.mjs",
+    "before": "90c49059f9a251cb31e0a7cfb33cfbc28924ec6fe46cc2ba08cef99f74f0e7f6",
+    "after": "bf495b239d1d4c62744165b52e2f0646fb14e08c954e15783fcbe64100ad3e36"
+  },
+  {
+    "path": "licensing-server/sqlite-store.mjs",
+    "before": "13b4254e606f05d1df99b5d83e39421d0ff34ec4db9fe77c8e72197948624b82",
+    "after": "16f8942bd15d067109003fbfa78e84a3a2734ee99bba7d446b6b840333dfc2cc"
+  },
+  {
+    "path": "licensing-server/staging.mjs",
+    "before": "06ce87a9892f60970b4178983a5ddbcfa46e28f68f5f981e2ec80251f9fbf0c6",
+    "after": "799bb8ccc6df2af27092e479f0a571da1720809534b9a5a70f023808c8266565"
+  },
+  {
+    "path": "licensing-server/stripe-sandbox.mjs",
+    "before": "72248e5ae0de33eec17489e0b27f613d40bbc4a5a951dc67c584a5a0eef88a5d",
+    "after": "2c1415de235e78ad0fb519253a1e9f7e4a1358af4bb94a034dfbcbddbe870976"
+  },
+  {
+    "path": "licensing-server/stripe-sandbox.test.mjs",
+    "before": "9b998b18283de5bb3264a47ae340c70fcfa5f2fe5b12fb8ab0e9ff837abb0333",
+    "after": "d0ab22e1a95e01fb528659a0045f00625f8a398242379c87a3b090ef5045f243"
+  },
+  {
+    "path": "licensing-server/stripe-reconciliation-preview.mjs",
+    "before": "ca9be9591b077b6ca4b1965aa7030991d9ed097fe85614eb081213fef8814dd3",
+    "after": "50f339d57cd636fac7df1d6b392a94ddcfc3cf2fe3bfe47bfbc2517dd71b8cd7"
+  },
+  {
+    "path": "licensing-server/stripe-session-binding.mjs",
+    "before": null,
+    "after": "dda17872bda96f0590e698f228dec1352649ad61d2443c48ad05ba9aa607fea3"
+  },
+  {
+    "path": "licensing-server/stripe-reconciliation-fence.mjs",
+    "before": null,
+    "after": "1b25bdb49fdc7a9ebddc8ec986eed9757594569fa957d557040d4ab519d2ce87"
+  },
+  {
+    "path": "licensing-server/stripe-binding-fence.test.mjs",
+    "before": null,
+    "after": "f16777554e65b11a70dc5ff7bb13cf0c742f491ce939d5f0ace73851a4ec0fa0"
+  }
+]
