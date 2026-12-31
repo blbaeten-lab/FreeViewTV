@@ -30,8 +30,7 @@ final class OriginalHevcSaoPicture {
   for(int p=0;p<3;p++){
    int scale=p==0?1:2;OriginalHevcSao.Params[] params=new OriginalHevcSao.Params[grid.length];
    for(int i=0;i<grid.length;i++)params[i]=grid[i][p];
-   result[p]=OriginalHevcSao.filterGrid(picture[p],w/scale,h/scale,depth,ctu/scale,params);
-   for(int i=0;i<result[p].length;i++)if(result[p][i]!=picture[p][i])changed++;
+   var filtered=OriginalHevcSao.filterOwnedGrid(picture[p],w/scale,h/scale,depth,ctu/scale,params);result[p]=filtered.samples();changed+=filtered.changed();
   }
   return result;
  }

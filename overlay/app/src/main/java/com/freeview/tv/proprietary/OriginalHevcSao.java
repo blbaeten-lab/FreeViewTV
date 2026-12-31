@@ -35,29 +35,36 @@ public final class OriginalHevcSao {
   return first(b,depth,luma,chroma);
  }
  /** Single-slice, single-tile plane filtering; all edge comparisons use original samples. */
- public static int[] filterGrid(int[] src,int w,int h,int depth,int block,Params[] grid){
+ public static int[] filterGrid(int[] src,int w,int h,int depth,int block,Params[] grid){return filterGridInternal(src,w,h,depth,block,grid,false).samples;}
+ record FilterResult(int[] samples,int changed){}
+ static FilterResult filterOwnedGrid(int[] src,int w,int h,int depth,int block,Params[] grid){return filterGridInternal(src,w,h,depth,block,grid,true);}
+ private static FilterResult filterGridInternal(int[] src,int w,int h,int depth,int block,Params[] grid,boolean owned){
   if(src==null||w<=0||h<=0||(long)w*h!=src.length||(depth!=8&&depth!=10)||block<4||block>64||(block&(block-1))!=0)throw new IllegalArgumentException("SAO grid");
   int cols=(w-1)/block+1,rows=(h-1)/block+1,max=(1<<depth)-1;
   if(grid==null||(long)cols*rows!=grid.length)throw new IllegalArgumentException("SAO grid size");
-  for(Params p:grid)if(p==null)throw new IllegalArgumentException("missing SAO CTU");
+  boolean active=false;for(Params p:grid){if(p==null)throw new IllegalArgumentException("missing SAO CTU");if(p.type!=Type.OFF){for(int o:p.offsets)if(o!=0){active=true;break;}}}
   for(int v:src)if(v<0||v>max)throw new IllegalArgumentException("sample range");
-  int[] out=src.clone();
+  // Internal picture owner may retain an untouched plane; public calls
+  // always return a defensive copy even if all offsets are zero.
+  if(!active)return new FilterResult(owned?src:src.clone(),0);
+  int[] out=src.clone();int changed=0;
   for(int cy=0;cy<rows;cy++)for(int cx=0;cx<cols;cx++){
-   int x=cx*block,y=cy*block;filterRect(src,out,w,h,depth,x,y,Math.min(w,x+block),Math.min(h,y+block),grid[cy*cols+cx]);
+   int x=cx*block,y=cy*block;changed+=filterRect(src,out,w,h,depth,x,y,Math.min(w,x+block),Math.min(h,y+block),grid[cy*cols+cx]);
   }
-  return out;
+  return new FilterResult(out,changed);
  }
- private static void filterRect(int[] src,int[] out,int w,int h,int depth,int x0,int y0,int x1,int y1,Params p){
-  if(p.type==Type.OFF)return;int max=(1<<depth)-1;
+ private static int filterRect(int[] src,int[] out,int w,int h,int depth,int x0,int y0,int x1,int y1,Params p){
+  if(p.type==Type.OFF)return 0;int max=(1<<depth)-1,changed=0;
   if(p.type==Type.BAND){
    int shift=depth-5,position=p.position;
-   for(int y=y0;y<y1;y++){int end=y*w+x1;for(int i=y*w+x0;i<end;i++){int v=src[i],band=((v>>shift)-position)&31;if(band<4)out[i]=Math.max(0,Math.min(max,v+p.offsets[band]));}}
-   return;
+   for(int y=y0;y<y1;y++){int end=y*w+x1;for(int i=y*w+x0;i<end;i++){int v=src[i],band=((v>>shift)-position)&31;if(band<4){int value=Math.max(0,Math.min(max,v+p.offsets[band]));out[i]=value;if(value!=v)changed++;}}}
+   return changed;
   }
   int dx=p.position==1?0:1,dy=p.position==0?0:p.position==3?-1:1;
   int ax=Math.abs(dx),ay=Math.abs(dy),delta=dy*w+dx;
   x0=Math.max(x0,ax);x1=Math.min(x1,w-ax);y0=Math.max(y0,ay);y1=Math.min(y1,h-ay);
-  for(int y=y0;y<y1;y++){int end=y*w+x1;for(int i=y*w+x0;i<end;i++){int v=src[i];int c=Integer.compare(v,src[i-delta])+Integer.compare(v,src[i+delta]);if(c!=0)out[i]=Math.max(0,Math.min(max,v+p.offsets[c<0?c+2:c+1]));}}
+  for(int y=y0;y<y1;y++){int end=y*w+x1;for(int i=y*w+x0;i<end;i++){int v=src[i];int c=Integer.compare(v,src[i-delta])+Integer.compare(v,src[i+delta]);if(c!=0){int value=Math.max(0,Math.min(max,v+p.offsets[c<0?c+2:c+1]));out[i]=value;if(value!=v)changed++;}}}
+  return changed;
  }
  /** I-slice SAO type context initialization; same arithmetic core continues after SAO. */
  public static Params[] firstIdr(OriginalAvcCabacCore core,int qp,int depth,boolean luma,boolean chroma)throws IOException{
