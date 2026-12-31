@@ -1,8 +1,9 @@
 name: Original R175 portable matroska (validation evidence only)
 on:
-  push:
-    branches: ['dot/elite-original-portable-matroska-r175-20261231']
   workflow_dispatch:
+  push:
+    branches:
+      - dot/elite-original-portable-matroska-r175-20261231
 permissions:
   contents: read
 jobs:
