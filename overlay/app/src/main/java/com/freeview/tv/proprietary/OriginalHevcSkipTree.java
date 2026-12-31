@@ -11,6 +11,8 @@ public final class OriginalHevcSkipTree {
         int split(int context) throws IOException;
         int skip(int context) throws IOException;
         int terminate() throws IOException;
+        /** Consume skip merge syntax immediately after cu_skip_flag, before the next CU. */
+        default void merge(int x,int y,int size) throws IOException {}
     }
     public record Leaf(int x, int y, int size) {}
     public record Result(List<Leaf> leaves, int splitNodes) {
@@ -43,6 +45,7 @@ public final class OriginalHevcSkipTree {
             return;
         }
         if(bit(bins.skip((left>=0?1:0)+(above>=0?1:0)))!=1)throw new IOException("non-skip CU is not supported");
+        bins.merge(x,y,size);
         int units=size/min;
         for(int r=row;r<row+units;r++)for(int c=column;c<column+units;c++){
             int i=r*columns+c;if(depths[i]>=0)throw new IOException("overlapping coding tree");
