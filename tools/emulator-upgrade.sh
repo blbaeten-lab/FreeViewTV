@@ -34,7 +34,7 @@ timeout 45 adb wait-for-device
 [[ "$(adb shell id -u | tr -d '\r')" == 0 ]]
 adb shell input keyevent 82
 cd "$RUNNER_TEMP/verified"
-sha256sum -c EliteVision-4366.apk.sha256
+sha256sum -c EliteVision-4367.apk.sha256
 echo "074437c898cf5d730a2511d5b58d636089954bdca5e33f79911a59dd95bc9585  EliteVision-4365.apk" | sha256sum -c -
 echo "Install exact stable APK 4365"
 adb install EliteVision-4365.apk
@@ -70,12 +70,12 @@ adb shell grep -q evvault1: "$DIR/shared_prefs/MainActivity.xml"
 adb shell am force-stop "$PKG"
 adb shell sha256sum "$DIR/files/xtream74-4365.sqlite" "$DIR/files/synthetic-offline-marker.txt" "$DIR/shared_prefs/MainActivity.xml" | tr -d '\r' > "$E/before.txt"
 echo "Upgrade exact signed APK without uninstall"
-adb install -r EliteVision-4366.apk
+adb install -r EliteVision-4367.apk
 adb shell sha256sum "$DIR/files/xtream74-4365.sqlite" "$DIR/files/synthetic-offline-marker.txt" "$DIR/shared_prefs/MainActivity.xml" | tr -d '\r' > "$E/after-install.txt"
 cmp "$E/before.txt" "$E/after-install.txt"
 echo "Exact encrypted playlist, database and offline marker hashes unchanged immediately after install"
 adb shell dumpsys package "$PKG" > "$E/package-after.txt"
-grep -q 'versionCode=4366' "$E/package-after.txt"
-echo "Launch 4366 upgrade"
-start_app 4366-upgraded
-echo 'Exact 4365-to-4366 same-signing APK install without uninstall; encrypted playlist preferences, SQLite database and offline marker hashes byte-identical immediately after install; updated app launched.'
+grep -q 'versionCode=4367' "$E/package-after.txt"
+echo "Launch 4367 upgrade"
+start_app 4367-upgraded
+echo 'Exact 4365-to-4367 same-signing APK install without uninstall; encrypted playlist preferences, SQLite database and offline marker hashes byte-identical immediately after install; updated app launched.'
