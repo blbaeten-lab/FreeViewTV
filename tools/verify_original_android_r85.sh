@@ -144,4 +144,13 @@ for depth in 8 10; do
  restart "complex-$depth"
  complete "complex-$depth-replay" 2 Playback 3 28800 64x64
 done
-echo 'Exact R103 Android original low-res/full-HD/multi-GOP HLS and complex Main/Main10 local file count, geometry, color and replay passed; no actual provider or realtime acceptance.' 
+# Actual complex Main/Main10 HLS uses only pinned bundled TS and original silent-AAC path.
+for depth in 8 10; do
+ adb shell am force-stop com.freeview.tv
+ adb shell am start -W -n com.freeview.tv/.proprietary.OriginalOutputActivity --ez original_hls_demo true --ei original_complex_demo "$depth" | tee "$E/start-complex-hls-$depth.txt"
+ grep -F 'Status: ok' "$E/start-complex-hls-$depth.txt"
+ complete "complex-hls-$depth" 1 'Live demo' 3 30720 64x64
+ restart "complex-hls-$depth"
+ complete "complex-hls-$depth-replay" 2 'Live demo' 3 30720 64x64
+done
+echo 'Exact R104 Android original low-res/full-HD/multi-GOP and complex Main/Main10 finite and HLS counts, geometry, color and replay passed; no actual provider or realtime acceptance.'  

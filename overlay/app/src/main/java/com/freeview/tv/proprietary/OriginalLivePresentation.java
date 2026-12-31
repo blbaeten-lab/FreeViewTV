@@ -22,7 +22,7 @@ public final class OriginalLivePresentation {
     private final long limit;
     private final boolean bt709;
     private long bytes,end,lastSequence=-1,origin,epochStart,lastV=-1,lastA=-1,lastEmitted=-1;
-    private int width,height,rate,channels;
+    private int width,height,depth,rate,channels;
     private boolean requested,finished,failed;
     public OriginalLivePresentation(long now,long limit,boolean bt709){
         if(limit<1||limit>96L*1024*1024)throw new IllegalArgumentException("presentation limit");
@@ -46,7 +46,7 @@ public final class OriginalLivePresentation {
     public int queuedEvents(){return queue.size();}
     public boolean ended(long now){return finished&&queue.isEmpty()&&positionUs(now)>=end;}
     public void finish(long now)throws IOException{check();finished=true;if(requested&&end>clock.position(now)&&!clock.running())clock.play(now);}
-    public void reset(long now){clock.pause(now);clock.seek(0,now);queue.clear();bytes=end=origin=epochStart=0;lastSequence=lastV=lastA=lastEmitted=-1;width=height=rate=channels=0;requested=finished=failed=false;}
+    public void reset(long now){clock.pause(now);clock.seek(0,now);queue.clear();bytes=end=origin=epochStart=0;lastSequence=lastV=lastA=lastEmitted=-1;width=height=depth=rate=channels=0;requested=finished=failed=false;}
     /** Validate and commit a batch atomically. A false result means bounded capacity;
      * caller may retain and retry that same batch after pumping. */
     public boolean offer(OriginalLiveHevcAv.Batch batch,long now)throws IOException{
@@ -57,15 +57,15 @@ public final class OriginalLivePresentation {
         if(firstV<0||firstA<0)throw new IOException("negative timestamp");
         long nextOrigin=reset?Math.min(firstV,firstA):origin,nextEpoch=reset?end:epochStart;
         long pv=reset?-1:lastV,pa=reset?-1:lastA,nextEnd=end,newBytes=0;
-        int w=reset?0:width,h=reset?0:height,r=reset?0:rate,c=reset?0:channels;
+        int w=reset?0:width,h=reset?0:height,d=reset?0:depth,r=reset?0:rate,c=reset?0:channels;
         ArrayList<Event> list=new ArrayList<>();
         try{
             if(reset)list.add(new Event(nextEpoch,0,0,null,null));
             for(var timed:v.video()){
                 var f=timed.frame();long raw=timed.ptsNs()/1000;
-                if(f==null||timed.ptsNs()<0||raw<=pv||f.depth!=8)throw new IOException("unsupported video geometry, order or bit depth");
-                if(w==0){w=f.width;h=f.height;}
-                if(w!=f.width||h!=f.height)throw new IOException("video format changed without discontinuity");
+                if(f==null||timed.ptsNs()<0||raw<=pv||(f.depth!=8&&f.depth!=10))throw new IOException("unsupported video geometry, order or bit depth");
+                if(w==0){w=f.width;h=f.height;d=f.depth;}
+                if(w!=f.width||h!=f.height||d!=f.depth)throw new IOException("video format changed without discontinuity");
                 long pts=Math.addExact(nextEpoch,Math.subtractExact(raw,nextOrigin));
                 long size=6L*f.width*f.height;
                 if(pts<0||pts<lastEmitted)throw new IOException("late video presentation");
@@ -89,7 +89,7 @@ public final class OriginalLivePresentation {
         // Clamp a starved clock to its buffered end BEFORE committing the new events.
         long current=clock.position(now);
         if(current>end){clock.seek(end,now);clock.pause(now);}
-        origin=nextOrigin;epochStart=nextEpoch;end=nextEnd;width=w;height=h;rate=r;channels=c;lastV=pv;lastA=pa;lastSequence=v.sequence();
+        origin=nextOrigin;epochStart=nextEpoch;end=nextEnd;width=w;height=h;depth=d;rate=r;channels=c;lastV=pv;lastA=pa;lastSequence=v.sequence();
         bytes+=newBytes;queue.addAll(list);if(requested&&!clock.running())clock.play(now);return true;
     }
     /** Bounded timestamp-ordered delivery. Video conversion happens only for due events. */
@@ -102,9 +102,11 @@ public final class OriginalLivePresentation {
                 Event e=queue.peek();
                 if(e.type==0)sink.discontinuity(e.pts);
                 else if(e.type==1){
-                    var f=e.video;int[][] planes=f.planes();byte[][] data=new byte[3][];
+                    var f=e.video;int[][] planes=f.planes();
+                    if(f.depth==10)sink.video(e.pts,new OriginalMjpeg.Frame(f.width,f.height,OriginalVideoDecoder.i420Planes10(planes,f.width,f.height,bt709)));
+                    else{byte[][] data=new byte[3][];
                     for(int k=0;k<3;k++){data[k]=new byte[planes[k].length];for(int i=0;i<data[k].length;i++) data[k][i]=(byte)planes[k][i];}
-                    sink.video(e.pts,new OriginalMjpeg.Frame(f.width,f.height,OriginalVideoDecoder.i420Planes(data[0],data[1],data[2],f.width,f.height,bt709)));
+                    sink.video(e.pts,new OriginalMjpeg.Frame(f.width,f.height,OriginalVideoDecoder.i420Planes(data[0],data[1],data[2],f.width,f.height,bt709)));}
                 }else sink.audio(e.pts,e.audio.sampleRate(),e.audio.channels(),e.audio.pcm());
                 queue.remove();bytes-=e.bytes;lastEmitted=e.pts;n++;
             }
