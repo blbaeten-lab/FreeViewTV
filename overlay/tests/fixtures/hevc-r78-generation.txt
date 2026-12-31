@@ -1,0 +1,3 @@
+Reuses R76 horizontal motion and R77 8/10-bit residual fixtures, reconstructing the actual IDRs rather than supplying any independently decoded reference seeds.
+New weighted 64x64 8-bit synthetic input is the original R74 luma-only five-frame pattern; encode FFmpeg libx265 medium ctu=16:min-cu-size=16:tu-intra-depth=1:tu-inter-depth=1:bframes=0:ref=1:keyint=20:min-keyint=20:scenecut=0:weightp=1:weightb=0:temporal-mvp=0:max-merge=5:sao=0:no-deblock=1:repeat-headers=1:wpp=0:pools=1:frame-threads=1:info=0:qp=18
+Independent FFmpeg raw yuv420p reference only used to compare output, never supplied to decoder. All four complete sequences are synthetic and silent.
