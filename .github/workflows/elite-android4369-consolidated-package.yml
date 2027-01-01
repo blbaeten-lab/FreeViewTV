@@ -1,4 +1,4 @@
-name: Elite Vision Cosmic guide — isolated design validation
+name: Elite Vision Cosmic home + guide + Back correction — compile validation
 on:
   push:
     branches: ['design/elite-cosmic-guide']
@@ -38,6 +38,20 @@ jobs:
           python3 tools/android-playlist-credits/assemble.py "$SOURCE" "$RUNNER_TEMP/base/EliteVision-4367-Firestick-Movie-Credits-Validation.zip" "$PWD/tools/apply_performance4368.py"
           python3 tools/android4369-package/version.py "$SOURCE"
           mkdir -p "$RUNNER_TEMP/emulator-evidence"
+          python3 - "$SOURCE/app/src/main/java/com/freeview/tv/MainActivity.java" <<'PYFIX'
+          import sys,pathlib
+          p=pathlib.Path(sys.argv[1]);s=p.read_text()
+          def edit(old,new):
+              global s
+              assert s.count(old)==1,(old,s.count(old))
+              s=s.replace(old,new)
+          edit(' void showTitle124(Channel c){showTitle124(c,null);}', ' Dialog activeTitleWindow4370;\n void showTitle124(Channel c){showTitle124(c,null);}')
+          edit('  settleMediaSearchR192();\n  boolean grouped=', '  settleMediaSearchR192();\n  if(activeTitleWindow4370!=null&&activeTitleWindow4370.isShowing())activeTitleWindow4370.dismiss();\n  boolean grouped=')
+          edit('  final Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);\n  LinearLayout shell3643=', '  final Dialog dialog=new Dialog(this);activeTitleWindow4370=dialog;dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);\n  LinearLayout shell3643=')
+          edit('dialog.dismiss();if(grouped)openGrouped125(c);else if(collection)chooseSeries69(c);else playPreferred4099(c);', 'dialog.dismiss();if(activeTitleWindow4370!=dialog)return;activeTitleWindow4370=null;if(grouped)openGrouped125(c);else if(collection)chooseSeries69(c);else playPreferred4099(c);')
+          edit('dialog.dismiss();restartTitle113(c);}),new LinearLayout.LayoutParams(0,dp(48),1));','dialog.dismiss();if(activeTitleWindow4370!=dialog)return;activeTitleWindow4370=null;restartTitle113(c);}),new LinearLayout.LayoutParams(0,dp(48),1));')
+          p.write_text(s)
+          PYFIX
           cd "$SOURCE"
           python3 tests/movie_credits4367.py
           python3 - <<'PY'
@@ -67,6 +81,20 @@ jobs:
               ("setTextColor(isSelected()?0xff141719:GuideColors4064.text(","setTextColor(isSelected()?0xfff4f7fc:GuideColors4064.text("),
               ("heading.setTextColor(present3991?0xffa9d5ff:0xffbdcde0)","heading.setTextColor(present3991?0xff32d7ed:0xffdce5f1)"),
               ("horizonBanner4188=label(\"LIVE  /  GUIDE\",12,0xffbdd8f6)","horizonBanner4188=label(\"ELITE VISION  /  LIVE GUIDE\",12,0xff32d7ed)")])
+          patch("MainActivity.java",[
+              ('home=new FrameLayout(this);home.setBackgroundColor(0xff080e19);','home=new FrameLayout(this);home.setBackgroundColor(0xff060d18);'),
+              ('new int[]{0xff070c15,0xff101c30,0xff080e19}','new int[]{0xff060d18,0xff102337,0xff060d18}'),
+              ('new int[]{0xff233c59,0x0010192a}','new int[]{0xff154456,0x00060d18}'),
+              ('new int[]{0x005e84aa,0x446b91b6,0x1090b9dc}','new int[]{0x0032d7ed,0x5532d7ed,0x1072e8f8}'),
+              ('new int[]{accentFill3829(0xff304967),0xff18283c}','new int[]{accentFill3829(0xff154456),0xff102337}'),
+              ('accentEdge3829(0xff9db9d4)','accentEdge3829(0xff72e8f8)'),
+              ('plain.setColor(0x00111d30);plain.setCornerRadius(dp(10));','plain.setColor(0x66102337);plain.setCornerRadius(dp(10));plain.setStroke(dp(1),0xff304b63);'),
+              ('String[] names={"Live TV","Movies","TV Series","+ Playlists","Update & Restart","Tutorials","Elite Offline"};','String[] names={"Live TV","Movies","TV Series","+ Playlist","Update & Restart","Tutorials","Elite Offline"};'),
+              ('paint.setColor(0xffa8c5e3);android.graphics.Path mark=','paint.setColor(0xff72e8f8);android.graphics.Path mark='),
+              ('paint.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));paint.setTextSize(72);','paint.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));paint.setTextSize(72);'),
+              ('new int[]{0xffffffff,0xffa9bfd8}','new int[]{0xfff4f7fc,0xff32d7ed}'),
+              ('paint.setColor(0xffb2c4d9);paint.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));paint.setTextSize(17);canvas.drawText("ENTERTAINMENT REDEFINED",340,181,paint);','paint.setColor(0xffdce5f1);paint.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));paint.setTextSize(17);canvas.drawText("YOUR ENTERTAINMENT. YOUR UNIVERSE.",340,181,paint);paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(1.4f);paint.setColor(0x8832d7ed);canvas.drawArc(-40,205,720,405,205,130,false,paint);paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(0xff72e8f8);paint.setTextSize(14);canvas.drawText("LIVE TV     /     MOVIES     /     SERIES",340,250,paint);')
+          ])
           # Design-only validation: unchanged version, no signing, no distribution.
           print("Cosmic palette, rounded focus cards and left preview applied")
           PY
