@@ -373,7 +373,15 @@ jobs:
               // Real remote non-touch state. Search while typing first, just as Fire TV.
               waitFor("Saved local fixture and index ready",6000,()->query(()->activity.saved58.size()==1&&activity.channels.size()==7&&activity.localMedia3334!=null));
               waitFor("Home destination cards visible",6000,()->query(()->activity.tourHome3813!=null&&activity.tourHome3813.length>=3&&activity.tourHome3813[0].isShown()&&activity.tourHome3813[1].isShown()&&activity.tourHome3813[2].isShown()));
-              ui(()->assertTrue(activity.tourHome3813[0].requestFocus()));
+              // Emulator starts in touch mode; a genuine remote key must establish non-touch navigation.
+              waitFor("Home window owns input focus",5000,()->query(()->activity.hasWindowFocus()));
+              key(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+              waitFor("Remote navigation exits touch mode",3000,()->query(()->!activity.getWindow().getDecorView().isInTouchMode()));
+              ui(()->{
+               View card=activity.tourHome3813[0];
+               mark("Home Live TV focus candidate: shown="+card.isShown()+", enabled="+card.isEnabled()+", focusable="+card.isFocusable()+", touchMode="+card.isInTouchMode()+", size="+card.getWidth()+"x"+card.getHeight());
+               assertTrue("Live TV card must accept focus in remote mode",card.requestFocus());
+              });
               waitFor("Live TV card focused",3000,()->query(()->activity.tourHome3813[0].hasFocus()));
               cosmicScreenshot("01-home");
               key(android.view.KeyEvent.KEYCODE_DPAD_RIGHT);
