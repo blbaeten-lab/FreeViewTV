@@ -1,0 +1,90 @@
+name: Elite Vision 4368 signed upgrade verification
+on:
+  push:
+    branches: ['dot/elite-firestick4368-release-validation-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  sign-and-upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-4368-validated-unsigned
+          run-id: 53075023942
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+          path: ${{ runner.temp }}/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-4367-signed-validation-only
+          run-id: 53053816597
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+          path: ${{ runner.temp }}/verified
+      - name: Verify exact successful compilation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run view 53075023942 --repo blbaeten-lab/FreeViewTV --json headSha,status,conclusion | python3 -c 'import json,sys;assert json.load(sys.stdin)==dict(headSha="9061595f895b0c5cb498e8eab586436d27b4b231",status="completed",conclusion="success")'
+          gh api repos/blbaeten-lab/FreeViewTV/actions/jobs/164351222020 --jq '.conclusion' | grep -Fx success
+          cd "$RUNNER_TEMP/verified"
+          sha256sum -c EliteVision-4367.apk.sha256
+          echo '074437c898cf5d730a2511d5b58d636089954bdca5e33f79911a59dd95bc9585  EliteVision-4365.apk' | sha256sum -c -
+      - name: Sign exact compiled APK using existing signing key
+        env:
+          SIGNING_BUNDLE: ${{ secrets.FREEVIEW_SIGNING }}
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          M="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$M" ]];then M=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1);fi
+          "$M" --sdk_root="$SDK" 'build-tools;35.0.0'
+          T="$SDK/build-tools/35.0.0"
+          test -n "$SIGNING_BUNDLE"
+          export SIGNING_PASSWORD="$(printf '%s\n' "$SIGNING_BUNDLE" | head -n 1 | tr -d '\r')"
+          echo "::add-mask::$SIGNING_PASSWORD"
+          KEY="$RUNNER_TEMP/signing.p12"
+          trap 'rm -f "$KEY"' EXIT
+          umask 077
+          printf '%s\n' "$SIGNING_BUNDLE" | tail -n +2 | tr -d '\r\n ' | base64 -d > "$KEY"
+          mapfile -t apks < <(find "$RUNNER_TEMP/candidate" -name app-release-unsigned.apk)
+          test "${#apks[@]}" -eq 1
+          "$T/zipalign" -f 4 "${apks[0]}" "$RUNNER_TEMP/aligned.apk"
+          "$T/apksigner" sign --ks "$KEY" --ks-key-alias freeview --ks-pass env:SIGNING_PASSWORD --out "$RUNNER_TEMP/verified/EliteVision-4368.apk" "$RUNNER_TEMP/aligned.apk"
+          cd "$RUNNER_TEMP/verified"
+          for v in 4365 4367 4368;do
+            "$T/apksigner" verify --verbose --print-certs "EliteVision-$v.apk" > "$RUNNER_TEMP/signature-$v.txt"
+            "$T/aapt" dump badging "EliteVision-$v.apk" | grep -F "package: name='com.freeview.tv' versionCode='$v'"
+            grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/signature-$v.txt" > "$RUNNER_TEMP/cert-$v.txt"
+          done
+          cmp "$RUNNER_TEMP/cert-4365.txt" "$RUNNER_TEMP/cert-4368.txt"
+          cmp "$RUNNER_TEMP/cert-4367.txt" "$RUNNER_TEMP/cert-4368.txt"
+          "$T/zipalign" -c 4 EliteVision-4368.apk
+          sha256sum EliteVision-4368.apk > EliteVision-4368.apk.sha256
+      - name: Exact signed upgrade and data retention test
+        run: bash tools/emulator-upgrade4368.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Elite-4368-signed-verified
+          path: |
+            ${{ runner.temp }}/verified/EliteVision-4368.apk
+            ${{ runner.temp }}/verified/EliteVision-4368.apk.sha256
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Elite-4368-upgrade-evidence
+          path: |
+            ${{ runner.temp }}/emulator-evidence/
+            ${{ runner.temp }}/signature-*.txt
+          if-no-files-found: ignore
+          retention-days: 7
