@@ -288,7 +288,7 @@ jobs:
           b="public void onPlayerError(androidx.media3.common.PlaybackException e){if(player!=owner134)return;"
           c="player.addListener(new androidx.media3.common.Player.Listener(){public void onEvents(androidx.media3.common.Player eventPlayer,androidx.media3.common.Player.Events events){if(player==owner134)recordBuffer3697();}"
           assert s.count(a)==s.count(b)==s.count(c)==1
-          s=s.replace(a,a+"\\n java.util.function.Consumer<androidx.media3.common.PlaybackException> debugDecoderFault4375;")
+          s=s.replace(a,a+"\n java.util.function.Consumer<androidx.media3.common.PlaybackException> debugDecoderFault4375;")
           s=s.replace(c,c+"{debugDecoderFault4375=this::onPlayerError;}")
           p.write_text(s)
           FAULT4375
