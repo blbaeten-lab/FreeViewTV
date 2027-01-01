@@ -123,7 +123,7 @@ jobs:
           part=part.replace(old,"final boolean wide=television()||getResources().getConfiguration().screenWidthDp>=600;")
           p.write_text(src[:start]+part+src[end:])
           patch("MainActivity.java",[
-              (" @Override public boolean dispatchKeyEvent(KeyEvent e){"," @Override public boolean dispatchKeyEvent(KeyEvent e){\n  if(!homeOpen&&!full&&\"Live TV\".equals(section)&&editingSearch462&&searchBox!=null&&searchBox.hasFocus()&&e.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN&&!query.trim().isEmpty()&&visible.size()==1){\n   if(e.getAction()==KeyEvent.ACTION_DOWN){\n    closeSearch462(true);\n    // Retain the active query and hand focus to the existing channel-list selection.\n    if(list!=null&&list.isShown()){list.setSelection(0);list.requestFocus();}\n   }\n   return true;\n  }")])
+              (" @Override public boolean dispatchKeyEvent(KeyEvent e){"," @Override public boolean dispatchKeyEvent(KeyEvent e){\n  if(!homeOpen&&!full&&\"TV Guide\".equals(section)&&editingSearch462&&searchBox!=null&&searchBox.hasFocus()&&e.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN&&!query.trim().isEmpty()&&visible.size()==1){\n   if(e.getAction()==KeyEvent.ACTION_DOWN){\n    closeSearch462(true);\n    // Retain the active query and hand focus to the existing channel-list selection.\n    AbsListView target=liveGallery293()?library:list;if(target!=null&&target.isShown()){target.setSelection(0);target.requestFocus();}\n   }\n   return true;\n  }")])
           patch("MainActivity.java",[
               ("boolean software=vod&&state.softwarePreferred(mime,secure,tunnel);","boolean software=state.softwarePreferred(mime,secure,tunnel);"),
               ("guard491.reset();if(media(target465)){if(failedFormat1209!=null&&attempt465==1)","guard491.reset();if(!media(target465)&&attempt465==1&&failedFormat1209!=null){format1209.preferSoftware(failedFormat1209.sampleMimeType,failedFormat1209.width,failedFormat1209.height);}if(media(target465)){if(failedFormat1209!=null&&attempt465==1)"),
@@ -423,7 +423,7 @@ jobs:
               clickText("Play movie");awaitPlayback("Alpha Movie First");
               backAndVerify("Free Movies","Alpha Movie");
               cosmicScreenshot("02-movies-search-return");
-              ui(()->activity.openSection("Live TV"));
+              ui(()->activity.openSection("TV Guide"));
               waitFor("Live channel fixture visible",8000,()->query(()->activity.visible.stream().anyMatch(c->c.name.equals("Cosmic Unique News"))));
               ui(()->{activity.showSearch71();activity.searchBox.setText("Cosmic Unique News");});
               waitFor("Single live search result",8000,()->query(()->activity.visible.size()==1&&activity.visible.get(0).name.equals("Cosmic Unique News")));
@@ -434,6 +434,11 @@ jobs:
               waitFor("Remote selects searched live channel",10000,()->query(()->activity.current!=null&&activity.current.name.equals("Cosmic Unique News")&&activity.player!=null&&activity.player.isPlaying()));
               assertTrue("Selected live channel retains search",query(()->"Cosmic Unique News".equals(activity.query)&&activity.visible.size()==1));
               cosmicScreenshot("04-live-selected");
+              ui(()->{if(!activity.full)activity.toggle();});
+              waitFor("Selected channel enters fullscreen",5000,()->query(()->activity.full&&activity.current!=null&&activity.current.name.equals("Cosmic Unique News")));
+              key(android.view.KeyEvent.KEYCODE_BACK);
+              waitFor("Fullscreen Back restores single-channel guide",8000,()->query(()->!activity.full&&"TV Guide".equals(activity.section)&&"Cosmic Unique News".equals(activity.query)&&activity.visible.size()==1&&activity.current!=null&&activity.current.name.equals("Cosmic Unique News")));
+              cosmicScreenshot("05-live-guide-return");
               mark("PASS: remote selects single searched live channel without resetting guide");
               assertNull(hls.serverFailure.get());assertTrue(hls.segments.get()>0);
               succeeded=true;
@@ -592,7 +597,7 @@ jobs:
           EMU=$!
           LOGCAT_PID="" APP_LOG_PID=""
           cleanup(){
-           for name in 01-home 02-movies-search-return 03-live-search 04-live-selected;do
+           for name in 01-home 02-movies-search-return 03-live-search 04-live-selected 05-live-guide-return;do
             if timeout 10 adb exec-out run-as com.freeview.tv cat "files/cosmic-evidence/$name.png" >"$E/$name.png" 2>/dev/null;then
              python3 -c 'import sys;assert open(sys.argv[1],"rb").read(8)==bytes.fromhex("89504e470d0a1a0a")' "$E/$name.png" || rm -f "$E/$name.png"
             else rm -f "$E/$name.png";fi
@@ -642,7 +647,7 @@ jobs:
           ) >"$E/continuous-app-logcat.txt" 2>&1 & APP_LOG_PID=$!
           timeout 240 adb shell am instrument -w -r -e class com.freeview.tv.MediaSearch4369Instrumentation com.freeview.tv.test/androidx.test.runner.AndroidJUnitRunner | tee "$E/instrumentation.txt"
           grep -F 'OK (1 test)' "$E/instrumentation.txt"
-          for name in 01-home 02-movies-search-return 03-live-search 04-live-selected;do
+          for name in 01-home 02-movies-search-return 03-live-search 04-live-selected 05-live-guide-return;do
            adb exec-out run-as com.freeview.tv cat "files/cosmic-evidence/$name.png" >"$E/$name.png"
            python3 -c 'import sys;assert open(sys.argv[1],"rb").read(8)==bytes.fromhex("89504e470d0a1a0a")' "$E/$name.png"
           done
