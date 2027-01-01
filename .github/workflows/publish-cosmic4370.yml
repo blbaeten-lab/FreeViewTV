@@ -18,7 +18,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh run view 53168538787 --repo blbaeten-lab/FreeViewTV --json headSha,status,conclusion | python3 -c 'import json,sys;assert json.load(sys.stdin)=={"headSha":"473466a056f7e3fc4a08c201d3b84b2cf8b80b4","status":"completed","conclusion":"success"}'
+          gh run view 53168538787 --repo blbaeten-lab/FreeViewTV --json headSha,status,conclusion | python3 -c 'import json,sys;assert json.load(sys.stdin)=={"headSha":"473466a056f7e3fc4a08c201d3b84b82cf8b80b4","status":"completed","conclusion":"success"}'
       - uses: actions/download-artifact@v4
         with:
           name: Elite-4370-Cosmic-signed-verified
