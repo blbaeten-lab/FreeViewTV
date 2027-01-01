@@ -8,6 +8,8 @@ permissions:
   actions: read
 jobs:
   native:
+    env:
+      PYTHONUTF8: '1'
     if: github.ref == 'refs/heads/dot/elite-windows509-movie-credits-validation-20261231'
     runs-on: windows-2022
     timeout-minutes: 100
@@ -30,6 +32,18 @@ jobs:
           run-id: '53027549012'
           github-token: ${{ github.token }}
           path: exact-native508
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-FFmpeg-7.1-Kvazaar-validation-candidate
+          run-id: '53016403050'
+          github-token: ${{ github.token }}
+          path: exact-8bit-artifact
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-FFmpeg-7.1-Kvazaar-Main10-validation-candidate
+          run-id: '53025139229'
+          github-token: ${{ github.token }}
+          path: exact-main10-artifact
       - name: Reconstruct exact baseline and private notice resources; add offline membership preview
         shell: pwsh
         run: |
@@ -61,6 +75,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Exact private original engine UI integration failed' }
           python (Join-Path $Root 'tools/windows509-movie-credits/integrate-credits.py') $Source 2>&1 | Tee-Object (Join-Path $Evidence '03b-credits-integration.log')
           if ($LASTEXITCODE -ne 0) { throw 'Movie credits exact source integration failed' }
+          $env:PYTHONUTF8='1'
+          python (Join-Path $Source 'stage_media.py') (Join-Path $Root 'exact-8bit-artifact') (Join-Path $Root 'exact-main10-artifact') (Join-Path $Source 'commercial_media')
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned media artifact staging failed' }
           Set-Location $Source
           python -m pip install -r requirements.txt
           if ($LASTEXITCODE -ne 0) { throw 'Runtime dependency installation failed' }
