@@ -1,0 +1,70 @@
+name: Windows 511 search return runtime regression (logs only)
+on:
+  push:
+    branches: ['dot/elite-windows511-search-return-validation-20270101']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    if: github.ref == 'refs/heads/dot/elite-windows511-search-return-validation-20270101'
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: EliteVision-510-Windows-validation-only
+          run-id: 53063363696
+          repository: blbaeten-lab/FreeViewTV
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/base
+      - name: Assemble exact native-tested series credits source and version identity
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          gh run view 53088917629 --repo blbaeten-lab/FreeViewTV --json headSha,status,conclusion | python -c 'import json,sys;assert json.load(sys.stdin)=={"headSha":"a0e2b9a72cc7652bd3854c2f97738510514cd990","status":"completed","conclusion":"success"}'
+          if ($LASTEXITCODE -ne 0) { throw 'Native series credit validation gate changed' }
+          $Files=@(Get-ChildItem "$env:RUNNER_TEMP/base" -Filter 'EliteVision-510-Windows-Project.zip' -File -Recurse)
+          if ($Files.Count -ne 1) { throw 'Expected one exact 510 source archive' }
+          python tools/windows-series-credits/assemble.py $Files[0].FullName "$env:RUNNER_TEMP/elite-win"
+          if ($LASTEXITCODE -ne 0) { throw 'Source assembly failed' }
+          python tools/windows511-package/version.py "$env:RUNNER_TEMP/elite-win"
+          if ($LASTEXITCODE -ne 0) { throw 'Version identity gate failed' }
+          $Old = "$env:RUNNER_TEMP/exact-508-source.zip"
+          Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/blbaeten-lab/FreeViewTV/2fb946b5ba4a9929ecc3e3236af2d77d51f755a0/source/EliteVision-508-Main10-Validation-Project.zip' -OutFile $Old
+          python tools/windows511-runtime/apply.py "$env:RUNNER_TEMP/elite-win" $Old
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime overlay integrity failure' }
+          Set-Location "$env:RUNNER_TEMP/elite-win"
+          python -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency install failed' }
+      - name: Actual Windows movie and series search details playback Back regression
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $Probe = Join-Path $PWD 'tools/windows511-runtime/search_return_probe511.py'
+          Set-Location "$env:RUNNER_TEMP/elite-win"
+          $env:PYTHONPATH="$env:RUNNER_TEMP/elite-win"
+          python $Probe 2>&1 | Tee-Object "$env:RUNNER_TEMP/search-return-511.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Native search return probe failed' }
+          if (!(Select-String -LiteralPath "$env:RUNNER_TEMP/search-return-511.log" -SimpleMatch 'PASS Windows511 movie and series search/detail/playback/Back parity' -Quiet)) { throw 'Missing successful native proof' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows511-search-return-evidence-logs-only
+          path: ${{ runner.temp }}/search-return-511.log
+          if-no-files-found: ignore
+          retention-days: 7
