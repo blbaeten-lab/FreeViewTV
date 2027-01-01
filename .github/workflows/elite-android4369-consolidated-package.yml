@@ -374,8 +374,8 @@ jobs:
           # Track all failed codecs in a channel session, not only the last one.
           patch("FormatRecovery1209.java",[
               (" private volatile String failedLiveName4375,failedLiveMime4375;"," private final java.util.Set<String> failedLiveCodecs4378=java.util.concurrent.ConcurrentHashMap.newKeySet();"),
-              ("failedLiveName4375=name;failedLiveMime4375=mime;","if(name!=null&&mime!=null)failedLiveCodecs4378.add(mime+\\\"|\\\"+name);"),
-              ("name!=null&&mime!=null&&name.equals(failedLiveName4375)&&mime.equals(failedLiveMime4375)?1:0","name!=null&&mime!=null&&failedLiveCodecs4378.contains(mime+\\\"|\\\"+name)?1:0")
+              ("failedLiveName4375=name;failedLiveMime4375=mime;","if(name!=null&&mime!=null)failedLiveCodecs4378.add(mime+String.valueOf((char)124)+name);"),
+              ("name!=null&&mime!=null&&name.equals(failedLiveName4375)&&mime.equals(failedLiveMime4375)?1:0","name!=null&&mime!=null&&failedLiveCodecs4378.contains(mime+String.valueOf((char)124)+name)?1:0")
           ])
           # Do not force unsafe software decode at high resolution. Prefer unfailed
           # hardware decoders, then permitted software choices, over failed hardware.
