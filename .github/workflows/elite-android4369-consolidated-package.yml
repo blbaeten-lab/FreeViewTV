@@ -1,4 +1,4 @@
-name: Elite Vision Cosmic destination cards and native regression
+name: Elite Vision Cosmic guide readability and category navigation
 on:
   push:
     branches: ['design/elite-cosmic-guide']
@@ -100,6 +100,14 @@ jobs:
               ("   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);sidebar.addView(tab,lp);","   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);\n   if(cosmicCards&&i<3){tab.setGravity(Gravity.CENTER);tab.setCompoundDrawablesWithIntrinsicBounds(null,new HomeIcon3791(i,dp(46)),null,null);tab.setCompoundDrawablePadding(dp(12));tab.setPadding(dp(8),dp(12),dp(8),dp(12));tab.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,font(20));LinearLayout.LayoutParams cardLp=new LinearLayout.LayoutParams(0,-1,1);cardLp.setMargins(dp(4),0,dp(4),0);destinations.addView(tab,cardLp);}else sidebar.addView(tab,lp);"),
               ("  View brand=new HomeBrand3280(this);brand.setContentDescription(\"Elite Vision. Entertainment redefined.\");brand.setFocusable(false);shell.addView(brand,new LinearLayout.LayoutParams(0,-1,1));","  View brand=new HomeBrand3280(this);brand.setContentDescription(\"Elite Vision. Your entertainment. Your universe.\");brand.setFocusable(false);\n  if(cosmicCards){LinearLayout stage=new LinearLayout(this);stage.setOrientation(1);stage.setPadding(dp(12),0,0,0);shell.addView(stage,new LinearLayout.LayoutParams(0,-1,1));stage.addView(brand,new LinearLayout.LayoutParams(-1,0,1));stage.addView(destinations,new LinearLayout.LayoutParams(-1,dp(Math.min(155,Math.max(100,getResources().getConfiguration().screenHeightDp/4)))));for(int i=0;i<3;i++){nav[i].setNextFocusLeftId(nav[i==0?3:i-1].getId());nav[i].setNextFocusRightId(nav[Math.min(2,i+1)].getId());nav[i].setNextFocusUpId(nav[i].getId());nav[i].setNextFocusDownId(nav[i].getId());}for(int i=3;i<nav.length;i++){nav[i].setNextFocusRightId(nav[0].getId());nav[i].setNextFocusUpId(nav[Math.max(3,i-1)].getId());}}else shell.addView(brand,new LinearLayout.LayoutParams(0,-1,1));"),
               ("   for(int i=0;i<13;i++){android.graphics.Path path=new android.graphics.Path();","   p.setStyle(android.graphics.Paint.Style.FILL);p.setShader(new android.graphics.RadialGradient(940,810,690,new int[]{0xff112b43,0xff0a1626,0xff060d18},new float[]{0f,.82f,1f},android.graphics.Shader.TileMode.CLAMP));c.drawCircle(940,810,635,p);p.setShader(null);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(2.5f);p.setColor(0x8832d7ed);c.drawCircle(940,810,635,p);p.setStyle(android.graphics.Paint.Style.FILL);p.setColor(0x99f4f7fc);for(int n=0;n<36;n++){float x=(n*173+47)%1280,y=(n*97+23)%340;c.drawCircle(x,y,n%7==0?1.6f:.8f,p);}p.setStyle(android.graphics.Paint.Style.STROKE);\n   for(int i=0;i<13;i++){android.graphics.Path path=new android.graphics.Path();"),
+          ])
+          patch("MainActivity.java",[
+              ("liveSchedule3684.setTextColor(0xffb7bdc2);liveSchedule3684.setMaxLines(1);","liveSchedule3684.setTextColor(0xff72e8f8);liveSchedule3684.setMaxLines(1);"),
+              ("guide.setTextColor(0xffd0dae5);","guide.setTextColor(0xffdce5f1);"),
+              ("rail.animate().translationX(0f).setDuration(160L).start();","rail.animate().translationX(0f).setDuration(120L).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();"),
+              ("premiumChannel3691=label(\"\",13,0xffa6d2dd);","premiumChannel3691=label(\"\",13,0xff32d7ed);"),
+              ("if(cleanHorizon4190()){setTextColor(isSelected()?0xfff4f7fc:GuideColors4064.text(guideRole4064(now398&&!PremiumPresentation3694.missingListing(title398)?2:3)));","if(cleanHorizon4190()){setTextColor(isSelected()?0xffffffff:PremiumPresentation3694.missingListing(title398)?0xffaab9ca:0xffe3eaf5);"),
+              ("progress4001.setColor(GuideVisual4082.accent(guideRole4064(2)));","progress4001.setColor(cleanHorizon4190()?0xff32d7ed:GuideVisual4082.accent(guideRole4064(2)));"),
           ])
           # Design-only validation: unchanged version, no signing, no distribution.
           print("Cosmic palette, rounded focus cards and left preview applied")
