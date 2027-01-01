@@ -1,0 +1,13 @@
+{
+  "run": 53063363696,
+  "commit": "c9b708ca1ff739856f1baa2cf8347d932c531cfa",
+  "sourceSHA": "c3bf86d0d1599988d00205081cde4845472f9985fb373055efcde43981b81957",
+  "baselineCore": "1453eadca667bbab2727e48013df613b30d8bbb5a16c7043d1398215541b67a1",
+  "candidateCore": "86bf8402d19acf25ee67062b6f5141ff840b9f45ec0a7264b5166c5320de5ed8",
+  "normalizedCore": "658b6a92d66118009f0775959bfd5820a2dfc270c28fe3b59ecf4915716e3680",
+  "unchangedMain": "a8756f2afb4208b7b5a6dd0acba3d0844740d446f8340f66a685e8b0b719fe55",
+  "new": {
+    "tests/test_series_credits511.py": "44b6abb4301b54a553afb28ba8a40e1558ed9ed253faf4ec616ab380fa696546",
+    "tests/series_credits_ui_probe511.py": "6b3201207318573e1bd1fd704efda1c6b93faf25fcae6382a4f7d14fcc6dc08a"
+  }
+}

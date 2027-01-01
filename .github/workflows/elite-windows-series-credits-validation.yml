@@ -1,0 +1,72 @@
+name: Windows series credits native validation (no release)
+on:
+  push:
+    branches: ['dot/elite-windows-series-credits-validation-20270101']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-ui:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: '1'
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: EliteVision-510-Windows-validation-only
+          run-id: 53063363696
+          repository: blbaeten-lab/FreeViewTV
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/base
+      - name: Verify exact released Windows source and code-only overlay
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          gh run view 53063363696 --repo blbaeten-lab/FreeViewTV --json headSha,status,conclusion | python -c 'import json,sys;assert json.load(sys.stdin)=={"headSha":"c9b708ca1ff739856f1baa2cf8347d932c531cfa","status":"completed","conclusion":"success"}'
+          if ($LASTEXITCODE -ne 0) { throw 'Original native validation gate changed' }
+          $Files=@(Get-ChildItem "$env:RUNNER_TEMP/base" -Filter 'EliteVision-510-Windows-Project.zip' -File -Recurse)
+          if ($Files.Count -ne 1) { throw 'Expected one exact 510 source archive' }
+          python tools/windows-series-credits/assemble.py $Files[0].FullName "$env:RUNNER_TEMP/elite-win"
+          if ($LASTEXITCODE -ne 0) { throw 'Source assembly failed' }
+          Set-Location "$env:RUNNER_TEMP/elite-win"
+          python -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency install failed' }
+      - name: Verify actual native Windows series and movie detail interfaces
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          Set-Location "$env:RUNNER_TEMP/elite-win"
+          $env:PYTHONPATH="$env:RUNNER_TEMP/elite-win"
+          python tests/series_credits_ui_probe511.py 2>&1 | Tee-Object "$env:RUNNER_TEMP/series-ui.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Actual native Windows series UI failed' }
+          if (!(Select-String -LiteralPath "$env:RUNNER_TEMP/series-ui.log" -SimpleMatch 'PASS actual Windows catalog and series modal selection' -Quiet)) { throw 'Native series-credit evidence missing' }
+          python tests/credits_ui_probe509.py 2>&1 | Tee-Object "$env:RUNNER_TEMP/movie-ui.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Actual native Windows movie UI failed' }
+      - name: Run complete stable Windows regression suite
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          Set-Location "$env:RUNNER_TEMP/elite-win"
+          python -m unittest discover -s tests -p 'test_*.py' 2>&1 | Tee-Object "$env:RUNNER_TEMP/windows-regression.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows regression failed' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: EliteVision-Windows-series-credits-validation-evidence
+          path: |
+            ${{ runner.temp }}/series-ui.log
+            ${{ runner.temp }}/movie-ui.log
+            ${{ runner.temp }}/windows-regression.log
+          if-no-files-found: ignore
