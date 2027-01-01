@@ -1,0 +1,102 @@
+name: Android 4369 consolidated signed package and upgrade verification (no publication)
+on:
+  push:
+    branches: ['dot/elite-android4369-consolidated-package-20270101']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  signed-upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-4367-Firestick-credits-validation-only
+          run-id: 53051845206
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+          path: ${{ runner.temp }}/base
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Reconstruct exact combined native-validated source and assign package identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run view 53090049001 --repo blbaeten-lab/FreeViewTV --json headSha,status,conclusion | python3 -c 'import json,sys;assert json.load(sys.stdin)=={"headSha":"f19a72e8d269d07c3d91b6729be30576741a536d","status":"completed","conclusion":"success"}'
+          SOURCE="$RUNNER_TEMP/elite-source"
+          python3 tools/android-playlist-credits/assemble.py "$SOURCE" "$RUNNER_TEMP/base/EliteVision-4367-Firestick-Movie-Credits-Validation.zip" "$PWD/tools/apply_performance4368.py"
+          python3 tools/android4369-package/version.py "$SOURCE"
+          mkdir -p "$RUNNER_TEMP/emulator-evidence"
+          cd "$SOURCE"
+          python3 tests/movie_credits4367.py
+          ELITE_TEST_JOBS=3 ELITE_TEST_TIMEOUT=180 bash tools/run-regression.sh | tee "$RUNNER_TEMP/emulator-evidence/regression.txt"
+      - name: Compile exact combined Android release
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          M="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$M" ]];then M=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1);fi
+          "$M" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
+          gradle -p "$RUNNER_TEMP/elite-source" :app:assembleRelease --stacktrace --console=plain | tee "$RUNNER_TEMP/emulator-evidence/compile.txt"
+          "$SDK/build-tools/35.0.0/aapt" dump badging "$RUNNER_TEMP/elite-source/app/build/outputs/apk/release/app-release-unsigned.apk" > "$RUNNER_TEMP/badging4369.txt"
+          python3 "$RUNNER_TEMP/elite-source/tools/verify-apk.py" "$RUNNER_TEMP/badging4369.txt" 4369
+      - name: Retrieve exact current public Android baseline
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/verified"
+          curl --fail --location --retry 2 --silent --show-error 'https://github.com/blbaeten-lab/FreeViewTV/releases/download/v4368/FreeViewTV.apk' --output "$RUNNER_TEMP/verified/EliteVision-4368.apk"
+          cd "$RUNNER_TEMP/verified"
+          echo '3179f4b7b8ad81fefafd8b336e75f5031bd7ed78d6f935c33e0d40657110a507  EliteVision-4368.apk' | sha256sum -c -
+      - name: Sign exact compiled candidate using existing release signing and verify certificate match
+        env:
+          SIGNING_BUNDLE: ${{ secrets.FREEVIEW_SIGNING }}
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          T="$SDK/build-tools/35.0.0"
+          test -n "$SIGNING_BUNDLE"
+          export SIGNING_PASSWORD="$(printf '%s\n' "$SIGNING_BUNDLE" | head -n 1 | tr -d '\r')"
+          echo "::add-mask::$SIGNING_PASSWORD"
+          KEY="$RUNNER_TEMP/signing.p12"
+          trap 'rm -f "$KEY"' EXIT
+          umask 077
+          printf '%s\n' "$SIGNING_BUNDLE" | tail -n +2 | tr -d '\r\n ' | base64 -d > "$KEY"
+          "$T/zipalign" -f 4 "$RUNNER_TEMP/elite-source/app/build/outputs/apk/release/app-release-unsigned.apk" "$RUNNER_TEMP/aligned.apk"
+          "$T/apksigner" sign --ks "$KEY" --ks-key-alias freeview --ks-pass env:SIGNING_PASSWORD --out "$RUNNER_TEMP/verified/EliteVision-4369.apk" "$RUNNER_TEMP/aligned.apk"
+          cd "$RUNNER_TEMP/verified"
+          for v in 4368 4369;do
+            "$T/apksigner" verify --verbose --print-certs "EliteVision-$v.apk" > "$RUNNER_TEMP/emulator-evidence/signature-$v.txt"
+            "$T/aapt" dump badging "EliteVision-$v.apk" | grep -F "package: name='com.freeview.tv' versionCode='$v'"
+            grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/emulator-evidence/signature-$v.txt" > "$RUNNER_TEMP/cert-$v.txt"
+          done
+          cmp "$RUNNER_TEMP/cert-4368.txt" "$RUNNER_TEMP/cert-4369.txt"
+          "$T/zipalign" -c 4 EliteVision-4369.apk
+          sha256sum EliteVision-4369.apk > EliteVision-4369.apk.sha256
+      - name: Verify exact in-place signed 4368 to 4369 with saved library, favorites and resume
+        run: bash tools/android4369-package/emulator-upgrade4369.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Elite-4369-signed-verified
+          path: |
+            ${{ runner.temp }}/verified/EliteVision-4369.apk
+            ${{ runner.temp }}/verified/EliteVision-4369.apk.sha256
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Elite-4369-upgrade-evidence
+          path: ${{ runner.temp }}/emulator-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
