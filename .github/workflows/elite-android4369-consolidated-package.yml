@@ -109,6 +109,9 @@ jobs:
               ("if(cleanHorizon4190()){setTextColor(isSelected()?0xfff4f7fc:GuideColors4064.text(guideRole4064(now398&&!PremiumPresentation3694.missingListing(title398)?2:3)));","if(cleanHorizon4190()){setTextColor(isSelected()?0xffffffff:PremiumPresentation3694.missingListing(title398)?0xffaab9ca:0xffe3eaf5);"),
               ("progress4001.setColor(GuideVisual4082.accent(guideRole4064(2)));","progress4001.setColor(cleanHorizon4190()?0xff32d7ed:GuideVisual4082.accent(guideRole4064(2)));"),
           ])
+          patch("MainActivity.java",[
+              (" @Override public boolean dispatchKeyEvent(KeyEvent e){"," @Override public boolean dispatchKeyEvent(KeyEvent e){\n  if(homeOpen&&tourHome3813!=null&&tourHome3813.length>=3&&(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT||e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT)){\n   View focused=getCurrentFocus();int index=-1;for(int i=0;i<tourHome3813.length;i++)if(tourHome3813[i]==focused){index=i;break;}\n   if(index>=0&&tourHome3813[0].isShown()&&tourHome3813[0].getParent()==tourHome3813[1].getParent()&&tourHome3813[0].getParent()!=tourHome3813[3].getParent()){\n    if(e.getAction()==KeyEvent.ACTION_DOWN){int target=e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT?(index<3?Math.min(2,index+1):0):(index<3?(index==0?3:index-1):index);if(target!=index&&tourHome3813[target].isShown())tourHome3813[target].requestFocus();}return true;\n   }\n  }"),
+          ])
           # Design-only validation: unchanged version, no signing, no distribution.
           print("Cosmic palette, rounded focus cards and left preview applied")
           PY
