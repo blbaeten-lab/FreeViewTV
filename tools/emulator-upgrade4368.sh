@@ -12,33 +12,40 @@ test -e /dev/kvm || { echo 'KVM unavailable; exact APK emulator acceptance not e
 sudo chmod a+rw /dev/kvm
 "$M" --sdk_root="$SDK" 'emulator' 'platform-tools' 'system-images;android-30;google_apis;x86_64'
 echo no | "$A" create avd --force --name elite4368 --package 'system-images;android-30;google_apis;x86_64'
+adb start-server
 emulator -avd elite4368 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data > "$E/emulator.log" 2>&1 &
 EMU=$!
 python3 "$GITHUB_WORKSPACE/tools/synthetic-art-server.py" > "$E/art-server.log" 2>&1 &
 ART=$!
-cleanup(){ adb logcat -d -t 1500 > "$E/logcat.txt" 2>/dev/null || true; kill "$EMU" "$ART" 2>/dev/null || true; }
+cleanup(){ timeout -k 3s 10s adb logcat -d -t 1500 > "$E/logcat.txt" 2>/dev/null || true; kill "$EMU" "$ART" 2>/dev/null || true; }
 trap cleanup EXIT
-timeout 240 adb wait-for-device
-for n in $(seq 1 120);do
- [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] && break
+echo 'Waiting for emulator transport'
+for n in $(seq 1 60);do
+ kill -0 "$EMU" 2>/dev/null || { tail -80 "$E/emulator.log"; exit 1; }
+ if timeout -k 2s 5s adb devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device';then break;fi
  sleep 2
 done
-[[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { echo 'Emulator boot failed';exit 1; }
+timeout -k 3s 15s adb get-state | grep -Fx device
+for n in $(seq 1 120);do
+ [[ "$(timeout -k 2s 5s adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] && break
+ sleep 2
+done
+[[ "$(timeout -k 2s 5s adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { echo 'Emulator boot failed';exit 1; }
 adb shell getprop ro.product.cpu.abilist | tee "$E/abis.txt"
 grep -Eq 'arm64-v8a|armeabi-v7a' "$E/abis.txt" || { echo 'Emulator has no ARM application support; do not claim exact package acceptance';exit 1; }
 adb root
-timeout 45 adb wait-for-device
+timeout -k 5s 45s adb wait-for-device
 adb shell test "$(adb shell id -u | tr -d '\r')" = 0
 adb shell input keyevent 82
 cd "$RUNNER_TEMP/verified"
 sha256sum -c EliteVision-4368.apk.sha256
 echo "074437c898cf5d730a2511d5b58d636089954bdca5e33f79911a59dd95bc9585  EliteVision-4365.apk" | sha256sum -c -
 echo "Install exact stable APK 4365"
-adb install EliteVision-4365.apk
+timeout -k 5s 120s adb install EliteVision-4365.apk
 PKG=com.freeview.tv
 DIR=/data/user/0/$PKG
 start_app(){
- adb shell am start -W -n "$PKG/.MainActivity" | tee "$E/start-$1.txt"
+ timeout -k 5s 30s adb shell am start -W -n "$PKG/.MainActivity" | tee "$E/start-$1.txt"
  grep -q 'Status: ok' "$E/start-$1.txt"
  sleep 5
  adb shell pidof "$PKG" | grep -Eq '[0-9]'
@@ -67,7 +74,7 @@ adb shell grep -q evvault1: "$DIR/shared_prefs/MainActivity.xml"
 adb shell am force-stop "$PKG"
 adb shell sha256sum "$DIR/files/xtream74-4365.sqlite" "$DIR/files/synthetic-offline-marker.txt" "$DIR/shared_prefs/MainActivity.xml" | tr -d '\r' > "$E/before.txt"
 echo "Upgrade exact signed APK without uninstall"
-adb install -r EliteVision-4368.apk
+timeout -k 5s 120s adb install -r EliteVision-4368.apk
 adb shell sha256sum "$DIR/files/xtream74-4365.sqlite" "$DIR/files/synthetic-offline-marker.txt" "$DIR/shared_prefs/MainActivity.xml" | tr -d '\r' > "$E/after-install.txt"
 cmp "$E/before.txt" "$E/after-install.txt"
 echo "Exact encrypted playlist, database and offline marker hashes unchanged immediately after install"
