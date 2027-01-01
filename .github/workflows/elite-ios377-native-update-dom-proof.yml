@@ -1,0 +1,46 @@
+name: Exact iPhone native update and credits bundled DOM proof
+on:
+  push:
+    branches: ['dot/elite-ios377-native-update-dom-proof-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  bundled-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-iOS-377-source-validation-only
+          run-id: 52986998339
+          repository: blbaeten-lab/FreeViewTV
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/base
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Assemble identical isolated candidate, verify artifact and exact test
+        run: |
+          set -euo pipefail
+          python3 tools/ios377-native-update/assemble.py "$RUNNER_TEMP/base/FreeViewElite-377-iPhone-Source.zip" "$RUNNER_TEMP/elite-ios" "$RUNNER_TEMP/Validated.zip"
+          echo "4e142ecb2a37d5a5e321441634f8c811c8cc01595ab3ef61ca917b27d9b4e7e3  $RUNNER_TEMP/Validated.zip" | sha256sum -c -
+          echo '6e6ca16eb43b7d578ed203740736eb1e60ec4ff052fdb8f684d5821963dd7710  tools/ios377-native-update/native-update-credits378-dom.test.cjs' | sha256sum -c -
+          cp tools/ios377-native-update/native-update-credits378-dom.test.cjs "$RUNNER_TEMP/elite-ios/tests/"
+      - name: Native bridge click and actual bundled movie details synthetic user path
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/elite-web-test-deps" --no-save --ignore-scripts --no-audit --no-fund jsdom@26.1.0 fake-indexeddb@6.2.2
+          cd "$RUNNER_TEMP/elite-ios"
+          NODE_PATH="$RUNNER_TEMP/elite-web-test-deps/node_modules" node tests/native-update-credits378-dom.test.cjs | tee "$RUNNER_TEMP/bundled-dom-proof.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iPhone-377-actual-bundled-dom-evidence-only
+          path: ${{ runner.temp }}/bundled-dom-proof.txt
+          retention-days: 7
+          if-no-files-found: ignore
