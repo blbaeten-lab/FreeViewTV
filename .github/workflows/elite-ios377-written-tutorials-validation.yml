@@ -1,0 +1,91 @@
+name: iPhone 377 written Learning Center private validation
+on:
+  push:
+    branches: ['dot/elite-ios377-written-tutorials-validation-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  bundled-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-iOS-377-native-update-source-validation-only
+          run-id: 53060684073
+          repository: blbaeten-lab/FreeViewTV
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/base
+      - name: Verify exact successful native candidate and tutorial-only overlay
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run view 53060684073 --repo blbaeten-lab/FreeViewTV --json headSha,status,conclusion | python3 -c 'import json,sys;assert json.load(sys.stdin)=={"headSha":"9d89301c0de1602ee47907af95c135ec1087df20","status":"completed","conclusion":"success"}'
+          python3 tools/ios377-written-tutorials/assemble.py "$RUNNER_TEMP/base/FreeViewElite-377-Native-Update-Validation.zip" "$RUNNER_TEMP/elite-ios" "$RUNNER_TEMP/FreeViewElite-377-Written-Tutorial-Validation.zip"
+          echo "f509676176a210160d391cd5eec3277eb4a685e9b7d17d3d7bf41f807c50f280  $RUNNER_TEMP/FreeViewElite-377-Written-Tutorial-Validation.zip" | sha256sum -c -
+      - name: Run actual Settings Learning Center and all prior bundled UI regressions
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/elite-web-test-deps" --no-save --ignore-scripts --no-audit --no-fund jsdom@26.1.0 fake-indexeddb@6.2.2
+          cd "$RUNNER_TEMP/elite-ios"
+          for f in FreeViewElite/Web/*.js; do node --check "$f"; done
+          for t in tests/*.cjs; do echo "==== $t"; NODE_PATH="$RUNNER_TEMP/elite-web-test-deps/node_modules" node "$t"; done | tee "$RUNNER_TEMP/learning-center-tests.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Elite-iOS-377-written-tutorial-validated-source
+          path: ${{ runner.temp }}/FreeViewElite-377-Written-Tutorial-Validation.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Elite-iOS-377-written-tutorial-ui-evidence
+          path: ${{ runner.temp }}/learning-center-tests.txt
+          if-no-files-found: ignore
+  native-bundle:
+    needs: bundled-ui
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-iOS-377-written-tutorial-validated-source
+          path: ${{ runner.temp }}/candidate
+      - name: Verify exact tutorial source and select Xcode dependencies
+        run: |
+          set -euo pipefail
+          echo "f509676176a210160d391cd5eec3277eb4a685e9b7d17d3d7bf41f807c50f280  $RUNNER_TEMP/candidate/FreeViewElite-377-Written-Tutorial-Validation.zip" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/elite-ios"
+          unzip -q "$RUNNER_TEMP/candidate/FreeViewElite-377-Written-Tutorial-Validation.zip" -d "$RUNNER_TEMP/elite-ios"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          command -v pod >/dev/null || brew install cocoapods
+          cd "$RUNNER_TEMP/elite-ios"
+          xcodegen generate
+          pod install --repo-update
+      - name: Compile generic iPhone unsigned and verify exact bundled Learning Center assets
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/elite-ios"
+          xcodebuild -workspace FreeViewElite.xcworkspace -scheme FreeViewElite -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/elite-derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee "$RUNNER_TEMP/elite-ios-build.txt"
+          APP="$RUNNER_TEMP/elite-derived/Build/Products/Debug-iphoneos/FreeViewElite.app"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP/Info.plist" | grep -Fx 377
+          /usr/libexec/PlistBuddy -c 'Print CFBundleDisplayName' "$APP/Info.plist" | grep -Fx 'Elite Vision'
+          echo "0ddf56c34a5064f779652995f1b5491217486a887dcf0bfdf912f85d58a67377  $APP/Web/index.html" | shasum -a 256 -c -
+          echo "c1b61a28822f63a68c94138cc3b12ba2ff85c652ad1699ddd35fd7095d30597a  $APP/Web/app268.js" | shasum -a 256 -c -
+          echo "785301d7f77ddad9cba269589d31d31ad470ccc6fe8d6af001f80acbb1c8064c  $APP/Web/style.css" | shasum -a 256 -c -
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Elite-iOS-377-written-tutorial-native-validation-log
+          path: ${{ runner.temp }}/elite-ios-build.txt
+          if-no-files-found: ignore
