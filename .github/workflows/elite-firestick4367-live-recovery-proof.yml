@@ -1,0 +1,74 @@
+name: Exact Firestick 4367 native live segment recovery proof
+on:
+  push:
+    branches: ['dot/elite-firestick4367-live-recovery-proof-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  exact-4367-native-hls-recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-4367-Firestick-credits-validation-only
+          run-id: 53051845206
+          repository: blbaeten-lab/FreeViewTV
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate
+      - name: Verify exact stable 4367 source artifact and original compile evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run view 53051845206 --repo blbaeten-lab/FreeViewTV --json headSha,status,conclusion | python3 -c 'import json,sys;assert json.load(sys.stdin)=={"headSha":"7ea38f3f362001b1221dda8df4ca3d0ea2d51034","status":"completed","conclusion":"success"}'
+          echo "7ab6d011d741b00c1148f2ffdb3739b6a1bac67155a5010d4351dd795e544eb1  $RUNNER_TEMP/candidate/EliteVision-4367-Firestick-Movie-Credits-Validation.zip" | sha256sum -c -
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Test-only Android build and runner-local HLS fixture generation
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$MANAGER" ]];then MANAGER=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1);fi
+          "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
+          SOURCE="$RUNNER_TEMP/live-segment-proof-source"
+          E="$RUNNER_TEMP/live-segment-proof-evidence"
+          mkdir -p "$SOURCE" "$E"
+          unzip -q "$RUNNER_TEMP/candidate/EliteVision-4367-Firestick-Movie-Credits-Validation.zip" -d "$SOURCE"
+          echo "2b698aa08952486331f9ae86f791c41092a2c60bea355814d01ed57f98c1da9c  $SOURCE/app/src/main/java/com/freeview/tv/MainActivity.java" | sha256sum -c -
+          mkdir -p "$SOURCE/app/src/androidTest/java/com/freeview/tv"
+          cp tools/live-recovery-proof/LiveSegmentRecovery4367Instrumentation.java "$SOURCE/app/src/androidTest/java/com/freeview/tv/"
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          bash tools/live-recovery-proof/generate-local-fixture.sh "$SOURCE" | tee "$E/fixture-proof.txt"
+          python3 - "$SOURCE/app/build.gradle" <<'PYTEST'
+          import sys,pathlib
+          p=pathlib.Path(sys.argv[1]);s=p.read_text()
+          old="        versionName '4367.0'"
+          assert s.count(old)==1
+          s=s.replace(old,old+"\n        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'")
+          old="dependencies {"
+          assert s.count(old)==1
+          s=s.replace(old,old+"\n    androidTestImplementation 'androidx.test:core:1.6.1'\n    androidTestImplementation 'androidx.test:runner:1.6.2'\n    androidTestImplementation 'androidx.test.ext:junit:1.2.1'")
+          p.write_text(s)
+          PYTEST
+          gradle -p "$SOURCE" :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace --console=plain 2>&1 | tee "$E/debug-compile.txt"
+      - name: Actual Android app HLS segment 404 same-channel recovery proof
+        run: bash tools/live-recovery-proof/run-live-recovery.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Firestick-4367-live-hls-recovery-emulator-evidence-only
+          path: ${{ runner.temp }}/live-segment-proof-evidence/
+          retention-days: 7
+          if-no-files-found: ignore
