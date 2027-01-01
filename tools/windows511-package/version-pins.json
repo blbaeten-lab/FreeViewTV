@@ -1,0 +1,27 @@
+{
+  "update_policy.py": {
+    "before": "f1072de6f402fd72ca6a0cd93fc1088f35e86ca4a6df8aa8c1f1d284922f6f4d",
+    "after": "ae9f1fe6711b9ef60951d69d9679a5b25db22e38b871074e567509d5db4f5ba6",
+    "count": 1
+  },
+  "Install.ps1": {
+    "before": "0c9372cfbb47acf8b742e4fcf36addc57e010b21cf7f2b7eb9870c022dbee446",
+    "after": "f296583bad531426a49f4786e026bc75e30ae1d496a38bf26b3b2dc1f4113663",
+    "count": 6
+  },
+  "Uninstall.ps1": {
+    "before": "a5ed070fb7897c487c0f0d3c8b89960898180eb08499fa3d7db3b27412cc596c",
+    "after": "094cceca388a2832f2d881ad40e63178a68413ee68826b4c97b49e45b1b84c5b",
+    "count": 2
+  },
+  "Build-And-Publish.cmd": {
+    "before": "8e2be4f826f9d3d1e9441de2b156c08ea9bc10411d0d9fb090091294caddfffe",
+    "after": "63ab66cd79c3e2e36c74e2429f0cdcca296647b7618a14fd044320fc063b1053",
+    "count": 1
+  },
+  "tests/test_release_candidate441.py": {
+    "before": "3121d6c5ca81f6993217bd779bf210b8c5bce097cee6859a732f757ae49d3b1c",
+    "after": "e003e7f8f7515daaf6bbfe520e4c4ea9564a06cb83ed86fc95b306a1005bcee2",
+    "count": 1
+  }
+}
