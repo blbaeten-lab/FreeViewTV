@@ -1,7 +1,7 @@
-name: Exact 4369 single movie Back dispatch diagnostic
+name: Elite 4369 title-window focus correction validation
 on:
   push:
-    branches: ['dot/elite-4369-movie-back-diagnostic-20270101']
+    branches: ['fix/elite-4369-title-window-focus']
 permissions:
   contents: read
   actions: read
@@ -44,7 +44,22 @@ jobs:
           if [[ ! -x "$M" ]];then M=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1);fi
           "$M" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
           mkdir -p "$SOURCE/app/src/androidTest/java/com/freeview/tv"
-          # Temporary logging only in discarded runner source; exact app state logic unchanged.
+          # Candidate correction on reconstructed source; no production package or release.
+          python3 - "$SOURCE/app/src/main/java/com/freeview/tv/MainActivity.java" <<'PYFIX'
+          import sys,pathlib
+          p=pathlib.Path(sys.argv[1]);s=p.read_text()
+          def edit(old,new):
+              global s
+              assert s.count(old)==1,(old,s.count(old))
+              s=s.replace(old,new)
+          edit(' void showTitle124(Channel c){showTitle124(c,null);}', ' Dialog activeTitleWindow4370;\n void showTitle124(Channel c){showTitle124(c,null);}')
+          edit('  settleMediaSearchR192();\n  boolean grouped=', '  settleMediaSearchR192();\n  if(activeTitleWindow4370!=null&&activeTitleWindow4370.isShowing())activeTitleWindow4370.dismiss();\n  boolean grouped=')
+          edit('  final Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);\n  LinearLayout shell3643=', '  final Dialog dialog=new Dialog(this);activeTitleWindow4370=dialog;dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);\n  LinearLayout shell3643=')
+          edit('dialog.dismiss();if(grouped)openGrouped125(c);else if(collection)chooseSeries69(c);else playPreferred4099(c);', 'dialog.dismiss();if(activeTitleWindow4370!=dialog)return;activeTitleWindow4370=null;if(grouped)openGrouped125(c);else if(collection)chooseSeries69(c);else playPreferred4099(c);')
+          edit('dialog.dismiss();restartTitle113(c);}),new LinearLayout.LayoutParams(0,dp(48),1));','dialog.dismiss();if(activeTitleWindow4370!=dialog)return;activeTitleWindow4370=null;restartTitle113(c);}),new LinearLayout.LayoutParams(0,dp(48),1));')
+          p.write_text(s)
+          PYFIX
+          # Temporary logging in discarded runner source.
           python3 - "$SOURCE/app/src/main/java/com/freeview/tv/MainActivity.java" <<'PYTRACE'
           import sys,pathlib
           p=pathlib.Path(sys.argv[1]);s=p.read_text()
@@ -235,6 +250,7 @@ jobs:
             }catch(Exception e){mark(phase+" window diagnostic exception: "+e.getClass().getSimpleName());}
            }
            private void backAndVerify(String section,String term){
+            waitFor("Fullscreen activity owns actual window focus",5000,()->query(()->activity.hasWindowFocus()));
             snapshot("PRE SINGLE BACK");
             mark("INJECT SINGLE BACK BEGIN");
             key(android.view.KeyEvent.KEYCODE_BACK);
@@ -461,14 +477,14 @@ jobs:
           grep -F 'OK (1 test)' "$E/instrumentation.txt"
           adb logcat -d -s EliteProof:I >"$E/stage-proof.txt"
           grep -F 'PASS: one movie playback Back restored search results and released player' "$E/stage-proof.txt"
-          echo 'Evidence only: exact 4369 application source, native Android emulator, single movie Back dispatch diagnosis; no provider or physical Fire TV claim.'
+          echo 'Evidence only: 4369 source plus candidate title-window correction, native Android emulator, single movie Back test; no provider or physical Fire TV claim.'
           
           RUN_DIAGNOSTIC
           bash "$RUNNER_TEMP/run-back-diagnostic.sh"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Elite-4369-movie-back-diagnostic-evidence-only
+          name: Elite-4369-title-window-fix-evidence-only
           path: ${{ runner.temp }}/guide-sustained-proof-evidence/*.txt
           if-no-files-found: ignore
           retention-days: 7
