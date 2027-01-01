@@ -284,7 +284,7 @@ jobs:
            private LinearLayout vodControls4377;
            private boolean revealKey4377;
            private final Runnable hideVod4377=()->{
-            if(vodControls4377!=null&&active&&playingExpected&&!finished&&!stoppedByFailure4126&&hasWindowFocus()){
+            if(vodControls4377!=null&&this.active&&this.playingExpected&&!this.finished&&!this.stoppedByFailure4126&&hasWindowFocus()){
              vodControls4377.setVisibility(android.view.View.GONE);video.requestFocus();
             }
            };
@@ -313,7 +313,25 @@ jobs:
           # Surface terminal errors and episode completion; ordinary playback never reveals controls.
           ce('status.setText("Compatibility playback failed','revealVod4377();status.setText("Compatibility playback failed')
           ce('status.setText(action+" failed','revealVod4377();status.setText(action+" failed')
-          ce('case MediaPlayer.Event.EndReached:','case MediaPlayer.Event.EndReached:revealVod4377();')
+          ce(' private TextView timeline;', ''' private TextView timeline;
+           private long observedDuration4377,observedPosition4377=-1;
+           private int earlyEndAttempts4377;
+           private boolean prematureEnd4377(){
+            long d=playback.getLength(),p=playback.getTime();
+            long total=Math.max(d,observedDuration4377);
+            long position=Math.max(Math.max(p,observedPosition4377),checkpoint);
+            if(total<=0||position<0||total-position<=Math.min(15000L,Math.max(2000L,total/100)))return false;
+            checkpoint=position;resume=position;seekTarget=-1;progressed=false;
+            if(++earlyEndAttempts4377<=3&&engine.wantsPlay()){
+             status.setText("Stream interrupted • Reconnecting at saved position");
+             restart();
+            }else controlFailure4163("Stream ended before episode completed; saved position retained",new IllegalStateException("Premature end"));
+            return true;
+           }
+          ''')
+          ce('long p=playback.getTime(),d=playback.getLength();','long p=playback.getTime(),d=playback.getLength();if(d>0)observedDuration4377=Math.max(observedDuration4377,d);if(p>=0&&resume==0&&seekTarget<0)observedPosition4377=p;')
+          ce('case MediaPlayer.Event.EndReached:','case MediaPlayer.Event.EndReached:if(!EliteEndGuard4166.unconfirmed(seekTarget,resume)&&prematureEnd4377())return;revealVod4377();')
+          ce('private void prepareExplicitReplay(){if(finished){','private void prepareExplicitReplay(){if(finished){observedDuration4377=0;observedPosition4377=-1;earlyEndAttempts4377=0;')
           p.write_text(src)
           # Design-only validation: unchanged version, no signing, no distribution.
           print("Cosmic palette, rounded focus cards and left preview applied")
