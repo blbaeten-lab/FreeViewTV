@@ -1,0 +1,130 @@
+name: Windows509 private original engine and movie credits parity validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [dot/elite-windows509-movie-credits-validation-20261231]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    if: github.ref == 'refs/heads/dot/elite-windows509-movie-credits-validation-20261231'
+    runs-on: windows-2022
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          architecture: x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows508-main10-validation-candidate
+          run-id: '53027549012'
+          github-token: ${{ github.token }}
+          path: exact-native508
+      - name: Reconstruct exact baseline and private notice resources; add offline membership preview
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $Root = $PWD
+          $Tools = Join-Path $Root 'tools/windows508-combined-preview'
+          $Base = Join-Path $env:RUNNER_TEMP 'elite-508-attribution-base-code'
+          $Source = Join-Path $env:RUNNER_TEMP 'elite-508-combined-private-source'
+          $Evidence = Join-Path $env:RUNNER_TEMP 'elite-508-combined-evidence'
+          New-Item -ItemType Directory -Path $Evidence | Out-Null
+          python (Join-Path $Tools 'verify-base.py') $Root $Base
+          if ($LASTEXITCODE -ne 0) { throw 'Exact attribution base pin check failed' }
+          $Zip = Join-Path $env:RUNNER_TEMP 'exact-508-source.zip'
+          Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/blbaeten-lab/FreeViewTV/2fb946b5ba4a9929ecc3e3236af2d77d51f755a0/source/EliteVision-508-Main10-Validation-Project.zip' -OutFile $Zip
+          if ((Get-FileHash $Zip -Algorithm SHA256).Hash.ToLower() -ne '95536d9c6017168b68db926e5317adf111681b42ef4d7240f89d47d9bbf984fd') { throw 'Exact source baseline hash mismatch' }
+          Expand-Archive -LiteralPath $Zip -DestinationPath $Source
+          foreach ($Relative in @('main.py','build_windows.py','smoke.py','attribution_payload.py','attribution_ui.py','tests/test_attribution508.py')) {
+            Copy-Item -LiteralPath (Join-Path $Base ("overlay/"+$Relative)) -Destination (Join-Path $Source $Relative) -Force
+          }
+          $NativeMatches = @(Get-ChildItem -LiteralPath (Join-Path $Root 'exact-native508') -Recurse -File -Filter 'EliteVision-508-Windows-x64.zip')
+          if ($NativeMatches.Count -ne 1) { throw 'Expected exactly one nested native Windows508 ZIP' }
+          $Native = $NativeMatches[0].FullName
+          if ((Get-FileHash $Native -Algorithm SHA256).Hash.ToLower() -ne 'e4ee5225a4f14ae954ea4561bf0e331e0a77b623c51a6ee74ee1f78e72f5c76a') { throw 'Native508 inner ZIP hash mismatch' }
+          python (Join-Path $Base 'tools/reconstruct_notices.py') --cache (Join-Path $env:RUNNER_TEMP 'elite-official-notices-cache') --native $Native --out (Join-Path $Source 'attribution') 2>&1 | Tee-Object (Join-Path $Evidence '01-source-reconstruction.log')
+          if ($LASTEXITCODE -ne 0) { throw 'Scoped notice reconstruction failed' }
+          python (Join-Path $Tools 'integrate-membership.py') $Source 2>&1 | Tee-Object (Join-Path $Evidence '02-combined-member-check.log')
+          if ($LASTEXITCODE -ne 0) { throw 'Combined member integrity or scope check failed' }
+          python (Join-Path $Root 'tools/windows509-original-preview/integrate-preview.py') $Source 2>&1 | Tee-Object (Join-Path $Evidence '03-native-preview-integration.log')
+          if ($LASTEXITCODE -ne 0) { throw 'Exact private original engine UI integration failed' }
+          python (Join-Path $Root 'tools/windows509-movie-credits/integrate-credits.py') $Source 2>&1 | Tee-Object (Join-Path $Evidence '03b-credits-integration.log')
+          if ($LASTEXITCODE -ne 0) { throw 'Movie credits exact source integration failed' }
+          Set-Location $Source
+          python -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime dependency installation failed' }
+          python -m pip check
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime dependency consistency failed' }
+          python -m pip freeze | Set-Content (Join-Path $Evidence 'dependency-freeze.txt')
+      - uses: actions/checkout@v4
+        with:
+          ref: e2e1719bd6a6d1d5194798fe4fd1764a844a8bf1
+          path: original-engine-v3
+          persist-credentials: false
+      - name: Compile exact pinned shared engine DLL and native reference suites
+        shell: cmd
+        working-directory: original-engine-v3
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%i"
+          if not defined VSROOT exit /b 1
+          call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          python tools/validate.py
+          if errorlevel 1 exit /b 1
+      - name: Exercise exact shared DLL from actual Windows app Settings source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $Lib = Join-Path $PWD 'original-engine-v3/work/native/elite_original_engine.dll'
+          $Source = Join-Path $env:RUNNER_TEMP 'elite-508-combined-private-source'
+          $Evidence = Join-Path $env:RUNNER_TEMP 'elite-508-combined-evidence'
+          $Destination = Join-Path $Source 'native-engine'
+          New-Item -ItemType Directory -Path $Destination | Out-Null
+          Copy-Item -LiteralPath $Lib -Destination $Destination
+          $Hash = (Get-FileHash -Algorithm SHA256 $Lib).Hash.ToLower()
+          $NativePin = (Get-Content 'original-engine-v3/work/evidence/native-library-sha.txt' -Raw).Trim()
+          if ($Hash -ne $NativePin) { throw 'Native original engine changed' }
+          [IO.File]::WriteAllText((Join-Path $Destination 'engine.sha256'),$Hash,[Text.Encoding]::ASCII)
+          Set-Location $Source
+          $env:QT_QPA_PLATFORM='offscreen'
+          python -m unittest discover -s tests -p test_original_engine_preview509.py -v 2>&1 | Tee-Object (Join-Path $Evidence '04-native-wrapper.log')
+          if ($LASTEXITCODE -ne 0) { throw 'Native wrapper tests failed' }
+          python probe_ui509.py 2>&1 | Tee-Object (Join-Path $Evidence '05-native-original-engine-actual-ui.log')
+          if ($LASTEXITCODE -ne 0) { throw 'Actual Windows Settings source probe failed' }
+          if (!(Select-String -LiteralPath (Join-Path $Evidence '05-native-original-engine-actual-ui.log') -SimpleMatch 'PASS: 2 native Matroska packets; 32 exact FLAC samples first/replay; 16 native PCM samples; 32 Main/Main10 transform samples.' -Quiet)) { throw 'Native UI evidence missing' }
+      - name: Exercise actual movie details, credits refresh, and full source regressions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $Source = Join-Path $env:RUNNER_TEMP 'elite-508-combined-private-source'
+          $Evidence = Join-Path $env:RUNNER_TEMP 'elite-508-combined-evidence'
+          Set-Location $Source
+          $env:QT_QPA_PLATFORM='offscreen'
+          $env:PYTHONPATH=$Source
+          python -m unittest discover -s tests -p test_movie_credits509.py -v 2>&1 | Tee-Object (Join-Path $Evidence '06-movie-credits-policy.log')
+          if ($LASTEXITCODE -ne 0) { throw 'Movie credits unit regression failed' }
+          python tests/credits_ui_probe509.py 2>&1 | Tee-Object (Join-Path $Evidence '07-native-movie-credits-ui.log')
+          if ($LASTEXITCODE -ne 0) { throw 'Actual Windows movie details UI failed' }
+          if (!(Select-String -LiteralPath (Join-Path $Evidence '07-native-movie-credits-ui.log') -SimpleMatch 'PASS actual catalog and modal display, no cross-title credits' -Quiet)) { throw 'Native credits UI evidence missing' }
+          python -m unittest discover -s tests -v 2>&1 | Tee-Object (Join-Path $Evidence '08-complete-source-regression.log')
+          if ($LASTEXITCODE -ne 0) { throw 'Complete Windows source regression failed' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows509-original-engine-and-movie-credits-validation-evidence-only
+          path: |
+            ${{ runner.temp }}/elite-508-combined-evidence/*.log
+            ${{ runner.temp }}/elite-508-combined-evidence/dependency-freeze.txt
+            original-engine-v3/work/evidence/*.txt
+          if-no-files-found: ignore
+          retention-days: 7
