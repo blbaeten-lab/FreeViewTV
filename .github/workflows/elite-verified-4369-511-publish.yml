@@ -1,0 +1,136 @@
+name: Promote exact verified Android 4369 and Windows 511 test updates
+on:
+  push:
+    branches: ['dot/elite-verified-4369-511-publish-20270101']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: elite-android-release-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-4369-signed-verified
+          run-id: 53090749000
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+          path: ${{ runner.temp }}/android
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-4369-upgrade-evidence
+          run-id: 53090749000
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+          path: ${{ runner.temp }}/android-evidence
+      - uses: actions/download-artifact@v4
+        with:
+          name: EliteVision-511-Windows-validation-only
+          run-id: 53090158146
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+          path: ${{ runner.temp }}/windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: EliteVision-511-native-automatic-updater-evidence
+          run-id: 53090883582
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+          path: ${{ runner.temp }}/windows-evidence
+      - name: Verify prior native gates, exact assets and current public update state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: blbaeten-lab/FreeViewTV
+        run: |
+          set -euo pipefail
+          for spec in '53090049001:f19a72e8d269d07c3d91b6729be30576741a536d' '53090749000:3fe0bd24fccfb55b894b8f865429fb430b5c7f0c' '53088917629:a0e2b9a72cc7652bd3854c2f97738510514cd990' '53090158146:73af4bda01b16eacbf1cc11623bc9f87d60c9f2c' '53090883582:cbee516e28a0d430498fc54f671f06ad249aa91f';do
+            IFS=: read -r id sha <<< "$spec"
+            gh run view "$id" --json status,conclusion,headSha | python3 -c 'import json,sys;assert json.load(sys.stdin)==dict(status="completed",conclusion="success",headSha=sys.argv[1])' "$sha"
+          done
+          for id in 164399267890 164401472912 164395664507 164399615972 164401895755;do gh api "repos/$GH_REPO/actions/jobs/$id" --jq '.conclusion' | grep -Fx success;done
+          A="$(dirname "$(find "$RUNNER_TEMP/android" -name EliteVision-4369.apk -type f -print -quit)")"
+          W="$(dirname "$(find "$RUNNER_TEMP/windows" -name EliteVision-511-Windows-x64.zip -type f -print -quit)")"
+          AE="$(dirname "$(find "$RUNNER_TEMP/android-evidence" -name before.txt -type f -print -quit)")"
+          WE="$(dirname "$(find "$RUNNER_TEMP/windows-evidence" -name result.txt -type f -print -quit)")"
+          cd "$A"; sha256sum -c EliteVision-4369.apk.sha256
+          echo '1c0f3998ddc9626da20fb8d236b56d10732087924876e6dd25f996cfd24d11b4  EliteVision-4369.apk' | sha256sum -c -
+          cmp "$AE/before.txt" "$AE/after-install.txt"
+          grep -F 'versionCode=4369' "$AE/package-after.txt" >/dev/null
+          grep -F 'Remove favorite' "$AE/ui-detail.xml" >/dev/null
+          grep -F 'Resume movie' "$AE/ui-detail.xml" >/dev/null
+          grep -F 'Exact 4368-to-4369 signed upgrade' "$AE/upgrade.txt"
+          cd "$W"; sha256sum -c EliteVision-511-Windows-x64.zip.sha256
+          echo '4a35e30f0260439094c78ae30da36e9a5faea595beabce33b702b03b5bc65a7a  EliteVision-511-Windows-x64.zip' | sha256sum -c -
+          grep -F 'PASS actual Update & Restart source UI' "$WE/result.txt"
+          grep -F 'PASS startup after native automatic handoff' "$WE/preservation.log"
+          gh api "repos/$GH_REPO/releases/latest" --jq '.tag_name' | grep -Fx v4368
+          gh api "repos/$GH_REPO/contents/windows-update.json?ref=main" > "$RUNNER_TEMP/old-manifest.json"
+          python3 - "$RUNNER_TEMP/old-manifest.json" <<'PY'
+          import json,base64,sys
+          obj=json.load(open(sys.argv[1]))
+          expected={"schema":1,"platform":"windows-x64","version":510,"archive":"https://github.com/blbaeten-lab/FreeViewTV/releases/download/windows-510/EliteVision-510-Windows-x64.zip","checksum":"https://github.com/blbaeten-lab/FreeViewTV/releases/download/windows-510/EliteVision-510-Windows-x64.zip.sha256"}
+          assert json.loads(base64.b64decode(obj["content"]))==expected
+          PY
+          for tag in v4369 windows-511;do
+            if gh release view "$tag" >/dev/null 2>&1;then echo "Existing release $tag; refusing to overwrite";exit 1;fi
+          done
+          mkdir -p "$RUNNER_TEMP/publish/android" "$RUNNER_TEMP/publish/windows"
+          cp "$A/EliteVision-4369.apk" "$RUNNER_TEMP/publish/android/FreeViewTV.apk"
+          cp "$W/EliteVision-511-Windows-x64.zip" "$W/EliteVision-511-Windows-x64.zip.sha256" "$RUNNER_TEMP/publish/windows/"
+      - name: Stage and verify both exact release assets then enable normal update feeds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: blbaeten-lab/FreeViewTV
+        run: |
+          set -euo pipefail
+          A="$RUNNER_TEMP/publish/android"; W="$RUNNER_TEMP/publish/windows"
+          mkdir -p "$RUNNER_TEMP/draft-check/android" "$RUNNER_TEMP/draft-check/windows"
+          gh release create v4369 "$A/FreeViewTV.apk" --draft --target 3fe0bd24fccfb55b894b8f865429fb430b5c7f0c --title 'Elite Vision 4369' --notes 'Consolidated Android and Firestick test update: display explicit M3U movie and series credits when supplied, with episode-specific labels; prefer current same-series artwork over stale remembered artwork. Exact signed 4368-to-4369 emulator upgrade, encrypted playlist/SQLite/offline preservation, favorite/resume UI and 880 regression suites passed. Physical Firestick speed and provider-specific results remain to be tested. This is a player testing update, not a commercial store launch.'
+          gh release create windows-511 "$W/EliteVision-511-Windows-x64.zip" "$W/EliteVision-511-Windows-x64.zip.sha256" --draft --target 73af4bda01b16eacbf1cc11623bc9f87d60c9f2c --title 'Elite Vision Windows 511' --notes 'Consolidated Windows test update: explicitly supplied TV series and episode cast/director information in title details. Native UI and 569 regression tests passed, package smoke passed, and a 510 source UI isolated fixture update exercised the actual native installer and packaged 511 startup, preserving prior installation, synthetic library, favorites and resume. Real provider testing remains outstanding. This is a player testing update, not a commercial store launch.'
+          gh release download v4369 --pattern FreeViewTV.apk --dir "$RUNNER_TEMP/draft-check/android"
+          gh release download windows-511 --pattern 'EliteVision-511-Windows-x64.zip*' --dir "$RUNNER_TEMP/draft-check/windows"
+          cmp "$A/FreeViewTV.apk" "$RUNNER_TEMP/draft-check/android/FreeViewTV.apk"
+          cmp "$W/EliteVision-511-Windows-x64.zip" "$RUNNER_TEMP/draft-check/windows/EliteVision-511-Windows-x64.zip"
+          cmp "$W/EliteVision-511-Windows-x64.zip.sha256" "$RUNNER_TEMP/draft-check/windows/EliteVision-511-Windows-x64.zip.sha256"
+          # Recheck feeds and manifest SHA just before any publish to avoid overwriting concurrent work.
+          gh api "repos/$GH_REPO/releases/latest" --jq '.tag_name' | grep -Fx v4368
+          gh api "repos/$GH_REPO/contents/windows-update.json?ref=main" > "$RUNNER_TEMP/pre-publish-manifest.json"
+          python3 - "$RUNNER_TEMP/old-manifest.json" "$RUNNER_TEMP/pre-publish-manifest.json" <<'PY'
+          import json,sys
+          a,b=map(lambda p:json.load(open(p)),sys.argv[1:]);assert a["sha"]==b["sha"]
+          PY
+          gh release edit windows-511 --draft=false --latest=false
+          gh release edit v4369 --draft=false --latest
+          gh api "repos/$GH_REPO/releases/latest" --jq '.tag_name' | grep -Fx v4369
+          # Verify unauthenticated/public canonical URLs and exact bytes before Windows manifest promotion.
+          mkdir -p "$RUNNER_TEMP/public-check"
+          cd "$RUNNER_TEMP/public-check"
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --silent --show-error 'https://github.com/blbaeten-lab/FreeViewTV/releases/download/v4369/FreeViewTV.apk' -o FreeViewTV.apk
+          echo '1c0f3998ddc9626da20fb8d236b56d10732087924876e6dd25f996cfd24d11b4  FreeViewTV.apk' | sha256sum -c -
+          for f in EliteVision-511-Windows-x64.zip EliteVision-511-Windows-x64.zip.sha256;do curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 --silent --show-error "https://github.com/blbaeten-lab/FreeViewTV/releases/download/windows-511/$f" -o "$f";done
+          echo '4a35e30f0260439094c78ae30da36e9a5faea595beabce33b702b03b5bc65a7a  EliteVision-511-Windows-x64.zip' | sha256sum -c -
+          sha256sum -c EliteVision-511-Windows-x64.zip.sha256
+          python3 - "$RUNNER_TEMP/pre-publish-manifest.json" "$RUNNER_TEMP/update.json" <<'PY'
+          import json,base64,sys
+          old=json.load(open(sys.argv[1]))
+          assert json.loads(base64.b64decode(old["content"]))["version"]==510
+          base="https://github.com/blbaeten-lab/FreeViewTV/releases/download/windows-511/EliteVision-511-Windows-x64.zip"
+          new={"schema":1,"platform":"windows-x64","version":511,"archive":base,"checksum":base+".sha256"}
+          body={"message":"Point Windows update index to exact validated 511","content":base64.b64encode((json.dumps(new,indent=2)+"\n").encode()).decode(),"sha":old["sha"],"branch":"main"}
+          json.dump(body,open(sys.argv[2],"w"))
+          PY
+          gh api --method PUT "repos/$GH_REPO/contents/windows-update.json" --input "$RUNNER_TEMP/update.json" --jq '.commit.sha'
+          gh api "repos/$GH_REPO/contents/windows-update.json?ref=main" --jq '.content' | base64 -d | python3 -c 'import json,sys;assert json.load(sys.stdin)["version"]==511'
+          ready=0
+          for n in $(seq 1 16);do
+            if curl --fail --silent --show-error -H 'Cache-Control: no-cache' 'https://raw.githubusercontent.com/blbaeten-lab/FreeViewTV/main/windows-update.json' | python3 -c 'import json,sys;assert json.load(sys.stdin)["version"]==511';then ready=1;break;fi
+            sleep 8
+          done
+          test "$ready" -eq 1
+          gh api "repos/$GH_REPO/releases/latest" --jq '.tag_name' | grep -Fx v4369
+          echo 'PASS public one-click update feed: Android v4369 exact APK and Windows manifest 511 exact ZIP/checksum, prior releases retained.'
