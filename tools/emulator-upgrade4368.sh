@@ -8,10 +8,14 @@ M="$SDK/cmdline-tools/latest/bin/sdkmanager"
 if [[ ! -x "$M" ]];then M=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1);fi
 A="$(dirname "$M")/avdmanager"
 export PATH="$SDK/platform-tools:$SDK/emulator:$PATH"
+export ANDROID_USER_HOME="$RUNNER_TEMP/elite4368-user" ANDROID_EMULATOR_HOME="$RUNNER_TEMP/elite4368-user" ANDROID_AVD_HOME="$RUNNER_TEMP/elite4368-user/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 test -e /dev/kvm || { echo 'KVM unavailable; exact APK emulator acceptance not established'; exit 1; }
 sudo chmod a+rw /dev/kvm
 "$M" --sdk_root="$SDK" 'emulator' 'platform-tools' 'system-images;android-30;google_apis;x86_64'
-echo no | "$A" create avd --force --name elite4368 --package 'system-images;android-30;google_apis;x86_64'
+printf 'no\n' | timeout -k 5s 90s "$A" create avd --force --name elite4368 --path "$ANDROID_AVD_HOME/elite4368.avd" --package 'system-images;android-30;google_apis;x86_64'
+test -f "$ANDROID_AVD_HOME/elite4368.ini"
+emulator -list-avds | grep -Fx elite4368
 adb start-server
 emulator -avd elite4368 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data > "$E/emulator.log" 2>&1 &
 EMU=$!
