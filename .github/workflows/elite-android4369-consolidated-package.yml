@@ -124,6 +124,11 @@ jobs:
           p.write_text(src[:start]+part+src[end:])
           patch("MainActivity.java",[
               (" @Override public boolean dispatchKeyEvent(KeyEvent e){"," @Override public boolean dispatchKeyEvent(KeyEvent e){\n  if(!homeOpen&&!full&&\"Live TV\".equals(section)&&editingSearch462&&searchBox!=null&&searchBox.hasFocus()&&e.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN&&!query.trim().isEmpty()&&visible.size()==1){\n   if(e.getAction()==KeyEvent.ACTION_DOWN){\n    closeSearch462(true);\n    // Retain the active query and hand focus to the existing channel-list selection.\n    if(list!=null&&list.isShown()){list.setSelection(0);list.requestFocus();}\n   }\n   return true;\n  }")])
+          patch("MainActivity.java",[
+              ("boolean software=vod&&state.softwarePreferred(mime,secure,tunnel);","boolean software=state.softwarePreferred(mime,secure,tunnel);"),
+              ("guard491.reset();if(media(target465)){if(failedFormat1209!=null&&attempt465==1)","guard491.reset();if(!media(target465)&&attempt465==1&&failedFormat1209!=null){format1209.preferSoftware(failedFormat1209.sampleMimeType,failedFormat1209.width,failedFormat1209.height);}if(media(target465)){if(failedFormat1209!=null&&attempt465==1)"),
+              ("status.setText(\"Restarting video decoder (\"+attempt465+\"/2)\");","status.setText(\"Restarting video decoder (\"+attempt465+\"/2)\");android.util.Log.i(\"EliteRecovery\",\"Decoder retry \"+attempt465+\" code=\"+e.errorCode+\" decoder=\"+decoderName3253+\" mime=\"+(failedFormat1209==null?\"unknown\":failedFormat1209.sampleMimeType));"),
+          ])
           # Design-only validation: unchanged version, no signing, no distribution.
           print("Cosmic palette, rounded focus cards and left preview applied")
           PY
