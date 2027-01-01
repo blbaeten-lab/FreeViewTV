@@ -1,0 +1,46 @@
+name: Publish verified Cosmic 4372
+on:
+  push:
+    branches: ['design/elite-cosmic-guide']
+    paths: ['.github/workflows/publish-cosmic4372.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: elite-android-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Confirm exact successful validation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run view 53174862689 --repo blbaeten-lab/FreeViewTV --json headSha,status,conclusion | python3 -c 'import json,sys;assert json.load(sys.stdin)=={"headSha":"7f2cbd4d8772d902571abb1dad677c8b9d53b5d7","status":"completed","conclusion":"success"}'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-4372-Cosmic-signed-verified
+          run-id: 53174862689
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+          path: ${{ runner.temp }}/verified
+      - name: Publish exact tested package and verify download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: blbaeten-lab/FreeViewTV
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/verified"
+          sha256sum -c EliteVision-4372.apk.sha256
+          T="$ANDROID_HOME/build-tools/35.0.0"
+          "$T/apksigner" verify --print-certs EliteVision-4372.apk
+          "$T/aapt" dump badging EliteVision-4372.apk | grep -F "package: name='com.freeview.tv' versionCode='4372'"
+          test "$(gh release view --json tagName --jq .tagName)" = v4371
+          cp EliteVision-4372.apk FreeViewTV.apk
+          gh release create v4372 FreeViewTV.apk --target 7f2cbd4d8772d902571abb1dad677c8b9d53b5d7 --title "Elite Vision 4372 Cosmic" --notes "Signed Android and Firestick Cosmic design candidate; verified in-place upgrade from 4371." --latest
+          test "$(gh release view --json tagName --jq .tagName)" = v4372
+          mkdir -p "$RUNNER_TEMP/download-check"
+          gh release download v4372 --pattern FreeViewTV.apk --dir "$RUNNER_TEMP/download-check"
+          cmp FreeViewTV.apk "$RUNNER_TEMP/download-check/FreeViewTV.apk"
