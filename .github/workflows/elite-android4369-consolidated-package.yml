@@ -96,7 +96,7 @@ jobs:
               ('paint.setColor(0xffb2c4d9);paint.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));paint.setTextSize(17);canvas.drawText("ENTERTAINMENT REDEFINED",340,181,paint);','paint.setColor(0xffdce5f1);paint.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));paint.setTextSize(17);canvas.drawText("YOUR ENTERTAINMENT. YOUR UNIVERSE.",340,181,paint);paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(1.4f);paint.setColor(0x8832d7ed);canvas.drawArc(-40,205,720,405,205,130,false,paint);paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(0xff72e8f8);paint.setTextSize(14);canvas.drawText("LIVE TV     /     MOVIES     /     SERIES",340,250,paint);')
           ])
           patch("MainActivity.java",[
-              ("  Button[] nav=new Button[names.length];tourHome3813=nav;","  Button[] nav=new Button[names.length];tourHome3813=nav;\n  final boolean cosmicCards=wide&&!recoveryMode4008();\n  LinearLayout destinations=new LinearLayout(this);destinations.setOrientation(LinearLayout.HORIZONTAL);"),
+              ("  Button[] nav=new Button[names.length];tourHome3813=nav;","  Button[] nav=new Button[names.length];tourHome3813=nav;\n  final boolean cosmicCards=wide;\n  LinearLayout destinations=new LinearLayout(this);destinations.setOrientation(LinearLayout.HORIZONTAL);"),
               ("   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);sidebar.addView(tab,lp);","   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);\n   if(cosmicCards&&i<3){tab.setGravity(Gravity.CENTER);tab.setCompoundDrawablesWithIntrinsicBounds(null,new HomeIcon3791(i,dp(46)),null,null);tab.setCompoundDrawablePadding(dp(12));tab.setPadding(dp(8),dp(12),dp(8),dp(12));tab.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,font(20));LinearLayout.LayoutParams cardLp=new LinearLayout.LayoutParams(0,-1,1);cardLp.setMargins(dp(4),0,dp(4),0);destinations.addView(tab,cardLp);}else sidebar.addView(tab,lp);"),
               ("  View brand=new HomeBrand3280(this);brand.setContentDescription(\"Elite Vision. Entertainment redefined.\");brand.setFocusable(false);shell.addView(brand,new LinearLayout.LayoutParams(0,-1,1));","  View brand=new HomeBrand3280(this);brand.setContentDescription(\"Elite Vision. Your entertainment. Your universe.\");brand.setFocusable(false);\n  if(cosmicCards){LinearLayout stage=new LinearLayout(this);stage.setOrientation(1);stage.setPadding(dp(12),0,0,0);shell.addView(stage,new LinearLayout.LayoutParams(0,-1,1));stage.addView(brand,new LinearLayout.LayoutParams(-1,0,1));stage.addView(destinations,new LinearLayout.LayoutParams(-1,dp(Math.min(155,Math.max(100,getResources().getConfiguration().screenHeightDp/4)))));for(int i=0;i<3;i++){nav[i].setNextFocusLeftId(nav[i==0?3:i-1].getId());nav[i].setNextFocusRightId(nav[Math.min(2,i+1)].getId());nav[i].setNextFocusUpId(nav[i].getId());nav[i].setNextFocusDownId(nav[i].getId());}for(int i=3;i<nav.length;i++){nav[i].setNextFocusRightId(nav[0].getId());nav[i].setNextFocusUpId(nav[Math.max(3,i-1)].getId());}}else shell.addView(brand,new LinearLayout.LayoutParams(0,-1,1));"),
               ("   for(int i=0;i<13;i++){android.graphics.Path path=new android.graphics.Path();","   p.setStyle(android.graphics.Paint.Style.FILL);p.setShader(new android.graphics.RadialGradient(940,810,690,new int[]{0xff112b43,0xff0a1626,0xff060d18},new float[]{0f,.82f,1f},android.graphics.Shader.TileMode.CLAMP));c.drawCircle(940,810,635,p);p.setShader(null);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(2.5f);p.setColor(0x8832d7ed);c.drawCircle(940,810,635,p);p.setStyle(android.graphics.Paint.Style.FILL);p.setColor(0x99f4f7fc);for(int n=0;n<36;n++){float x=(n*173+47)%1280,y=(n*97+23)%340;c.drawCircle(x,y,n%7==0?1.6f:.8f,p);}p.setStyle(android.graphics.Paint.Style.STROKE);\n   for(int i=0;i<13;i++){android.graphics.Path path=new android.graphics.Path();"),
@@ -111,6 +111,9 @@ jobs:
           ])
           patch("MainActivity.java",[
               (" @Override public boolean dispatchKeyEvent(KeyEvent e){"," @Override public boolean dispatchKeyEvent(KeyEvent e){\n  if(homeOpen&&tourHome3813!=null&&tourHome3813.length>=3&&(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT||e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT)){\n   View focused=getCurrentFocus();int index=-1;for(int i=0;i<tourHome3813.length;i++)if(tourHome3813[i]==focused){index=i;break;}\n   if(index>=0&&tourHome3813[0].isShown()&&tourHome3813[0].getParent()==tourHome3813[1].getParent()&&tourHome3813[0].getParent()!=tourHome3813[3].getParent()){\n    if(e.getAction()==KeyEvent.ACTION_DOWN){int target=e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT?(index<3?Math.min(2,index+1):0):(index<3?(index==0?3:index-1):index);if(target!=index&&tourHome3813[target].isShown())tourHome3813[target].requestFocus();}return true;\n   }\n  }"),
+          ])
+          patch("MainActivity.java",[
+              ("View scene=recoveryMode4008()?new View(this):new SignatureHome3791(this);","View scene=new SignatureHome3791(this);")
           ])
           # Design-only validation: unchanged version, no signing, no distribution.
           print("Cosmic palette, rounded focus cards and left preview applied")
@@ -378,6 +381,7 @@ jobs:
               waitFor("Home destination cards visible",6000,()->query(()->activity.tourHome3813!=null&&activity.tourHome3813.length>=3&&activity.tourHome3813[0].isShown()&&activity.tourHome3813[1].isShown()&&activity.tourHome3813[2].isShown()));
               // Emulator starts in touch mode; a genuine remote key must establish non-touch navigation.
               waitFor("Home window owns input focus",5000,()->query(()->activity.hasWindowFocus()));
+              ui(()->assertTrue("Cosmic TV cards must be in separate horizontal destination row",activity.tourHome3813[0].getParent()==activity.tourHome3813[1].getParent()&&activity.tourHome3813[0].getParent()!=activity.tourHome3813[3].getParent()));
               key(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
               waitFor("Remote navigation exits touch mode",3000,()->query(()->!activity.getWindow().getDecorView().isInTouchMode()));
               ui(()->{
@@ -578,7 +582,7 @@ jobs:
            sleep 2
           done
           [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
-          adb shell wm size 1280x720;adb shell wm density 160;adb shell settings put system accelerometer_rotation 0;adb shell input keyevent 82
+          adb shell wm size 720x1280;adb shell wm density 160;adb shell settings put system accelerometer_rotation 0;adb shell settings put system user_rotation 1;adb shell input keyevent 82
           # Strict fail-closed isolation before installing or launching app.
           adb root
           adb wait-for-device
