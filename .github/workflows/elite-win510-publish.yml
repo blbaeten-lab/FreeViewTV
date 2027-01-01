@@ -1,0 +1,65 @@
+name: Publish verified Windows 510 stable update
+on:
+  push:
+    branches: ['dot/elite-windows510-publish-20261231']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: elite-windows-release-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: blbaeten-lab/FreeViewTV
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: EliteVision-510-Windows-validation-only
+          run-id: 53063363696
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+          path: ${{ runner.temp }}/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: EliteVision-510-upgrade-evidence
+          run-id: 53064023232
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+          path: ${{ runner.temp }}/evidence
+      - name: Verify exact tested Windows package and promote through existing updater
+        run: |
+          set -euo pipefail
+          for spec in '53063363696:c9b708ca1ff739856f1baa2cf8347d932c531cfa' '53064023232:852c01816371eb5c43c350fc32dd1862c4862cbb';do
+            IFS=: read -r id sha <<< "$spec"
+            gh run view "$id" --json status,conclusion,headSha | python3 -c 'import json,sys;assert json.load(sys.stdin)==dict(status="completed",conclusion="success",headSha=sys.argv[1])' "$sha"
+          done
+          for id in 164313443109 164315591846;do gh api "repos/$GH_REPO/actions/jobs/$id" --jq '.conclusion' | grep -Fx success;done
+          proof="$(find "$RUNNER_TEMP/evidence" -name upgrade-proof.txt -type f -print -quit)"
+          test -n "$proof"
+          grep -F '505-to-510 installation preserved old executable and synthetic library/offline data' "$proof"
+          grep -F 'Installed 510 executable smoke passed' "$proof"
+          grep -F 'Reinstall and downgrade refusal passed; original data unchanged.' "$proof"
+          grep -F 'Normal refresh on an isolated copy preserved title identity, favorites and resume' "$proof"
+          archive="$(find "$RUNNER_TEMP/candidate" -name EliteVision-510-Windows-x64.zip -type f -print -quit)"
+          test -n "$archive"
+          cd "$(dirname "$archive")"
+          echo 'fb2ee13b2f7c0021eac100f8f3c21b5b68dee83d2a7bca60391f6048178058b9  EliteVision-510-Windows-x64.zip' | sha256sum -c -
+          test "$(awk 'NR==1{print tolower($1)}' EliteVision-510-Windows-x64.zip.sha256)" = fb2ee13b2f7c0021eac100f8f3c21b5b68dee83d2a7bca60391f6048178058b9
+          gh api "repos/$GH_REPO/contents/windows-update.json?ref=main" > "$RUNNER_TEMP/manifest.json"
+          python3 -c 'import base64,json,sys;d=json.load(open(sys.argv[1]));m=json.loads(base64.b64decode(d["content"]));assert d["sha"]=="5ae271ba13c70448b49967a7421f5dd397ae2edb" and m["version"]==505' "$RUNNER_TEMP/manifest.json"
+          if gh release view windows-510 >/dev/null 2>&1;then echo 'Existing release; refusing overwrite';exit 1;fi
+          gh release create windows-510 EliteVision-510-Windows-x64.zip EliteVision-510-Windows-x64.zip.sha256 --draft --target c9b708ca1ff739856f1baa2cf8347d932c531cfa --title 'Elite Vision Windows 510' --notes 'Stable-compatible movie credits update. Exact 505-to-510 installation, synthetic data retention, installed smoke, artwork repair and downgrade refusal passed. Full cross-platform feature parity and real provider testing remain outstanding.'
+          mkdir -p "$RUNNER_TEMP/check"
+          gh release download windows-510 --pattern 'EliteVision-510-Windows-x64.zip*' --dir "$RUNNER_TEMP/check"
+          cmp EliteVision-510-Windows-x64.zip "$RUNNER_TEMP/check/EliteVision-510-Windows-x64.zip"
+          cmp EliteVision-510-Windows-x64.zip.sha256 "$RUNNER_TEMP/check/EliteVision-510-Windows-x64.zip.sha256"
+          gh release edit windows-510 --draft=false --latest=false
+          gh api "repos/$GH_REPO/releases/latest" --jq '.tag_name' | grep -Fx v4368
+          python3 -c 'import json,base64; m={"schema":1,"platform":"windows-x64","version":510,"archive":"https://github.com/blbaeten-lab/FreeViewTV/releases/download/windows-510/EliteVision-510-Windows-x64.zip","checksum":"https://github.com/blbaeten-lab/FreeViewTV/releases/download/windows-510/EliteVision-510-Windows-x64.zip.sha256"};print(json.dumps({"message":"Promote verified Windows 510 update","branch":"main","sha":"5ae271ba13c70448b49967a7421f5dd397ae2edb","content":base64.b64encode((json.dumps(m,indent=2)+chr(10)).encode()).decode()}))' > "$RUNNER_TEMP/update.json"
+          gh api --method PUT "repos/$GH_REPO/contents/windows-update.json" --input "$RUNNER_TEMP/update.json" --jq '.commit.sha'
+          gh api "repos/$GH_REPO/contents/windows-update.json?ref=main" --jq '.content' | base64 -d | python3 -c 'import json,sys;assert json.load(sys.stdin)["version"]==510'
