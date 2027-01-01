@@ -1,4 +1,4 @@
-name: Elite Vision Cosmic guide readability and category navigation
+name: Elite Vision Cosmic home remote flow and visual evidence
 on:
   push:
     branches: ['design/elite-cosmic-guide']
@@ -292,6 +292,16 @@ jobs:
             waitFor(title+" real decoded video and position progress",6000,()->query(()->activity.player==engine&&activity.current==selected&&engine.isPlaying()&&engine.getPlayerError()==null)&&position()-p>=1200&&rendered()>r);
             mark(title+" actual fullscreen video pos="+position()+", rendered="+rendered());
            }
+           private void cosmicScreenshot(String name) throws IOException{
+            android.graphics.Bitmap image=instrumentation.getUiAutomation().takeScreenshot();
+            assertNotNull("Native screenshot available",image);
+            File dir=new File(instrumentation.getTargetContext().getFilesDir(),"cosmic-evidence");
+            assertTrue(dir.isDirectory()||dir.mkdirs());
+            try(FileOutputStream out=new FileOutputStream(new File(dir,name+".png"))){
+             assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out));
+            }finally{image.recycle();}
+            mark("Captured native Cosmic screen "+name);
+           }
            private void snapshot(String phase){
             ui(()->{
              View focus=activity.getCurrentFocus();
@@ -362,7 +372,16 @@ jobs:
               });
               // Real remote non-touch state. Search while typing first, just as Fire TV.
               waitFor("Saved local fixture and index ready",6000,()->query(()->activity.saved58.size()==1&&activity.channels.size()==7&&activity.localMedia3334!=null));
-              key(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+              waitFor("Home destination cards visible",6000,()->query(()->activity.tourHome3813!=null&&activity.tourHome3813.length>=3&&activity.tourHome3813[0].isShown()&&activity.tourHome3813[1].isShown()&&activity.tourHome3813[2].isShown()));
+              ui(()->assertTrue(activity.tourHome3813[0].requestFocus()));
+              waitFor("Live TV card focused",3000,()->query(()->activity.tourHome3813[0].hasFocus()));
+              cosmicScreenshot("01-home");
+              key(android.view.KeyEvent.KEYCODE_DPAD_RIGHT);
+              waitFor("Right moves to Movies card",3000,()->query(()->activity.tourHome3813[1].hasFocus()));
+              key(android.view.KeyEvent.KEYCODE_DPAD_RIGHT);
+              waitFor("Right moves to Series card",3000,()->query(()->activity.tourHome3813[2].hasFocus()));
+              key(android.view.KeyEvent.KEYCODE_DPAD_LEFT);
+              waitFor("Left returns to Movies card",3000,()->query(()->activity.tourHome3813[1].hasFocus()));
               searchAndChoose("Free Movies","Alpha Movie","Alpha Movie First",false);
               waitFor("Movie detail visible",6000,()->textPresent("Play movie"));
               // Back from details alone, before any playback.
@@ -371,6 +390,7 @@ jobs:
               ui(()->{activity.library.setSelection(0);assertTrue(activity.library.performItemClick(activity.library.getChildAt(0),0,0));});
               clickText("Play movie");awaitPlayback("Alpha Movie First");
               backAndVerify("Free Movies","Alpha Movie");
+              cosmicScreenshot("02-movies-search-return");
               assertNull(hls.serverFailure.get());assertTrue(hls.segments.get()>0);
               succeeded=true;
              }catch(Exception|AssertionError e){mark("Test result exception: "+e);dumpRelevantThreads("test failed");throw e;}
@@ -528,6 +548,11 @@ jobs:
           EMU=$!
           LOGCAT_PID="" APP_LOG_PID=""
           cleanup(){
+           for name in 01-home 02-movies-search-return;do
+            if timeout 10 adb exec-out run-as com.freeview.tv cat "files/cosmic-evidence/$name.png" >"$E/$name.png" 2>/dev/null;then
+             python3 -c 'import sys;assert open(sys.argv[1],"rb").read(8)==bytes.fromhex("89504e470d0a1a0a")' "$E/$name.png" || rm -f "$E/$name.png"
+            else rm -f "$E/$name.png";fi
+           done
            timeout 15 adb logcat -d -s EliteProof:I EliteRecovery:I ExoPlayerImplInternal:V ExoPlayerImpl:V AndroidRuntime:E TestRunner:I >"$E/test-logcat.txt" 2>/dev/null || true
            timeout 15 adb logcat -d -t 2000 >"$E/logcat-tail.txt" 2>/dev/null || true
            [[ -z "$LOGCAT_PID" ]] || kill "$LOGCAT_PID" 2>/dev/null || true
@@ -571,6 +596,10 @@ jobs:
           ) >"$E/continuous-app-logcat.txt" 2>&1 & APP_LOG_PID=$!
           timeout 240 adb shell am instrument -w -r -e class com.freeview.tv.MediaSearch4369Instrumentation com.freeview.tv.test/androidx.test.runner.AndroidJUnitRunner | tee "$E/instrumentation.txt"
           grep -F 'OK (1 test)' "$E/instrumentation.txt"
+          for name in 01-home 02-movies-search-return;do
+           adb exec-out run-as com.freeview.tv cat "files/cosmic-evidence/$name.png" >"$E/$name.png"
+           python3 -c 'import sys;assert open(sys.argv[1],"rb").read(8)==bytes.fromhex("89504e470d0a1a0a")' "$E/$name.png"
+          done
           adb logcat -d -s EliteProof:I >"$E/stage-proof.txt"
           grep -F 'PASS: one movie playback Back restored search results and released player' "$E/stage-proof.txt"
           echo 'Evidence only: 4369 source plus candidate title-window correction, native Android emulator, single movie Back test; no provider or physical Fire TV claim.'
