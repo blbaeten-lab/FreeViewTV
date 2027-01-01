@@ -36,16 +36,60 @@ public final class LiveSegmentRecovery4367Instrumentation {
  private final AtomicReference<String> failureUri=new AtomicReference<>("");
  private final AtomicBoolean queuedByApp=new AtomicBoolean();
  private static void mark(String text){Log.i("EliteProof",text);}
- private void ui(Runnable r){instrumentation.runOnMainSync(r);}
+ private volatile boolean mainUnresponsive;
+ private void dumpRelevantThreads(String why){
+  mark("Diagnostic thread snapshot: "+why);
+  try{
+   for(Map.Entry<Thread,StackTraceElement[]> e:Thread.getAllStackTraces().entrySet()){
+    String name=e.getKey().getName();
+    if(!(name.equals("main")||name.contains("ExoPlayer")||name.contains("Loader")||name.contains("Instr")||name.contains("Elite-local")||name.contains("ScenarioClose")))continue;
+    mark("Thread "+name+" state="+e.getKey().getState());
+    StackTraceElement[] frames=e.getValue();
+    for(int n=0;n<Math.min(32,frames.length);n++)mark("  at "+frames[n]);
+   }
+  }catch(Throwable e){mark("Thread snapshot unavailable: "+e.getClass().getSimpleName());}
+ }
+ private void ui(Runnable r){
+  java.util.concurrent.CountDownLatch finished=new java.util.concurrent.CountDownLatch(1);
+  AtomicReference<Throwable> failed=new AtomicReference<>();
+  new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{
+   try{r.run();}catch(Throwable e){failed.set(e);}finally{finished.countDown();}
+  });
+  try{
+   if(!finished.await(5,java.util.concurrent.TimeUnit.SECONDS)){
+    mainUnresponsive=true;dumpRelevantThreads("MainLooper did not complete the test's posted UI task within 5s");
+    throw new AssertionError("MainLooper did not complete posted UI diagnostic task");
+   }
+  }catch(InterruptedException e){Thread.currentThread().interrupt();throw new AssertionError(e);}
+  Throwable error=failed.get();if(error instanceof Error)throw (Error)error;
+  if(error!=null)throw new AssertionError(error);
+ }
+ private void closeScenario(ActivityScenario<MainActivity> scenario,boolean succeeded){
+  java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);
+  AtomicReference<Throwable> error=new AtomicReference<>();
+  Thread close=new Thread(()->{try{scenario.close();}catch(Throwable t){error.set(t);}finally{done.countDown();}},"Elite-ScenarioClose");
+  close.setDaemon(true);close.start();
+  try{
+   if(!done.await(8,java.util.concurrent.TimeUnit.SECONDS)){
+    mark("ActivityScenario close did not finish within 8s");dumpRelevantThreads("bounded scenario cleanup");
+    if(succeeded)throw new AssertionError("Scenario cleanup timed out");
+   }else if(error.get()!=null){
+    mark("Scenario cleanup exception: "+error.get());
+    if(succeeded)throw new AssertionError(error.get());
+   }else mark("ActivityScenario cleanup complete");
+  }catch(InterruptedException e){Thread.currentThread().interrupt();if(succeeded)throw new AssertionError(e);}
+ }
  private boolean query(BooleanSupplier fn){
   AtomicBoolean result=new AtomicBoolean();ui(()->result.set(fn.getAsBoolean()));return result.get();
  }
  private void waitFor(String phase,long millis,BooleanSupplier done){
+  mark("Await: "+phase+" (max "+millis+" ms)");
   long deadline=SystemClock.elapsedRealtime()+millis;
   while(SystemClock.elapsedRealtime()<deadline){
    if(done.getAsBoolean()){mark(phase+" confirmed");return;}
    SystemClock.sleep(100);
   }
+  mark("Timed out waiting for "+phase+"; atomic errors="+errors.get()+", first frames="+frames.get());
   String detail="not initialized";
   if(activity!=null){AtomicReference<String> status=new AtomicReference<>();ui(()->{
    status.set("player="+(engine!=null?engine.getPlaybackState():-1)+", playing="+(engine!=null&&engine.isPlaying())+
@@ -70,8 +114,10 @@ public final class LiveSegmentRecovery4367Instrumentation {
   });
  }
  @Test public void actualStartedLiveHlsSegment404ReloadsOnlySameStream() throws Exception{
-  try(LocalHls hls=new LocalHls(instrumentation.getContext().getAssets());
-      ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+  try(LocalHls hls=new LocalHls(instrumentation.getContext().getAssets())){
+   ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class);
+   boolean succeeded=false;
+   try{
    scenario.onActivity(a->activity=a);
    ui(()->{
     Configuration tv=new Configuration(activity.getResources().getConfiguration());
@@ -113,10 +159,10 @@ public final class LiveSegmentRecovery4367Instrumentation {
       errors.incrementAndGet();failureStatus.set(activity.httpStatus3620(error));
       failureUri.set(activity.failedLiveRequestR192(error));
       if(activity.recoveryPending117&&REASON.equals(activity.lastInterruption111))queuedByApp.set(true);
+      mark("Test listener saw real player error: status="+failureStatus.get()+", same segment URI="+hls.segmentURL(10).equals(failureUri.get())+", app pending="+activity.recoveryPending117+", reason="+activity.lastInterruption111);
      }
     });
    });
-   try{
     waitFor("First rendered frame and actual started HLS",20000,()->healthy()&&frames.get()>0&&rendered()>0);
     long firstPosition=position();
     waitFor("Pre-fault playback timeline advances",4000,()->healthy()&&position()-firstPosition>=500);
@@ -152,7 +198,17 @@ public final class LiveSegmentRecovery4367Instrumentation {
      assertFalse("No terminal unavailable status",activity.status.getText().toString().contains("Stream unavailable"));
     });
     mark("PASS: started HLS rendered; actual segment HTTP404; production same-channel reload once; manifest and successful segment requested; same player/channel and rendered timeline resume; no alternate channel.");
-   }finally{ui(()->activity.stopPlayback3328(false));}
+    succeeded=true;
+   }catch(Exception|AssertionError e){
+    mark("Test result exception: "+e);dumpRelevantThreads("test failed");throw e;
+   }finally{
+    if(!mainUnresponsive){
+     try{mark("Stopping playback in disposable app");ui(()->activity.stopPlayback3328(false));mark("Playback cleanup complete");}
+     catch(Throwable e){mark("Playback cleanup failure: "+e);if(succeeded)throw new AssertionError(e);}
+    }else mark("Skipping blocking playback cleanup after main-thread timeout; emulator disposable only");
+    if(!mainUnresponsive)closeScenario(scenario,succeeded);
+    else mark("Skipping blocking ActivityScenario cleanup after main-thread timeout; emulator disposable only");
+   }
   }
  }
 
@@ -204,7 +260,7 @@ public final class LiveSegmentRecovery4367Instrumentation {
     String path=parts[1];int question=path.indexOf('?');if(question>=0)path=path.substring(0,question);
     if(path.equals("/distractor.m3u8")){distractorRequests.incrementAndGet();reply(s,404,"text/plain",new byte[0],0,head);return;}
     if(path.equals("/live.m3u8")){
-     int p=phase.get();playlists.incrementAndGet();if(p==2)manifestsAfterFault.incrementAndGet();
+     int p=phase.get();playlists.incrementAndGet();if(p==2&&manifestsAfterFault.incrementAndGet()==1)mark("Loopback served first refreshed manifest after HTTP404");
      reply(s,200,"application/vnd.apple.mpegurl",playlist(p),0,head);return;
     }
     if(path.matches("/segment-[0-9]{2}\\.ts")){
@@ -212,14 +268,14 @@ public final class LiveSegmentRecovery4367Instrumentation {
      if(idx<0||idx>=video.length){reply(s,404,"text/plain",new byte[0],0,head);return;}
      if(idx==10&&get&&phase.compareAndSet(1,2)){
       faults.incrementAndGet();mark("Local server deliberately returns one HTTP404 for segment-10.ts");
-      reply(s,404,"text/plain","One-shot synthetic outage".getBytes(StandardCharsets.US_ASCII),0,false);return;
+      reply(s,404,"text/plain","One-shot synthetic outage".getBytes(StandardCharsets.US_ASCII),0,false);mark("HTTP404 reply flushed");return;
      }
      int p=phase.get();
      if(idx>=(p==0?10:p==1?11:20)){reply(s,404,"text/plain",new byte[0],0,head);return;}
      int offset=0;if(range!=null&&range.matches("bytes=[0-9]+-")){
       long parsed=Long.parseLong(range.substring(6,range.length()-1));if(parsed>=video[idx].length){reply(s,416,"text/plain",new byte[0],0,head);return;}offset=(int)parsed;
      }
-     segments.incrementAndGet();if(p==2&&idx>=10)mediaAfterFault.incrementAndGet();
+     segments.incrementAndGet();if(p==2&&idx>=10&&mediaAfterFault.incrementAndGet()==1)mark("Loopback serving first successful post-fault segment "+idx);
      reply(s,offset==0?200:206,"video/mp2t",video[idx],offset,head);return;
     }
     reply(s,404,"text/plain",new byte[0],0,head);
