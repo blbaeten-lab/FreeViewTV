@@ -1,0 +1,68 @@
+{
+  "files": {
+    "archive_optimize.py": {
+      "before": "9b70f23addd0ac90ba746cf83d23be92420f896c2465fa3384e6c7aed0f4cccc",
+      "after": "feb9035ca6a97f4bccb673ff0fdc9759af64ed40c337c23c3daa4132314993c6"
+    },
+    "archive_encoder_policy.py": {
+      "before": null,
+      "after": "1b91a389ed3b36e9845c915cad67e3350e548572215b0e514a8a3ba123c6d04a"
+    },
+    "main10_archive_policy.py": {
+      "before": null,
+      "after": "1fef1fbc4bfe2aceb4e8bc356efcd2412fabaa37a3212cea573a5d908a6c9620"
+    },
+    "media_encoder.py": {
+      "before": "df37133b8d88f298276143c081831de4ca6e38616093269771f2b7dcc9732880",
+      "after": "adb5910a15caa9a5d0fa7dbe00b2cfdbcb4bccd8815253e55ea3e75c004bd86d"
+    },
+    "stage_media.py": {
+      "before": null,
+      "after": "b7edf666532515c099f9c950f06bcd8863a9dd6526011f2b8e0f63927f119a32"
+    },
+    "media_payload_gate.py": {
+      "before": null,
+      "after": "b668c035f15c18baf37974f04c26225ad22b7ca7da8b9a0cc0f53d5895371d54"
+    },
+    "archive_ui.py": {
+      "before": "fe7ef59af733280a70984a6328fdc55a9a17c4db8e5706ab728149dd7ee07c0d",
+      "after": "64e9e1a395eba37bfb734d0fce1889f4249c8e875bb52b2b9d70a8146e88b84f"
+    },
+    "generate_tutorials.py": {
+      "before": "9dd096fa7be7827990aa19e52330027919bfba214fa28184cc2155feff26edd1",
+      "after": "69166d6ebe9b8a700525c1e12ff03d57c216ea91fd8a6f17a1a8a6ba50f4ea30"
+    },
+    "requirements.txt": {
+      "before": "607728301ba77cd737df9799259a03cdd1924f95199db1693c89a3a6d465ae92",
+      "after": "1a9d16d2b452ccc2c503ba5522eafd0e058b35259b68bd5c84f545466e25140e"
+    },
+    "tests/test_optimize450.py": {
+      "before": "d2a93e4368512f0e4fbcd08330eebd2ef14449c8b9c323274c64174aeaf27ede",
+      "after": "65da3ef9e90b355f4d23202ec78cedf614b42adf6fbefd953fda992810f64e50"
+    },
+    "tests/test_optimize415.py": {
+      "before": "5e1ae6d495b17c6c0e1a73bec4380088b4b06cb49aaac75e4cec79986343cd77",
+      "after": "5e1ae6d495b17c6c0e1a73bec4380088b4b06cb49aaac75e4cec79986343cd77"
+    },
+    "tests/test_portable_encoder507.py": {
+      "before": null,
+      "after": "237b84cba6184b0dae03c7b96ca5a68cb5c7b0a9f960dce5013c16b806bcf197"
+    },
+    "tests/test_main10_archive508.py": {
+      "before": null,
+      "after": "220463a34635fdb1e480e13ebdaf306a661b2c9023a48ff8443939f122853e9b"
+    },
+    "tests/test_tutorial_bmp507.py": {
+      "before": null,
+      "after": "99fb6ac68e5899c1f2b863c39b58dfa61dbfd3ad269b1ef4e4bcfaa6c97eabf2"
+    },
+    "build_windows.py": {
+      "before": "465b3ddd23858cda818567afc622528c8a49857c0d8aeebaea43b19ebdd36e59",
+      "after": "6b728bd4d5419b948dbd2b32de50e51b9474937cfce1e1cc013861f1aa07f34b"
+    }
+  },
+  "native_fixtures_from_exact508_source_only": {
+    "tests/kvazaar-main10-fixture.hevc": "1db5ebdeb91050870062524eb89f202f82c03e591fdfd76646d09512679cdfdf",
+    "tests/main10-static-hdr-synthetic.mkv": "27719d1b7f1cb3e70d11ed79bd91f70fe6855e3c7921782599556418f5d838df"
+  }
+}
