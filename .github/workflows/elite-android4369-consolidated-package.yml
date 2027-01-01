@@ -252,17 +252,25 @@ jobs:
           patch("MainActivity.java",[
               ("final androidx.media3.common.Format failedFormat1209=e instanceof androidx.media3.exoplayer.ExoPlaybackException?((androidx.media3.exoplayer.ExoPlaybackException)e).rendererFormat:null;","final androidx.media3.common.Format reportedFormat4375=e instanceof androidx.media3.exoplayer.ExoPlaybackException?((androidx.media3.exoplayer.ExoPlaybackException)e).rendererFormat:null;final androidx.media3.common.Format failedFormat1209=reportedFormat4375!=null?reportedFormat4375:owner134.getVideoFormat();")
           ])
-          # A single filtered result is unambiguous; use the current result, not a stale adapter index.
+          # Explicit search-to-result handoff survives IME focus restoration and asynchronous list rendering.
           p=j/"MainActivity.java";src=p.read_text()
+          old=" void closeSearch462(boolean submit){if(!editingSearch462)return;String term=searchBox.getText().toString();"
+          assert src.count(old)==1
+          src=src.replace(old," String pendingLiveSearch4375=null; boolean consumeLiveSearchUp4375=false;\n"+old+"pendingLiveSearch4375=submit&&\"TV Guide\".equals(section)&&!term.trim().isEmpty()?CorePolicy460.query(term):null;")
           old=" @Override public boolean dispatchKeyEvent(KeyEvent e){"
           assert src.count(old)==1
           src=src.replace(old,old+"""
-            if(!homeOpen&&!full&&"TV Guide".equals(section)&&!editingSearch462&&!query.trim().isEmpty()&&visible.size()==1&&(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_CENTER||e.getKeyCode()==KeyEvent.KEYCODE_ENTER)){
-             View focus=getCurrentFocus();AbsListView target=liveGallery293()?library:list;
-             if(target!=null&&target.isShown()&&focus!=null&&(focus==target||target.hasFocus())){
-              if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0)play(visible.get(0));
-              return true;
-             }
+            int searchKey4375=e.getKeyCode();
+            boolean confirm4375=searchKey4375==KeyEvent.KEYCODE_DPAD_CENTER||searchKey4375==KeyEvent.KEYCODE_ENTER;
+            if(consumeLiveSearchUp4375&&confirm4375&&e.getAction()==KeyEvent.ACTION_UP){consumeLiveSearchUp4375=false;return true;}
+            if(pendingLiveSearch4375!=null){
+             boolean valid=!homeOpen&&!full&&!editingSearch462&&!multiGuide3625&&multiDialog==null&&(settingsPage==null||settingsPage.getVisibility()!=View.VISIBLE)&&"TV Guide".equals(section)&&pendingLiveSearch4375.equals(query);
+             if(!valid)pendingLiveSearch4375=null;
+             else if(e.getAction()==KeyEvent.ACTION_DOWN&&confirm4375&&visible.size()==1){
+              pendingLiveSearch4375=null;consumeLiveSearchUp4375=true;Channel chosen4375=visible.get(0);
+              android.util.Log.i("EliteProof","Filtered confirmation: "+chosen4375.name);
+              watchGuideChannel4064(chosen4375);return true;
+             }else if(e.getAction()==KeyEvent.ACTION_DOWN)pendingLiveSearch4375=null;
             }
           """)
           p.write_text(src)
@@ -586,6 +594,7 @@ jobs:
               waitFor("Single live search result",8000,()->query(()->activity.visible.size()==1&&activity.visible.get(0).name.equals("Cosmic Unique News")));
               cosmicScreenshot("03-live-search");
               key(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+              ui(()->mark("SEARCH_FOCUS before confirmation: "+activity.getCurrentFocus()+", editing="+activity.editingSearch462+", list selection="+activity.list.getSelectedItemPosition()));
               waitFor("Remote down preserves single live search",5000,()->query(()->"Cosmic Unique News".equals(activity.query)&&activity.visible.size()==1&&activity.visible.get(0).name.equals("Cosmic Unique News")&&!activity.editingSearch462));
               key(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
               waitFor("Remote selects searched live channel",10000,()->query(()->activity.current!=null&&activity.current.name.equals("Cosmic Unique News")&&activity.player!=null&&activity.player.isPlaying()));
