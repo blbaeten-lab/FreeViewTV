@@ -78,9 +78,9 @@ public final class MediaSearch4369Instrumentation {
   mark("Timed out waiting for "+phase+"; atomic errors="+errors.get()+", first frames="+frames.get());
   String detail="not initialized";
   if(activity!=null){AtomicReference<String> status=new AtomicReference<>();ui(()->{
-   status.set("player="+(engine!=null?engine.getPlaybackState():-1)+", playing="+(engine!=null&&engine.isPlaying())+
+   status.set("player="+(activity.player!=null?activity.player.getPlaybackState():-1)+", playing="+(activity.player!=null&&activity.player.isPlaying())+
      ", frames="+frames.get()+", errors="+errors.get()+", status="+activity.status.getText()+
-     ", pending="+activity.recoveryPending117+", recovery="+activity.lastInterruption111);
+     ", pending="+activity.recoveryPending117+", recovery="+activity.lastInterruption111+", section="+activity.section+", query="+activity.query+", field="+activity.searchBox.getText()+", results="+activity.visible.size()+", channels="+activity.channels.size()+", saved="+activity.saved58.size()+", names="+activity.visible.stream().map(c->c.name).collect(java.util.stream.Collectors.joining("|")));
   });detail=status.get();}
   fail("Timed out: "+phase+"; "+detail);
  }
@@ -129,7 +129,9 @@ public final class MediaSearch4369Instrumentation {
     activity.navBar.isShown()&&activity.library.isShown()&&activity.library.getCount()==count&&activity.visible.size()==count);
  }
  private void searchAndChoose(String section,String term,String expectedName,boolean submit) {
-  ui(()->{activity.openSection(section);activity.showSearch71();activity.searchBox.setText(term);if(submit)activity.closeSearch462(true);});
+  ui(()->activity.openSection(section));
+  waitFor(section+" initial local titles rendered",6000,()->query(()->activity.library.getCount()==3));
+  ui(()->{activity.showSearch71();activity.searchBox.setText(term);if(submit)activity.closeSearch462(true);});
   waitFor(section+" search filtered to two matching titles",10000,()->query(()->term.equals(activity.query)&&activity.library.getCount()==2&&activity.visible.get(0).name.startsWith(expectedName)));
   ui(()->{
    assertTrue(activity.library.isShown());assertTrue(activity.library.requestFocus());
@@ -172,17 +174,22 @@ public final class MediaSearch4369Instrumentation {
      activity.stopPlayback3328(false);activity.foreground110=true;
      activity.getPreferences(0).edit().putBoolean("autoTrailer3393",false).putBoolean("autoBuffer505",false).putBoolean("nativeDefault4237",false).apply();
      activity.saved58.clear();activity.channels.clear();
+     ArrayList<MainActivity.Channel> fixtureRows=new ArrayList<>();
      String url=hls.url();
-     activity.channels.add(fixture("Alpha Movie First",url+"?title=movie-first","Free Movies","vod"));
-     activity.channels.add(fixture("Alpha Movie Second",url+"?title=movie-second","Free Movies","vod"));
-     activity.channels.add(fixture("Unrelated Movie",url+"?title=movie-unrelated","Free Movies","vod"));
-     activity.channels.add(fixture("Alpha Series First S01E01",url+"?title=series-first1","Free Series","series"));
-     activity.channels.add(fixture("Alpha Series First S01E02",url+"?title=series-first2","Free Series","series"));
-     activity.channels.add(fixture("Alpha Series Second S01E01",url+"?title=series-second","Free Series","series"));
-     activity.channels.add(fixture("Unrelated Series S01E01",url+"?title=series-unrelated","Free Series","series"));
-     activity.indexLocal3334();
+     fixtureRows.add(fixture("Alpha Movie First",url+"?title=movie-first","Free Movies","vod"));
+     fixtureRows.add(fixture("Alpha Movie Second",url+"?title=movie-second","Free Movies","vod"));
+     fixtureRows.add(fixture("Unrelated Movie",url+"?title=movie-unrelated","Free Movies","vod"));
+     fixtureRows.add(fixture("Alpha Series First S01E01",url+"?title=series-first1","Free Series","series"));
+     fixtureRows.add(fixture("Alpha Series First S01E02",url+"?title=series-first2","Free Series","series"));
+     fixtureRows.add(fixture("Alpha Series Second S01E01",url+"?title=series-second","Free Series","series"));
+     fixtureRows.add(fixture("Unrelated Series S01E01",url+"?title=series-unrelated","Free Series","series"));
+     StringBuilder localPlaylist=new StringBuilder("#EXTM3U\n");
+     for(MainActivity.Channel row:fixtureRows)localPlaylist.append("#EXTINF:-1 group-title=\"").append(row.group).append("\",").append(row.name).append("\n").append(row.url).append("\n");
+     activity.storePlaylist58(url+"?playlist=synthetic","Local authorized synthetic fixture",localPlaylist.toString(),fixtureRows,null);
+     mark("Saved fixture entries="+activity.saved58.size()+", channel rows="+activity.channels.size());
     });
     // Real remote non-touch state. Search while typing first, just as Fire TV.
+    waitFor("Saved local fixture and index ready",6000,()->query(()->activity.saved58.size()==1&&activity.channels.size()==7&&activity.localMedia3334!=null));
     key(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
     searchAndChoose("Free Movies","Alpha Movie","Alpha Movie First",false);
     waitFor("Movie detail visible",6000,()->textPresent("Play movie"));
