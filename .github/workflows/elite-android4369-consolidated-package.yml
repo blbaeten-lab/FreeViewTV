@@ -124,7 +124,7 @@ jobs:
           part=part.replace(old,"final boolean wide=television()||getResources().getConfiguration().screenWidthDp>=600;")
           p.write_text(src[:start]+part+src[end:])
           patch("MainActivity.java",[
-              (" @Override public boolean dispatchKeyEvent(KeyEvent e){"," @Override public boolean dispatchKeyEvent(KeyEvent e){\n  if(!homeOpen&&!full&&\"TV Guide\".equals(section)&&editingSearch462&&searchBox!=null&&searchBox.hasFocus()&&e.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN&&!query.trim().isEmpty()&&!visible.isEmpty()){\n   if(e.getAction()==KeyEvent.ACTION_DOWN){\n    closeSearch462(true);\n    // Retain the active query and hand focus to the existing channel-list selection.\n    AbsListView target=liveGallery293()?library:list;if(target!=null&&target.isShown()){target.setSelection(0);target.requestFocus();}\n   }\n   return true;\n  }")])
+              (" @Override public boolean dispatchKeyEvent(KeyEvent e){"," @Override public boolean dispatchKeyEvent(KeyEvent e){\n  if(!homeOpen&&!full&&\"TV Guide\".equals(section)&&editingSearch462&&searchBox!=null&&searchBox.hasFocus()&&e.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN&&!query.trim().isEmpty()&&!visible.isEmpty()){\n   if(e.getAction()==KeyEvent.ACTION_DOWN){\n    closeSearch462(true);\n    // Retain the active query and hand focus to the existing channel-list selection.\n    AbsListView target=liveGallery293()?library:list;if(target!=null&&target.isShown()){target.requestFocus();target.setSelection(0);target.post(()->{if(!editingSearch462&&!query.trim().isEmpty()&&target.isShown()){target.requestFocus();target.setSelection(0);}});}\n   }\n   return true;\n  }")])
           patch("MainActivity.java",[
               ("boolean software=vod&&state.softwarePreferred(mime,secure,tunnel);","boolean software=state.softwarePreferred(mime,secure,tunnel);"),
               ("guard491.reset();if(media(target465)){if(failedFormat1209!=null&&attempt465==1)","guard491.reset();if(!media(target465)&&attempt465==1&&failedFormat1209!=null){format1209.preferSoftware(failedFormat1209.sampleMimeType,failedFormat1209.width,failedFormat1209.height);}if(media(target465)){if(failedFormat1209!=null&&attempt465==1)"),
@@ -252,6 +252,20 @@ jobs:
           patch("MainActivity.java",[
               ("final androidx.media3.common.Format failedFormat1209=e instanceof androidx.media3.exoplayer.ExoPlaybackException?((androidx.media3.exoplayer.ExoPlaybackException)e).rendererFormat:null;","final androidx.media3.common.Format reportedFormat4375=e instanceof androidx.media3.exoplayer.ExoPlaybackException?((androidx.media3.exoplayer.ExoPlaybackException)e).rendererFormat:null;final androidx.media3.common.Format failedFormat1209=reportedFormat4375!=null?reportedFormat4375:owner134.getVideoFormat();")
           ])
+          # A single filtered result is unambiguous; use the current result, not a stale adapter index.
+          p=j/"MainActivity.java";src=p.read_text()
+          old=" @Override public boolean dispatchKeyEvent(KeyEvent e){"
+          assert src.count(old)==1
+          src=src.replace(old,old+"""
+            if(!homeOpen&&!full&&"TV Guide".equals(section)&&!editingSearch462&&!query.trim().isEmpty()&&visible.size()==1&&(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_CENTER||e.getKeyCode()==KeyEvent.KEYCODE_ENTER)){
+             View focus=getCurrentFocus();AbsListView target=liveGallery293()?library:list;
+             if(target!=null&&target.isShown()&&focus!=null&&(focus==target||target.hasFocus())){
+              if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0)play(visible.get(0));
+              return true;
+             }
+            }
+          """)
+          p.write_text(src)
           # Design-only validation: unchanged version, no signing, no distribution.
           print("Cosmic palette, rounded focus cards and left preview applied")
           PY
