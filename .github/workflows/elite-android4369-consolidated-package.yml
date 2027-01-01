@@ -120,7 +120,7 @@ jobs:
           start=src.index(" void createHome(){");end=src.index(" void homeOffline4083()",start)
           old="final boolean wide=television()||getResources().getConfiguration().screenWidthDp>=720;"
           part=src[start:end];assert part.count(old)==1
-          part=part.replace(old,"final boolean wide=television()||getResources().getConfiguration().screenWidthDp>=720||(getResources().getDisplayMetrics().widthPixels>=getResources().getDisplayMetrics().heightPixels&&getResources().getConfiguration().screenWidthDp>=600);")
+          part=part.replace(old,"final boolean wide=television()||getResources().getConfiguration().screenWidthDp>=600;")
           p.write_text(src[:start]+part+src[end:])
           # Design-only validation: unchanged version, no signing, no distribution.
           print("Cosmic palette, rounded focus cards and left preview applied")
@@ -362,7 +362,7 @@ jobs:
              ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class);
              boolean succeeded=false;
              try{
-              scenario.onActivity(a->activity=a);
+              scenario.onActivity(a->{activity=a;mark("Initial activity configuration before any TV override: "+a.getResources().getConfiguration()+", display="+a.getResources().getDisplayMetrics());});
               ui(()->{
                Configuration tv=new Configuration(activity.getResources().getConfiguration());tv.uiMode=(tv.uiMode&~Configuration.UI_MODE_TYPE_MASK)|Configuration.UI_MODE_TYPE_TELEVISION;
                activity.getResources().updateConfiguration(tv,activity.getResources().getDisplayMetrics());assertTrue(activity.television());
@@ -388,7 +388,8 @@ jobs:
               waitFor("Home destination cards visible",6000,()->query(()->activity.tourHome3813!=null&&activity.tourHome3813.length>=3&&activity.tourHome3813[0].isShown()&&activity.tourHome3813[1].isShown()&&activity.tourHome3813[2].isShown()));
               // Emulator starts in touch mode; a genuine remote key must establish non-touch navigation.
               waitFor("Home window owns input focus",5000,()->query(()->activity.hasWindowFocus()));
-              ui(()->{mark("Home layout config: "+activity.getResources().getConfiguration()+", display="+activity.getResources().getDisplayMetrics());assertTrue("Cosmic TV cards must be in separate horizontal destination row",activity.tourHome3813[0].getParent()==activity.tourHome3813[1].getParent()&&activity.tourHome3813[0].getParent()!=activity.tourHome3813[3].getParent());});
+              cosmicScreenshot("01-home");
+              ui(()->{mark("Home layout config: "+activity.getResources().getConfiguration()+", display="+activity.getResources().getDisplayMetrics());for(int i=0;i<activity.tourHome3813.length;i++){View v=activity.tourHome3813[i];mark("Home card "+i+" parent="+v.getParent()+" width="+v.getWidth()+" height="+v.getHeight()+" focusable="+v.isFocusable());}assertTrue("Cosmic TV cards must be in separate horizontal destination row",activity.tourHome3813[0].getParent()==activity.tourHome3813[1].getParent()&&activity.tourHome3813[0].getParent()!=activity.tourHome3813[3].getParent());});
               key(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
               waitFor("Remote navigation exits touch mode",3000,()->query(()->!activity.getWindow().getDecorView().isInTouchMode()));
               ui(()->{
@@ -589,7 +590,9 @@ jobs:
            sleep 2
           done
           [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
-          adb shell wm size 1280x720;adb shell wm density 160;adb shell settings put system accelerometer_rotation 0;adb shell settings put system user_rotation 0;adb shell input keyevent 82
+          adb shell wm size 1920x1080;adb shell wm density 160;adb shell settings put system accelerometer_rotation 0;adb shell settings put system user_rotation 0;adb shell input keyevent 82
+          adb shell wm size | tee "$E/display-config.txt"
+          adb shell wm density | tee -a "$E/display-config.txt"
           # Strict fail-closed isolation before installing or launching app.
           adb root
           adb wait-for-device
