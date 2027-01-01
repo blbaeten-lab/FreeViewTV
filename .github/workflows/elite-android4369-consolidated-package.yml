@@ -379,12 +379,14 @@ jobs:
                fixtureRows.add(fixture("Alpha Series Second S01E01",url+"?title=series-second","Free Series","series"));
                fixtureRows.add(fixture("Unrelated Series S01E01",url+"?title=series-unrelated","Free Series","series"));
                StringBuilder localPlaylist=new StringBuilder("#EXTM3U\n");
+               fixtureRows.add(fixture("Cosmic Unique News",url+"?title=live-news","Local Live","live"));
+               fixtureRows.add(fixture("Cosmic Sports",url+"?title=live-sports","Local Live","live"));
                for(MainActivity.Channel row:fixtureRows)localPlaylist.append("#EXTINF:-1 group-title=\"").append(row.group).append("\",").append(row.name).append("\n").append(row.url).append("\n");
                activity.storePlaylist58(url+"?playlist=synthetic","Local authorized synthetic fixture",localPlaylist.toString(),fixtureRows,null);
                mark("Saved fixture entries="+activity.saved58.size()+", channel rows="+activity.channels.size());
               });
               // Real remote non-touch state. Search while typing first, just as Fire TV.
-              waitFor("Saved local fixture and index ready",6000,()->query(()->activity.saved58.size()==1&&activity.channels.size()==7&&activity.localMedia3334!=null));
+              waitFor("Saved local fixture and index ready",6000,()->query(()->activity.saved58.size()==1&&activity.channels.size()==9&&activity.localMedia3334!=null));
               waitFor("Home destination cards visible",6000,()->query(()->activity.tourHome3813!=null&&activity.tourHome3813.length>=3&&activity.tourHome3813[0].isShown()&&activity.tourHome3813[1].isShown()&&activity.tourHome3813[2].isShown()));
               // Emulator starts in touch mode; a genuine remote key must establish non-touch navigation.
               waitFor("Home window owns input focus",5000,()->query(()->activity.hasWindowFocus()));
@@ -414,6 +416,18 @@ jobs:
               clickText("Play movie");awaitPlayback("Alpha Movie First");
               backAndVerify("Free Movies","Alpha Movie");
               cosmicScreenshot("02-movies-search-return");
+              ui(()->activity.openSection("Live TV"));
+              waitFor("Live channel fixture visible",8000,()->query(()->activity.visible.stream().anyMatch(c->c.name.equals("Cosmic Unique News"))));
+              ui(()->{activity.showSearch71();activity.searchBox.setText("Cosmic Unique News");});
+              waitFor("Single live search result",8000,()->query(()->activity.visible.size()==1&&activity.visible.get(0).name.equals("Cosmic Unique News")));
+              cosmicScreenshot("03-live-search");
+              key(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+              waitFor("Remote down preserves single live search",5000,()->query(()->"Cosmic Unique News".equals(activity.query)&&activity.visible.size()==1&&activity.visible.get(0).name.equals("Cosmic Unique News")&&!activity.editingSearch462));
+              key(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+              waitFor("Remote selects searched live channel",10000,()->query(()->activity.current!=null&&activity.current.name.equals("Cosmic Unique News")&&activity.player!=null&&activity.player.isPlaying()));
+              assertTrue("Selected live channel retains search",query(()->"Cosmic Unique News".equals(activity.query)&&activity.visible.size()==1));
+              cosmicScreenshot("04-live-selected");
+              mark("PASS: remote selects single searched live channel without resetting guide");
               assertNull(hls.serverFailure.get());assertTrue(hls.segments.get()>0);
               succeeded=true;
              }catch(Exception|AssertionError e){mark("Test result exception: "+e);dumpRelevantThreads("test failed");throw e;}
@@ -571,7 +585,7 @@ jobs:
           EMU=$!
           LOGCAT_PID="" APP_LOG_PID=""
           cleanup(){
-           for name in 01-home 02-movies-search-return;do
+           for name in 01-home 02-movies-search-return 03-live-search 04-live-selected;do
             if timeout 10 adb exec-out run-as com.freeview.tv cat "files/cosmic-evidence/$name.png" >"$E/$name.png" 2>/dev/null;then
              python3 -c 'import sys;assert open(sys.argv[1],"rb").read(8)==bytes.fromhex("89504e470d0a1a0a")' "$E/$name.png" || rm -f "$E/$name.png"
             else rm -f "$E/$name.png";fi
@@ -621,12 +635,13 @@ jobs:
           ) >"$E/continuous-app-logcat.txt" 2>&1 & APP_LOG_PID=$!
           timeout 240 adb shell am instrument -w -r -e class com.freeview.tv.MediaSearch4369Instrumentation com.freeview.tv.test/androidx.test.runner.AndroidJUnitRunner | tee "$E/instrumentation.txt"
           grep -F 'OK (1 test)' "$E/instrumentation.txt"
-          for name in 01-home 02-movies-search-return;do
+          for name in 01-home 02-movies-search-return 03-live-search 04-live-selected;do
            adb exec-out run-as com.freeview.tv cat "files/cosmic-evidence/$name.png" >"$E/$name.png"
            python3 -c 'import sys;assert open(sys.argv[1],"rb").read(8)==bytes.fromhex("89504e470d0a1a0a")' "$E/$name.png"
           done
           adb logcat -d -s EliteProof:I >"$E/stage-proof.txt"
           grep -F 'PASS: one movie playback Back restored search results and released player' "$E/stage-proof.txt"
+          grep -F 'PASS: remote selects single searched live channel without resetting guide' "$E/stage-proof.txt"
           echo 'Evidence only: 4369 source plus candidate title-window correction, native Android emulator, single movie Back test; no provider or physical Fire TV claim.'
           
           RUN_DIAGNOSTIC
