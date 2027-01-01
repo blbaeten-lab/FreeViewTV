@@ -1,4 +1,4 @@
-name: Cosmic 4373 larger preview and live search validation
+name: Cosmic 4373 shared popup theme and guide validation
 on:
   push:
     branches: ['design/elite-cosmic-guide']
@@ -167,6 +167,40 @@ jobs:
           for n,line in enumerate(src.splitlines(),1):
               if re.search(r'new (?:AlertDialog\.Builder|ProgressDialog|Dialog|PopupWindow)\s*\(',line):
                   print("POPUP_SITE",n,line.strip()[:260])
+          # Shared theme for platform alert, progress and custom dialogs owned by MainActivity.
+          res=Path("app/src/main/res/values");res.mkdir(parents=True,exist_ok=True)
+          (res/"elite_dialog_4373.xml").write_text("""<resources>
+              <style name="EliteDialog4373" parent="android:style/Theme.Material.NoActionBar">
+                  <item name="android:windowIsFloating">true</item>
+                  <item name="android:windowBackground">@drawable/elite_dialog_panel_4373</item>
+                  <item name="android:backgroundDimEnabled">true</item>
+                  <item name="android:backgroundDimAmount">0.55</item>
+                  <item name="android:colorAccent">#A7BFD4</item>
+                  <item name="android:textColorPrimary">#EDF2F7</item>
+                  <item name="android:textColorSecondary">#C1CDDA</item>
+                  <item name="android:colorBackground">#152438</item>
+                  <item name="android:windowMinWidthMajor">48%</item>
+                  <item name="android:windowMinWidthMinor">82%</item>
+              </style>
+              <style name="EliteAlert4373" parent="android:style/Theme.Material.Dialog.Alert">
+                  <item name="android:windowBackground">@drawable/elite_dialog_panel_4373</item>
+                  <item name="android:colorAccent">#A7BFD4</item>
+                  <item name="android:textColorPrimary">#EDF2F7</item>
+                  <item name="android:textColorSecondary">#C1CDDA</item>
+                  <item name="android:colorBackground">#152438</item>
+                  <item name="android:backgroundDimAmount">0.55</item>
+              </style>
+          </resources>""")
+          draw=Path("app/src/main/res/drawable");draw.mkdir(parents=True,exist_ok=True)
+          (draw/"elite_dialog_panel_4373.xml").write_text("""<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><solid android:color="#152438"/><corners android:radius="14dp"/><stroke android:width="1dp" android:color="#34495E"/><padding android:left="12dp" android:top="10dp" android:right="12dp" android:bottom="10dp"/></shape>""")
+          p=j/"MainActivity.java";src=p.read_text()
+          for kind,theme in [("AlertDialog.Builder","EliteAlert4373"),("ProgressDialog","EliteAlert4373"),("Dialog","EliteDialog4373")]:
+              for context in ["this","MainActivity.this"]:
+                  old="new "+kind+"("+context+")"
+                  count=src.count(old)
+                  src=src.replace(old,"new "+kind+"("+context+",R.style."+theme+")")
+                  print("THEMED_POPUPS",kind,context,count)
+          p.write_text(src)
           # Design-only validation: unchanged version, no signing, no distribution.
           print("Cosmic palette, rounded focus cards and left preview applied")
           PY
