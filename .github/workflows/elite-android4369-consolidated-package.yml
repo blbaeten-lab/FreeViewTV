@@ -158,7 +158,7 @@ jobs:
           # Balance actual preview and description widths; enlarge readable guide rows.
           patch("MainActivity.java",[
               ("if(!pair&&cleanHorizon4190())return Math.max(rowHeight(32),2*font(12)+dp(5));","if(!pair&&cleanHorizon4190())return Math.max(rowHeight(46),2*font(14)+dp(8));"),
-              ("videoParams.width=PremiumStage3706.videoWidth(width,videoHeight,dp(6),dp(240));","int stageWidth=Math.max(dp(320),width);videoParams.width=Math.max(1,videoHeight*16/9);"),
+              ("videoParams.width=PremiumStage3706.videoWidth(width,videoHeight,dp(6),dp(240));","int stageWidth=Math.max(dp(320),width);int targetPreviewWidth=Math.min(stageWidth*52/100,Math.max(dp(180),videoHeight*16/9));videoParams.width=Math.max(1,targetPreviewWidth);videoParams.height=Math.max(1,targetPreviewWidth*9/16);"),
               ("infoPanel.setPadding(dp(12),dp(6),dp(12),dp(6));","infoPanel.setPadding(dp(20),dp(8),dp(18),dp(8));"),
           ])
           # Inventory legacy popup construction sites for the modernization pass.
@@ -518,6 +518,8 @@ jobs:
               waitFor("Selected channel enters fullscreen",5000,()->query(()->activity.full&&activity.current!=null&&activity.current.name.equals("Cosmic Unique News")));
               key(android.view.KeyEvent.KEYCODE_BACK);
               waitFor("Fullscreen Back restores single-channel guide",8000,()->query(()->!activity.full&&"TV Guide".equals(activity.section)&&"Cosmic Unique News".equals(activity.query)&&activity.visible.size()==1&&activity.current!=null&&activity.current.name.equals("Cosmic Unique News")));
+              cosmicScreenshot("05-live-guide-return");
+              ui(()->mark("GUIDE_GEOMETRY right="+activity.right.getWidth()+"x"+activity.right.getHeight()+" body="+activity.body.getWidth()+"x"+activity.body.getHeight()+" preview="+activity.view.getWidth()+"x"+activity.view.getHeight()+" info="+activity.infoPanel.getWidth()+"x"+activity.infoPanel.getHeight()));
               waitFor("Balanced guide preview and description geometry",5000,()->query(()->activity.right.getWidth()>0&&activity.view.getWidth()>0&&activity.infoPanel.getWidth()>=activity.right.getWidth()*0.35&&activity.view.getWidth()>=activity.right.getWidth()*0.32&&activity.view.getHeight()>=activity.body.getHeight()*0.24&&Math.abs(activity.view.getWidth()*9f/activity.view.getHeight()-16f)<0.3f));
               mark("PASS: actual preview height, width and 16:9 geometry verified");
               cosmicScreenshot("05-live-guide-return");
