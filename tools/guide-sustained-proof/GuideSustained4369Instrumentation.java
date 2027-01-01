@@ -161,6 +161,12 @@ public final class GuideSustained4369Instrumentation {
     assertEquals("No pre-playback player error",0,errors.get());
     assertTrue("Initial manifest served",hls.playlists.get()>0);
     assertTrue("Initial successful media served",hls.segments.get()>0);
+    // API-30 phone emulator starts touch-mode; establish the same D-pad navigation
+    // state as Fire TV before full screen. No synthetic selection mutation.
+    ui(()->{assertTrue(activity.list.requestFocus());mark("Before D-pad: touch="+activity.list.isInTouchMode()+", selection="+activity.list.getSelectedItemPosition());});
+    key(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+    waitFor("Remote non-touch mode and valid guide selection established before fullscreen",5000,()->query(()->!activity.list.isInTouchMode()&&activity.list.hasFocus()&&activity.list.getSelectedItemPosition()>=0));
+    ui(()->mark("Remote baseline: touch="+activity.list.isInTouchMode()+", selection="+activity.list.getSelectedItemPosition()));
     for(int cycle=1;cycle<=2;cycle++){
      final int n=cycle;
      long before=position(), beforeRendered=rendered();
@@ -181,13 +187,19 @@ public final class GuideSustained4369Instrumentation {
      key(android.view.KeyEvent.KEYCODE_BACK);
      waitFor("Back cycle "+cycle+" restores measured guide and preview",8000,()->query(()->!activity.full&&activity.side.isShown()&&activity.side.getHeight()>0&&activity.list.isShown()&&activity.guideHeader.isShown()&&activity.view.isShown()&&activity.visible.size()>=2&&activity.list.hasFocus()));
      assertSameActive();
+     ui(()->mark("After Back measured: touch="+activity.list.isInTouchMode()+", selection="+activity.list.getSelectedItemPosition()+", count="+activity.list.getCount()));
+     // Measured pane may precede ListView's asynchronous selection/layout.
+     // Wait for non-touch remote focus and its real selected row, no artificial selection.
+     waitFor("Back restores valid non-touch guide selection",4000,()->query(()->!activity.list.isInTouchMode()&&activity.list.hasFocus()&&activity.list.getSelectedItemPosition()>=0));
      AtomicInteger selection=new AtomicInteger();ui(()->selection.set(activity.list.getSelectedItemPosition()));
      assertTrue("Guide has a navigable selection",selection.get()>=0);
-     key(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
-     waitFor("Actual remote down moves guide selection",4000,()->query(()->activity.list.getSelectedItemPosition()!=selection.get()));
+     // If the playing row is last, move Up first and Down back instead.
+     boolean downFirst=query(()->selection.get()<activity.list.getCount()-1);
+     key(downFirst?android.view.KeyEvent.KEYCODE_DPAD_DOWN:android.view.KeyEvent.KEYCODE_DPAD_UP);
+     waitFor("Actual remote direction moves guide selection",4000,()->query(()->activity.list.getSelectedItemPosition()!=selection.get()));
      assertSameActive();
-     key(android.view.KeyEvent.KEYCODE_DPAD_UP);
-     waitFor("Actual remote up returns guide selection",4000,()->query(()->activity.list.getSelectedItemPosition()==selection.get()));
+     key(downFirst?android.view.KeyEvent.KEYCODE_DPAD_UP:android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+     waitFor("Actual reverse remote direction returns guide selection",4000,()->query(()->activity.list.getSelectedItemPosition()==selection.get()));
      assertSameActive();
      long resumed=position(), r=rendered();
      waitFor("Back cycle "+cycle+" same stream advances decoded video",5000,()->healthy()&&position()-resumed>=500&&rendered()>r);
