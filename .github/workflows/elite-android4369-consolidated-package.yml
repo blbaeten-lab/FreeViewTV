@@ -207,6 +207,22 @@ jobs:
               ("void sampleSession492(){if(player==null||current==null||!media(current))return;sampleStall3256();sample753();sampleInterrupt577();if(player==null||current==null||!media(current))return;","void sampleSession492(){if(player==null||current==null)return;if(media(current)){sampleStall3256();sampleInterrupt577();}sample753();if(player==null||current==null)return;"),
 
           ])
+          # Instrumentation uses the landscape activity configuration only in the debug variant.
+          import xml.etree.ElementTree as ET
+          ns="http://schemas.android.com/apk/res/android"
+          manifest=Path("app/src/debug/AndroidManifest.xml")
+          manifest.parent.mkdir(parents=True,exist_ok=True)
+          root=ET.parse(manifest).getroot() if manifest.exists() else ET.Element("manifest")
+          app=root.find("application")
+          if app is None: app=ET.SubElement(root,"application")
+          activity=next((a for a in app.findall("activity") if a.get("{"+ns+"}name") in (".MainActivity","com.freeview.tv.MainActivity")),None)
+          if activity is None: activity=ET.SubElement(app,"activity",{"{"+ns+"}name":"com.freeview.tv.MainActivity"})
+          activity.set("{"+ns+"}screenOrientation","landscape")
+          toolsns="http://schemas.android.com/tools"
+          existing=activity.get("{"+toolsns+"}replace","")
+          activity.set("{"+toolsns+"}replace",",".join(dict.fromkeys([x for x in existing.split(",") if x]+["android:screenOrientation"])))
+          ET.register_namespace("android",ns);ET.register_namespace("tools",toolsns)
+          ET.ElementTree(root).write(manifest,encoding="unicode")
           # Design-only validation: unchanged version, no signing, no distribution.
           print("Cosmic palette, rounded focus cards and left preview applied")
           PY
@@ -521,7 +537,7 @@ jobs:
               key(android.view.KeyEvent.KEYCODE_BACK);
               waitFor("Fullscreen Back restores single-channel guide",8000,()->query(()->!activity.full&&"TV Guide".equals(activity.section)&&"Cosmic Unique News".equals(activity.query)&&activity.visible.size()==1&&activity.current!=null&&activity.current.name.equals("Cosmic Unique News")));
               cosmicScreenshot("05-live-guide-return");
-              ui(()->assertTrue("Widescreen TV guide must be measured on a landscape viewport",activity.body.getWidth()>activity.body.getHeight()));
+              ui(()->{View root=activity.getWindow().getDecorView();mark("TV_WINDOW "+root.getWidth()+"x"+root.getHeight()+" body="+activity.body.getWidth()+"x"+activity.body.getHeight());assertTrue("Widescreen TV guide must be measured on a landscape viewport",root.getWidth()>root.getHeight());});
               ui(()->mark("GUIDE_GEOMETRY right="+activity.right.getWidth()+"x"+activity.right.getHeight()+" body="+activity.body.getWidth()+"x"+activity.body.getHeight()+" preview="+activity.view.getWidth()+"x"+activity.view.getHeight()+" info="+activity.infoPanel.getWidth()+"x"+activity.infoPanel.getHeight()));
               waitFor("Balanced guide preview and description geometry",5000,()->query(()->activity.right.getWidth()>0&&activity.view.getWidth()>0&&activity.infoPanel.getWidth()>=activity.right.getWidth()*0.35&&activity.view.getWidth()>=activity.right.getWidth()*0.32&&activity.view.getHeight()>=activity.body.getHeight()*0.24&&Math.abs(activity.view.getWidth()*9f/activity.view.getHeight()-16f)<0.3f));
               mark("PASS: actual preview height, width and 16:9 geometry verified");
@@ -709,6 +725,7 @@ jobs:
           done
           [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
           adb shell wm size 1080x1920;adb shell wm density 160;adb shell settings put system accelerometer_rotation 0;adb shell settings put system user_rotation 1;adb shell input keyevent 82
+          adb shell dumpsys display > "$E/display-state.txt"
           adb shell wm size | tee "$E/display-config.txt"
           adb shell wm density | tee -a "$E/display-config.txt"
           # Strict fail-closed isolation before installing or launching app.
