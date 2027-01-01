@@ -1,0 +1,85 @@
+name: Windows 510 stable-compatible private candidate validation
+on:
+  push:
+    branches: ['dot/elite-windows510-stable-credits-validation-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: EliteVision-505-Windows-validation-only
+          run-id: 52987979335
+          repository: blbaeten-lab/FreeViewTV
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/base
+      - name: Verify exact stable 505 source, assemble candidate, install dependencies
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          gh run view 52987979335 --repo blbaeten-lab/FreeViewTV --json headSha,status,conclusion | python -c 'import json,sys;assert json.load(sys.stdin)=={"headSha":"57c786491737937d53b806323c4917d6a0a69990","status":"completed","conclusion":"success"}'
+          if ($LASTEXITCODE -ne 0) { throw 'Original native validation gate changed' }
+          $Files=@(Get-ChildItem "$env:RUNNER_TEMP/base" -Filter 'EliteVision-505-Windows-Project.zip' -File -Recurse)
+          if ($Files.Count -ne 1) { throw 'Expected one exact 505 source archive' }
+          python tools/windows510-stable-credits/assemble.py $Files[0].FullName "$env:RUNNER_TEMP/elite-win" "$env:RUNNER_TEMP/EliteVision-510-Windows-Project.zip"
+          if ($LASTEXITCODE -ne 0) { throw 'Source assembly failed' }
+          Set-Location "$env:RUNNER_TEMP/elite-win"
+          python -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency install failed' }
+      - name: Verify actual stable-compatible movie-credit interface
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          Set-Location "$env:RUNNER_TEMP/elite-win"
+          $env:PYTHONPATH="$env:RUNNER_TEMP/elite-win"
+          $env:QT_QPA_PLATFORM='offscreen'
+          python tests/credits_ui_probe509.py 2>&1 | Tee-Object "$env:RUNNER_TEMP/credits-ui-510.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Actual native Windows credits UI failed' }
+          if (!(Select-String -LiteralPath "$env:RUNNER_TEMP/credits-ui-510.log" -SimpleMatch 'PASS actual catalog and modal display, no cross-title credits' -Quiet)) { throw 'Native movie-credit evidence missing' }
+      - name: Validate tests, tutorial generation, native package and source/packaged smoke
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:PYTHONUTF8='1'
+          Set-Location "$env:RUNNER_TEMP/elite-win"
+          python build_windows.py
+          if ($LASTEXITCODE -ne 0) {
+            Get-ChildItem build-checks -Recurse -File -Filter '*.log' | Sort-Object LastWriteTime -Descending | Select-Object -First 3 | ForEach-Object {
+              Write-Host ("Validation log: " + $_.Name); Get-Content -LiteralPath $_.FullName -Tail 80
+            }
+            throw 'Windows build failed'
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EliteVision-510-Windows-validation-only
+          path: |
+            ${{ runner.temp }}/EliteVision-510-Windows-Project.zip
+            ${{ runner.temp }}/elite-win/release/*/EliteVision-510-Windows-x64.zip
+            ${{ runner.temp }}/elite-win/release/*/EliteVision-510-Windows-x64.zip.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: EliteVision-510-Windows-validation-evidence
+          path: |
+            ${{ runner.temp }}/credits-ui-510.log
+            ${{ runner.temp }}/elite-win/build-checks/**/logs/*
+            ${{ runner.temp }}/elite-win/build-checks/**/source-visuals/*
+            ${{ runner.temp }}/elite-win/build-checks/**/packaged-visuals/*
+          if-no-files-found: ignore

@@ -1,0 +1,34 @@
+{
+  "Build-And-Publish.cmd": {
+    "before": "f92c5a9242f4e2ca74e228c2446a43a5cd2f3bff44ed63c291617b4847e9a799",
+    "after": "8e2be4f826f9d3d1e9441de2b156c08ea9bc10411d0d9fb090091294caddfffe"
+  },
+  "Install.ps1": {
+    "before": "7dfdffcbe152e6646fb1271200fa0cfe0bef3de2a048dd7121044fd91d526a37",
+    "after": "0c9372cfbb47acf8b742e4fcf36addc57e010b21cf7f2b7eb9870c022dbee446"
+  },
+  "Uninstall.ps1": {
+    "before": "da5d18c5dd59283e48fbb5d4475dc86e816ae6b7fd2fde7d09311521394feeb7",
+    "after": "a5ed070fb7897c487c0f0d3c8b89960898180eb08499fa3d7db3b27412cc596c"
+  },
+  "core.py": {
+    "before": "8b21ce87a346a8be599e0a0be7cfb42ced70d13312ead5144489381bac687908",
+    "after": "1453eadca667bbab2727e48013df613b30d8bbb5a16c7043d1398215541b67a1"
+  },
+  "tests/credits_ui_probe509.py": {
+    "before": null,
+    "after": "9682b8766c18d2cb48c81a02e7e729b3c8ca80eba3a1215a9fc77c9bf2553adf"
+  },
+  "tests/test_movie_credits509.py": {
+    "before": null,
+    "after": "991b28bb510df8efd6de90273f1eabfd31457c0cb3a765a6593b1134ad8f719b"
+  },
+  "tests/test_release_candidate441.py": {
+    "before": "a73481d3d0cfc3c22c015146c979fb4201326819f2e75099fce09689bdec4ee0",
+    "after": "3121d6c5ca81f6993217bd779bf210b8c5bce097cee6859a732f757ae49d3b1c"
+  },
+  "update_policy.py": {
+    "before": "f5c202972c3db4f4fed105e5e23f03fd7495dc68847777a4ab6f23b39f46ce52",
+    "after": "f1072de6f402fd72ca6a0cd93fc1088f35e86ca4a6df8aa8c1f1d284922f6f4d"
+  }
+}
