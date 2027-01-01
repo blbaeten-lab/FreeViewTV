@@ -603,7 +603,12 @@ jobs:
           s=s.replace(old,old+"\n    androidTestImplementation 'androidx.test:core:1.6.1'\n    androidTestImplementation 'androidx.test:runner:1.6.2'\n    androidTestImplementation 'androidx.test.ext:junit:1.2.1'")
           p.write_text(s)
           PYTEST
-          gradle -p "$SOURCE" :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace --console=plain 2>&1 | tee "$E/debug-compile.txt"
+          if ! gradle -p "$SOURCE" :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace --console=plain 2>&1 | tee "$E/debug-compile.txt"; then
+            if ! grep -Eq 'Could not (find|resolve|GET|HEAD)|Read timed out|Connection timed out' "$E/debug-compile.txt"; then exit 1; fi
+            echo 'Retrying dependency resolution with refreshed metadata'
+            sleep 10
+            gradle -p "$SOURCE" :app:assembleDebug :app:assembleDebugAndroidTest --refresh-dependencies --stacktrace --console=plain 2>&1 | tee "$E/debug-compile-retry.txt"
+          fi
       - name: Run native movie search and Back regression on Cosmic design
         run: |
           cat >"$RUNNER_TEMP/run-back-diagnostic.sh" <<'RUN_DIAGNOSTIC'
