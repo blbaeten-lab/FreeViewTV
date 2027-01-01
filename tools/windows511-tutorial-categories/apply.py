@@ -1,0 +1,21 @@
+"""Apply only exact Windows511 tutorial category UI/catalog parity; no release."""
+from pathlib import Path
+import hashlib,sys,ast
+root=Path(sys.argv[1])
+sha=lambda b:hashlib.sha256(b).hexdigest()
+p=root/'main.py';b=p.read_bytes()
+assert sha(b)=='a8756f2afb4208b7b5a6dd0acba3d0844740d446f8340f66a685e8b0b719fe55'
+s=b.decode().replace('\r\n','\n')
+for old,new in [["        from tutorial_catalog import available,LESSONS","        from tutorial_catalog import available,TUTORIAL_CATEGORIES,category_lessons"],["        layout=QHBoxLayout(d);rail=QListWidget();rail.setObjectName('categoryRail');rail.setFixedWidth(260);layout.addWidget(rail)\n        lessons=available(asset('tutorials'))\n        for label,file in lessons:rail.addItem(label)\n","        layout=QHBoxLayout(d);sidebar=QWidget();sidebar.setFixedWidth(260);side=QVBoxLayout(sidebar);side.setContentsMargins(0,0,0,0);layout.addWidget(sidebar)\n        categories=QListWidget();categories.setObjectName('tutorialCategories511');categories.setAccessibleName('Tutorial categories');side.addWidget(categories,1)\n        rail=QListWidget();rail.setObjectName('categoryRail');rail.setAccessibleName('Tutorial lessons');side.addWidget(rail,2)\n        all_lessons=available(asset('tutorials'));lessons=[]\n        for name in TUTORIAL_CATEGORIES:categories.addItem(name)\n"],["                heading.setText('Windows tutorials');status.setText('Windows tutorial recordings are missing from this package. Rebuild the tutorial assets before distributing.')\n        rail.currentRowChanged.connect(choose)\n        if lessons:rail.setCurrentRow(0)\n        else:choose(-1)\n","                heading.setText('Windows tutorials');status.setText('No Windows tutorial recordings are available in this category.' if all_lessons else 'Windows tutorial recordings are missing from this package. Rebuild the tutorial assets before distributing.')\n        def choose_category(index):\n            nonlocal lessons\n            previous=lessons[rail.currentRow()][1] if 0<=rail.currentRow()<len(lessons) else None\n            lessons=category_lessons(TUTORIAL_CATEGORIES[index],all_lessons) if 0<=index<len(TUTORIAL_CATEGORIES) else []\n            with QSignalBlocker(rail):\n                rail.clear()\n                for label,file in lessons:rail.addItem(label)\n                selected=next((i for i,(_,file) in enumerate(lessons) if file==previous),0 if lessons else -1)\n                rail.setCurrentRow(selected)\n            if not (selected>=0 and previous==lessons[selected][1]):choose(selected)\n        rail.currentRowChanged.connect(choose)\n        categories.currentRowChanged.connect(choose_category)\n        categories.setCurrentRow(0)\n"]]:
+    assert s.count(old)==1,old
+    s=s.replace(old,new)
+ast.parse(s)
+after=s.replace('\n','\r\n').encode()
+assert sha(after)=='86a5441d2db82dac6127ab6fe40c061d210441bab2a192a7b6f14c88d141f18b'
+q=root/'tutorial_catalog.py';c=q.read_bytes()
+assert sha(c)=='d286d259673ba3484b100316f01c5749dd67a54d011d7810f9058029d1a72218'
+new=c+"\n# Same category labels/order as the Android Learning Center; Windows recordings\n# retain their own exact titles and files rather than pretending to be Firestick videos.\nTUTORIAL_CATEGORIES=('All tutorials','Home','Live TV','Movies','TV Series','Playlists','Settings & help')\n_CATEGORY_FILES={\n    'Home':('win_home.mp4','win_update.mp4'),\n    'Live TV':('win_live.mp4','win_record.mp4','win_schedule.mp4'),\n    'Movies':('win_watch_movies.mp4','win_movies.mp4','win_offline.mp4'),\n    'TV Series':('win_watch_series.mp4','win_series.mp4','win_offline.mp4'),\n    'Playlists':('win_playlists.mp4',),\n    'Settings & help':('win_settings.mp4','win_update.mp4','win_offline.mp4','win_playlists.mp4'),\n}\ndef category_lessons(category,lessons):\n    if category=='All tutorials':return list(lessons)\n    files=_CATEGORY_FILES.get(category,())\n    return [(title,file) for title,file in lessons if file in files]\n".encode()
+assert sha(new)=='a48cffc75f65ef918109769476b55cf74b53b7663d9c16a15931948341b84336'
+ast.parse(new)
+p.write_bytes(after);q.write_bytes(new)
+print('Exact tutorial-only change applied; all 12 original video titles/files and Home preserved.')
