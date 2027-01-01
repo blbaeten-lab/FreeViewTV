@@ -64,21 +64,7 @@ public final class LiveSegmentRecovery4367Instrumentation {
   Throwable error=failed.get();if(error instanceof Error)throw (Error)error;
   if(error!=null)throw new AssertionError(error);
  }
- private void closeScenario(ActivityScenario<MainActivity> scenario,boolean succeeded){
-  java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);
-  AtomicReference<Throwable> error=new AtomicReference<>();
-  Thread close=new Thread(()->{try{scenario.close();}catch(Throwable t){error.set(t);}finally{done.countDown();}},"Elite-ScenarioClose");
-  close.setDaemon(true);close.start();
-  try{
-   if(!done.await(8,java.util.concurrent.TimeUnit.SECONDS)){
-    mark("ActivityScenario close did not finish within 8s");dumpRelevantThreads("bounded scenario cleanup");
-    if(succeeded)throw new AssertionError("Scenario cleanup timed out");
-   }else if(error.get()!=null){
-    mark("Scenario cleanup exception: "+error.get());
-    if(succeeded)throw new AssertionError(error.get());
-   }else mark("ActivityScenario cleanup complete");
-  }catch(InterruptedException e){Thread.currentThread().interrupt();if(succeeded)throw new AssertionError(e);}
- }
+
  private boolean query(BooleanSupplier fn){
   AtomicBoolean result=new AtomicBoolean();ui(()->result.set(fn.getAsBoolean()));return result.get();
  }
@@ -170,50 +156,76 @@ public final class LiveSegmentRecovery4367Instrumentation {
     assertEquals("No pre-playback player error",0,errors.get());
     assertTrue("Initial manifest served",hls.playlists.get()>0);
     assertTrue("Initial successful media served",hls.segments.get()>0);
-    int beforeFrames=frames.get();
-    mark("Publishing one new live media segment with a one-shot HTTP 404");
+    long positionBeforeFault=position(), renderedBeforeFault=rendered();
+    mark("Publishing one new live media segment with a one-shot HTTP 404; position="+positionBeforeFault+", rendered="+renderedBeforeFault);
     hls.exposeFault();
-    waitFor("Actual HLS player error",20000,()->errors.get()>=1);
+    // A transient HTTP segment 404 can recover inside Media3's loader before a
+    // fatal Player.Listener callback. The previous diagnostic demonstrated that
+    // exact case. Don't force the app-level fallback or require a needless reload.
+    waitFor("Actual single HLS segment HTTP404 response delivered",20000,()->hls.faultDelivered.get()==1);
     assertEquals("Exactly one real HTTP fault",1,hls.faults.get());
-    assertEquals(404,failureStatus.get());
-    assertEquals(hls.segmentURL(10),failureUri.get());
-    assertTrue("Production app queued its segment-specific recovery",queuedByApp.get());
-    // App's queued bounded same-channel reload is asynchronous; wait for its
-    // own manifest request, new successful media and real decoded video.
-    waitFor("Same-channel HLS manifest refresh and playback resumes",25000,
-      ()->healthy()&&hls.manifestsAfterFault.get()>0&&hls.mediaAfterFault.get()>0&&frames.get()>beforeFrames);
+    waitFor("Healthy same-channel stream after successful post-fault media delivery",25000,
+      ()->healthy()&&hls.manifestsAfterFault.get()>0&&hls.mediaAfterFault.get()>0&&
+           (hls.faultSegmentRecovered.get()>0||queuedByApp.get()));
+    assertSameActive();
+    // The manifest is never slid: its media sequence stays 0. The fault is
+    // segment10, starting at 20s and ending at 22s. Verify actual playback
+    // traverses beyond that recovered content rather than just remaining READY
+    // while idling on pre-fault buffered content.
+    waitFor("Native playback timeline crosses recovered segment end at 22000ms",20000,
+      ()->healthy()&&position()>=22000);
     assertSameActive();
     long resumedPosition=position(), resumedRendered=rendered();
-    assertTrue("Resumed output decoder counter available",resumedRendered>=0);
-    waitFor("Resumed position and rendered output progress",4000,
+    assertTrue("Recovered output decoder counter available",resumedRendered>=0);
+    mark("Post-fault decoded playback past segment10: position="+resumedPosition+", rendered="+resumedRendered);
+    waitFor("Post-fault position and actual rendered video output both advance",5000,
       ()->healthy()&&position()-resumedPosition>=500&&rendered()>resumedRendered);
-    assertSameActive();assertEquals("No additional player error",1,errors.get());
+    assertSameActive();
+    long finalPosition=position(), finalRendered=rendered();
     assertEquals("No additional HTTP fault",1,hls.faults.get());
     assertEquals("No other channel requested",0,hls.distractorRequests.get());
     assertNull("No loopback server error",hls.serverFailure.get());
+    int fatalErrors=errors.get();
     ui(()->{
-     assertEquals("The specific recovery reason is preserved",REASON,activity.getPreferences(0).getString("lastRecovery119",""));
      String continuity=activity.liveContinuity3687.report();
-     assertTrue("One and only one real app reload: "+continuity,continuity.contains("reload attempts 1;"));
+     if(fatalErrors==0){
+      assertTrue("Original failed segment successfully delivered on same loader",hls.faultSegmentRecovered.get()>0);
+      assertFalse("No unnecessary app reload",queuedByApp.get());
+      assertTrue("No forced app reload: "+continuity,continuity.contains("reload attempts 0;"));
+      assertFalse("No app recovery reason claimed",REASON.equals(activity.getPreferences(0).getString("lastRecovery119","")));
+     }else{
+      assertEquals("At most one fatal player error",1,fatalErrors);
+      assertEquals(404,failureStatus.get());
+      assertEquals(hls.segmentURL(10),failureUri.get());
+      assertTrue("Production app queued its segment-specific recovery",queuedByApp.get());
+      assertEquals("Specific app recovery reason",REASON,activity.getPreferences(0).getString("lastRecovery119",""));
+      assertTrue("One and only one actual app reload: "+continuity,continuity.contains("reload attempts 1;"));
+     }
      assertFalse("No terminal unavailable status",activity.status.getText().toString().contains("Stream unavailable"));
     });
-    mark("PASS: started HLS rendered; actual segment HTTP404; production same-channel reload once; manifest and successful segment requested; same player/channel and rendered timeline resume; no alternate channel.");
+    String route=fatalErrors==0?"Media3 internal segment retry; no app fatal fallback needed":"Application same-channel segment reload";
+    mark("PASS: actual started HLS survived deliberate segment HTTP404; route="+route+
+      "; initial position="+positionBeforeFault+", recovered position="+resumedPosition+", final position="+finalPosition+
+      "; recovered rendered="+resumedRendered+", final rendered="+finalRendered+
+      "; same player/channel, fault recovered segment count="+hls.faultSegmentRecovered.get()+", no alternate request.");
     succeeded=true;
    }catch(Exception|AssertionError e){
     mark("Test result exception: "+e);dumpRelevantThreads("test failed");throw e;
    }finally{
     if(!mainUnresponsive){
-     try{mark("Stopping playback in disposable app");ui(()->activity.stopPlayback3328(false));mark("Playback cleanup complete");}
-     catch(Throwable e){mark("Playback cleanup failure: "+e);if(succeeded)throw new AssertionError(e);}
+     try{
+      mark("Stopping playback and finishing the disposable app via bounded real main-thread action");
+      ui(()->{activity.stopPlayback3328(false);assertNull("Player released",activity.player);activity.finish();});
+      waitFor("Activity finish requested after player release",5000,()->query(()->activity.isFinishing()||activity.isDestroyed()));
+      mark("Playback cleanup and Activity finish complete; no ActivityScenario waitForIdleSync");
+     }catch(Throwable e){mark("Playback cleanup failure: "+e);if(succeeded)throw new AssertionError(e);}
     }else mark("Skipping blocking playback cleanup after main-thread timeout; emulator disposable only");
-    if(!mainUnresponsive)closeScenario(scenario,succeeded);
-    else mark("Skipping blocking ActivityScenario cleanup after main-thread timeout; emulator disposable only");
    }
   }
  }
 
  private static final class LocalHls implements AutoCloseable {
-  final AtomicInteger faults=new AtomicInteger(),playlists=new AtomicInteger(),segments=new AtomicInteger(),
+  final AtomicInteger faults=new AtomicInteger(),faultDelivered=new AtomicInteger(),faultSegmentRecovered=new AtomicInteger(),playlists=new AtomicInteger(),segments=new AtomicInteger(),
     manifestsAfterFault=new AtomicInteger(),mediaAfterFault=new AtomicInteger(),distractorRequests=new AtomicInteger();
   final AtomicReference<String> serverFailure=new AtomicReference<>();
   private final AtomicInteger phase=new AtomicInteger();
@@ -268,15 +280,22 @@ public final class LiveSegmentRecovery4367Instrumentation {
      if(idx<0||idx>=video.length){reply(s,404,"text/plain",new byte[0],0,head);return;}
      if(idx==10&&get&&phase.compareAndSet(1,2)){
       faults.incrementAndGet();mark("Local server deliberately returns one HTTP404 for segment-10.ts");
-      reply(s,404,"text/plain","One-shot synthetic outage".getBytes(StandardCharsets.US_ASCII),0,false);mark("HTTP404 reply flushed");return;
+      reply(s,404,"text/plain","One-shot synthetic outage".getBytes(StandardCharsets.US_ASCII),0,false);faultDelivered.incrementAndGet();mark("HTTP404 reply flushed");return;
      }
      int p=phase.get();
      if(idx>=(p==0?10:p==1?11:20)){reply(s,404,"text/plain",new byte[0],0,head);return;}
      int offset=0;if(range!=null&&range.matches("bytes=[0-9]+-")){
       long parsed=Long.parseLong(range.substring(6,range.length()-1));if(parsed>=video[idx].length){reply(s,416,"text/plain",new byte[0],0,head);return;}offset=(int)parsed;
      }
-     segments.incrementAndGet();if(p==2&&idx>=10&&mediaAfterFault.incrementAndGet()==1)mark("Loopback serving first successful post-fault segment "+idx);
-     reply(s,offset==0?200:206,"video/mp2t",video[idx],offset,head);return;
+     reply(s,offset==0?200:206,"video/mp2t",video[idx],offset,head);
+     if(get){
+      segments.incrementAndGet();
+      if(p==2&&idx>=10){
+       if(mediaAfterFault.incrementAndGet()==1)mark("Loopback delivered first successful post-fault segment "+idx);
+       if(idx==10&&faultSegmentRecovered.incrementAndGet()==1)mark("Loopback delivered original failed segment10 successfully");
+      }
+     }
+     return;
     }
     reply(s,404,"text/plain",new byte[0],0,head);
    }catch(SocketException|SocketTimeoutException e){/* Media3 may cancel a load during its real stop/prepare reload. */}

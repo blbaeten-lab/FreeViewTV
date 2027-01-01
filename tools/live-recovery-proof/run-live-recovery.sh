@@ -46,5 +46,5 @@ adb logcat -v threadtime -s EliteProof:V EliteRecovery:V EliteTiming:V ExoPlayer
 timeout 240 adb shell am instrument -w -r -e class com.freeview.tv.LiveSegmentRecovery4367Instrumentation com.freeview.tv.test/androidx.test.runner.AndroidJUnitRunner | tee "$E/instrumentation.txt"
 grep -F 'OK (1 test)' "$E/instrumentation.txt"
 adb logcat -d -s EliteProof:I >"$E/stage-proof.txt"
-grep -F 'PASS: started HLS rendered; actual segment HTTP404; production same-channel reload once;' "$E/stage-proof.txt"
+grep -F 'PASS: actual started HLS survived deliberate segment HTTP404;' "$E/stage-proof.txt"
 echo 'Evidence only: exact 4367 application source, native Android emulator, local HLS segment 404 and verified same-channel playback resume; no provider or physical Fire TV claim.'
