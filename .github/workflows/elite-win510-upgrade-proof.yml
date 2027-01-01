@@ -1,0 +1,57 @@
+name: Exact stable-compatible Windows 505 to 510 upgrade verification
+on:
+  push:
+    branches: ['dot/elite-windows510-upgrade-proof-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 24
+    env:
+      PYTHONUTF8: '1'
+      EXPECTED_SOURCE_SHA: c3bf86d0d1599988d00205081cde4845472f9985fb373055efcde43981b81957
+      EXPECTED_RUNTIME_SHA: fb2ee13b2f7c0021eac100f8f3c21b5b68dee83d2a7bca60391f6048178058b9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: EliteVision-510-Windows-validation-only
+          run-id: 53063363696
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+          path: ${{ runner.temp }}/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: EliteVision-505-Windows-validation-only
+          run-id: 52987979335
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+          path: ${{ runner.temp }}/stable-source
+      - name: Verify exact package run, install baseline and private candidate
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          gh run view 53063363696 --repo blbaeten-lab/FreeViewTV --json headSha,status,conclusion | python -c 'import json,sys;assert json.load(sys.stdin)=={"headSha":"c9b708ca1ff739856f1baa2cf8347d932c531cfa","status":"completed","conclusion":"success"}'
+          if ($LASTEXITCODE -ne 0) { throw 'Native candidate validation gate changed' }
+          python -m pip install PySide6==6.8.3
+          if ($LASTEXITCODE -ne 0) { throw 'Qt test dependency installation failed' }
+          & ./tools/verify-upgrade.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: EliteVision-510-upgrade-evidence
+          path: |
+            ${{ runner.temp }}/upgrade-proof.txt
+            ${{ runner.temp }}/installed-smoke.log
+            ${{ runner.temp }}/installed-visuals/*
+          if-no-files-found: ignore
