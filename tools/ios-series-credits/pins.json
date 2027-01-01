@@ -1,0 +1,21 @@
+{
+  "commit": "46c4b7b87879e9ce3e6473483a852fa8c37e8f8d",
+  "run": 53065932107,
+  "sourceSHA": "f509676176a210160d391cd5eec3277eb4a685e9b7d17d3d7bf41f807c50f280",
+  "baseline": {
+    "FreeViewElite/Web/app268.js": "c1b61a28822f63a68c94138cc3b12ba2ff85c652ad1699ddd35fd7095d30597a",
+    "FreeViewElite/Web/index.html": "0ddf56c34a5064f779652995f1b5491217486a887dcf0bfdf912f85d58a67377",
+    "FreeViewElite/Web/style.css": "785301d7f77ddad9cba269589d31d31ad470ccc6fe8d6af001f80acbb1c8064c"
+  },
+  "overlay": {
+    "FreeViewElite/Web/app268.js": "f874603bf88e9957dc09d832432e331c09d482169f437cbc9d3332aa0ef52e4a",
+    "FreeViewElite/Web/index.html": "ad7bceff89a1e5f659e99a5732dc1e96126aab016249ebe6d5b15525a0c848bb",
+    "FreeViewElite/Web/style.css": "336ade8c8006da3d104c22cee45ab91e5b384dd475854f8e6ac6107679f1554c",
+    "tests/series-credits379-dom.test.cjs": "5d05647bb38111d5f0e19fa73b3d7318c6caa9dff73300c72e606bdf7e8f65b3",
+    "tests/series-credits379-refresh.test.cjs": "cc5095978c1b957f298518c86e82f93a65377a33407900f1df382e35111cb22e"
+  },
+  "unchangedNativeSwift": "f1fff08f0f93b6514569783b8f88a2d3fff2af36f84c95e9e54dc2c88922290f",
+  "unchangedNativePolicy": "1aaf0ba8471d35daf0148359194599271b53a3598c51d0db678f34714472d107",
+  "unchangedProjectYml": "d5cd276ec7d9a69689fbbee4a718a4f85be5785a8f9c8d2123e57ddee9bb7f57",
+  "patchSHA": "aca524a09c4d72f0ca99af6ce70d7ca0ba93dd40dc0a4cd29881ade5f0e0ad2b"
+}

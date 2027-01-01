@@ -1,0 +1,47 @@
+name: iPhone series credits parity validation (no release)
+on:
+  push:
+    branches: ['dot/elite-ios-series-credits-validation-20270101']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  series-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-iOS-377-written-tutorial-validated-source
+          run-id: 53065932107
+          repository: blbaeten-lab/FreeViewTV
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/base
+      - name: Verify exact released-source baseline and isolated code-only overlay
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run view 53065932107 --repo blbaeten-lab/FreeViewTV --json headSha,status,conclusion | python3 -c 'import json,sys;assert json.load(sys.stdin)=={"headSha":"46c4b7b87879e9ce3e6473483a852fa8c37e8f8d","status":"completed","conclusion":"success"}'
+          python3 tools/ios-series-credits/assemble.py "$RUNNER_TEMP/base/FreeViewElite-377-Written-Tutorial-Validation.zip" "$RUNNER_TEMP/elite-ios" "$RUNNER_TEMP/Series-Credits-Validation-Only.zip"
+          echo "cc0666b9fef7e0c3ab81b3253e76261387b6e352e3187e7f201212de6721cf80  $RUNNER_TEMP/Series-Credits-Validation-Only.zip" | sha256sum -c -
+      - name: Run bundled UI, normal refresh and all prior regressions
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/elite-web-test-deps" --no-save --ignore-scripts --no-audit --no-fund jsdom@26.1.0 fake-indexeddb@6.2.2
+          cd "$RUNNER_TEMP/elite-ios"
+          for f in FreeViewElite/Web/*.js; do node --check "$f"; done
+          for t in tests/*.cjs; do echo "==== $t"; NODE_PATH="$RUNNER_TEMP/elite-web-test-deps/node_modules" node "$t"; done | tee "$RUNNER_TEMP/series-credits-ui-evidence.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Elite-iOS-series-credits-ui-evidence
+          path: ${{ runner.temp }}/series-credits-ui-evidence.txt
+          if-no-files-found: ignore
