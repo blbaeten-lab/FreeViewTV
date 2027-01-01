@@ -1,0 +1,20 @@
+{
+  "baseline": {
+    "app/src/main/java/com/freeview/tv/MainActivity.java": "4525425b861f99b329c6cfd11e5f4927f2f0007c894540fa8a1fd18271ce3d45",
+    "app/src/main/java/com/freeview/tv/MovieCredits4367.java": "bb6e7a8b07d05038a9094740e97cd673826a7873cc3e287c62c9b199dbcd61e6",
+    "tests/movie_credits4367.py": "e24dce9266db4bf62a9f08d5518669414cd0b84a3526b418a7a6781ddd2c7f55"
+  },
+  "after": {
+    "app/src/main/java/com/freeview/tv/MainActivity.java": "c7d3f51d0398dbd18c40d6ee781ccfec1c6d8b2b85bf1d38667f7fd4b0715154",
+    "app/src/main/java/com/freeview/tv/MovieCredits4367.java": "6fab26d6859388535c6366d3d046eabfe4961e232e44fa7e348c1d45e49d3aa6",
+    "tests/movie_credits4367.py": "bc3193945f1ae41f99cb0d21af6e82fed5535ca268c364f34dec4981e69a0fcf"
+  },
+  "new": {
+    "tests/PlaylistCredits4369Test.java": "4b34e7434f4f7cff320f37012e9871a7c5c352b305277be986bf95d7102d4ca3"
+  },
+  "overlaySHA": "77ff0250d05c2d085c96d4b94b40dac0c840cea9f9ad403da5f4302138aa391f",
+  "unchangedGradle": "e23cfe18148dfac1d94a750689bb5705d45ea475045374d9ea248c8a13910dd1",
+  "run": 53075023942,
+  "commit": "9061595f895b0c5cb498e8eab586436d27b4b231",
+  "baseSourceSHA": "7ab6d011d741b00c1148f2ffdb3739b6a1bac67155a5010d4351dd795e544eb1"
+}

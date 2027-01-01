@@ -1,0 +1,71 @@
+name: Android explicit playlist cast parity validation (no release)
+on:
+  push:
+    branches: ['dot/elite-android-playlist-credits-validation-20270101']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  android-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-4367-Firestick-credits-validation-only
+          run-id: 53051845206
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+          path: ${{ runner.temp }}/base
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Verify exact 4368 base and isolated explicit playlist credits change
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run view 53075023942 --repo blbaeten-lab/FreeViewTV --json headSha,status,conclusion | python3 -c 'import json,sys;assert json.load(sys.stdin)=={"headSha":"9061595f895b0c5cb498e8eab586436d27b4b231","status":"completed","conclusion":"success"}'
+          SOURCE="$RUNNER_TEMP/playlist-credits-ui-source"
+          mkdir -p "$RUNNER_TEMP/playlist-credits-ui-evidence"
+          python3 tools/android-playlist-credits/assemble.py "$SOURCE" "$RUNNER_TEMP/base/EliteVision-4367-Firestick-Movie-Credits-Validation.zip" "$PWD/tools/apply_performance4368.py"
+          cd "$SOURCE"
+          python3 tests/movie_credits4367.py | tee "$RUNNER_TEMP/playlist-credits-ui-evidence/source-checks.txt"
+          ELITE_TEST_JOBS=3 ELITE_TEST_TIMEOUT=180 bash tools/run-regression.sh | tee "$RUNNER_TEMP/playlist-credits-ui-evidence/regression.txt"
+      - name: Construct disposable native disk-import and title-detail proof
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$MANAGER" ]];then MANAGER=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1);fi
+          "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
+          SOURCE="$RUNNER_TEMP/playlist-credits-ui-source"
+          mkdir -p "$SOURCE/app/src/androidTest/java/com/freeview/tv"
+          cp tools/android-playlist-credits/PlaylistCreditsInstrumentation.java "$SOURCE/app/src/androidTest/java/com/freeview/tv/"
+          python3 - "$SOURCE/app/build.gradle" <<'PYTEST'
+          import sys,pathlib
+          p=pathlib.Path(sys.argv[1]);s=p.read_text()
+          old="        versionName '4368.0'"
+          assert s.count(old)==1;s=s.replace(old,old+"\n        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'")
+          old="dependencies {"
+          assert s.count(old)==1;s=s.replace(old,old+"\n    androidTestImplementation 'androidx.test:core:1.6.1'\n    androidTestImplementation 'androidx.test:runner:1.6.2'\n    androidTestImplementation 'androidx.test.ext:junit:1.2.1'")
+          p.write_text(s)
+          PYTEST
+          gradle -p "$SOURCE" :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/playlist-credits-ui-evidence/debug-compile.txt"
+      - name: Verify actual Android M3U import and movie and series title dialogs
+        run: bash tools/android-playlist-credits/run-ui.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-playlist-credit-ui-evidence
+          path: ${{ runner.temp }}/playlist-credits-ui-evidence/
+          retention-days: 7
+          if-no-files-found: ignore
