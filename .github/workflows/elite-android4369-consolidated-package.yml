@@ -5,8 +5,11 @@ on:
     paths: ['.github/workflows/elite-android4369-consolidated-package.yml']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   actions: read
+concurrency:
+  group: elite-android-release
+  cancel-in-progress: false
 jobs:
   cosmic-guide:
     runs-on: ubuntu-24.04
@@ -934,7 +937,9 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           test -e /dev/kvm || { echo 'KVM unavailable; exact APK emulator acceptance not established'; exit 1; }
           sudo chmod a+rw /dev/kvm
-          "$M" --sdk_root="$SDK" 'emulator' 'platform-tools' 'system-images;android-30;google_apis;x86_64'
+          if [[ ! -x "$SDK/emulator/emulator" || ! -x "$SDK/platform-tools/adb" || ! -f "$SDK/system-images/android-30/google_apis/x86_64/package.xml" ]];then
+           timeout -k 10s 480s "$M" --sdk_root="$SDK" 'emulator' 'platform-tools' 'system-images;android-30;google_apis;x86_64'
+          fi
           printf 'no\n' | timeout -k 5s 90s "$A" create avd --force --name elite4376 --path "$ANDROID_AVD_HOME/elite4376.avd" --package 'system-images;android-30;google_apis;x86_64'
           test -f "$ANDROID_AVD_HOME/elite4376.ini"
           emulator -list-avds | grep -Fx elite4376
@@ -959,7 +964,16 @@ jobs:
           [[ "$(timeout -k 2s 5s adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { echo 'Emulator boot failed';exit 1; }
           adb shell getprop ro.product.cpu.abilist | tee "$E/abis.txt"
           grep -Eq 'arm64-v8a|armeabi-v7a' "$E/abis.txt" || { echo 'Emulator has no ARM application support; do not claim exact package acceptance';exit 1; }
-          adb root
+          # adbd can briefly disconnect when the emulator finishes booting or restarts as root.
+          root_ready=0
+          for attempt in $(seq 1 12);do
+           kill -0 "$EMU" 2>/dev/null || { tail -80 "$E/emulator.log"; exit 1; }
+           timeout -k 2s 15s adb wait-for-device || true
+           if [[ "$(timeout -k 2s 5s adb shell id -u 2>/dev/null | tr -d '\r' || true)" == 0 ]];then root_ready=1;break;fi
+           timeout -k 2s 10s adb root || true
+           sleep 3
+          done
+          [[ "$root_ready" == 1 ]] || { echo 'Unable to establish stable root transport; upgrade test cannot proceed';tail -80 "$E/emulator.log";exit 1; }
           timeout -k 5s 45s adb wait-for-device
           adb shell test "$(adb shell id -u | tr -d '\r')" = 0
           adb shell input keyevent 82
@@ -1045,6 +1059,24 @@ jobs:
             ${{ runner.temp }}/verified/EliteVision-4376.apk.sha256
           if-no-files-found: error
           retention-days: 7
+      - name: Publish exact tested package and verify download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: blbaeten-lab/FreeViewTV
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/verified"
+          sha256sum -c EliteVision-4376.apk.sha256
+          T="$ANDROID_HOME/build-tools/35.0.0"
+          "$T/apksigner" verify --print-certs EliteVision-4376.apk
+          "$T/aapt" dump badging EliteVision-4376.apk | grep -F "package: name='com.freeview.tv' versionCode='4376'"
+          test "$(gh release view --json tagName --jq .tagName)" = v4375
+          cp EliteVision-4376.apk FreeViewTV.apk
+          gh release create v4376 FreeViewTV.apk --target ${{ github.sha }} --title "Elite Vision 4376 Cosmic" --notes "Live audio and clock correction; AAC and normal-speed recovery validated with synthetic HLS. Signed in-place upgrade from 4375. Real Firestick stream verification remains outstanding." --latest
+          test "$(gh release view --json tagName --jq .tagName)" = v4376
+          mkdir -p "$RUNNER_TEMP/download-check"
+          gh release download v4376 --pattern FreeViewTV.apk --dir "$RUNNER_TEMP/download-check"
+          cmp FreeViewTV.apk "$RUNNER_TEMP/download-check/FreeViewTV.apk"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
