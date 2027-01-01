@@ -37,6 +37,8 @@ jobs:
           SOURCE="$RUNNER_TEMP/playlist-credits-ui-source"
           mkdir -p "$RUNNER_TEMP/playlist-credits-ui-evidence"
           python3 tools/android-playlist-credits/assemble.py "$SOURCE" "$RUNNER_TEMP/base/EliteVision-4367-Firestick-Movie-Credits-Validation.zip" "$PWD/tools/apply_performance4368.py"
+          python3 tools/apply_performance4368.py "$RUNNER_TEMP/base/EliteVision-4367-Firestick-Movie-Credits-Validation.zip" "$RUNNER_TEMP/cover-baseline"
+          python3 tools/android-playlist-credits/current_cover_proof.py "$RUNNER_TEMP/cover-baseline" "$SOURCE" | tee "$RUNNER_TEMP/playlist-credits-ui-evidence/current-cover-proof.txt"
           cd "$SOURCE"
           python3 tests/movie_credits4367.py | tee "$RUNNER_TEMP/playlist-credits-ui-evidence/source-checks.txt"
           ELITE_TEST_JOBS=3 ELITE_TEST_TIMEOUT=180 bash tools/run-regression.sh | tee "$RUNNER_TEMP/playlist-credits-ui-evidence/regression.txt"
