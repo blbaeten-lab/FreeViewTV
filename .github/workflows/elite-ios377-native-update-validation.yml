@@ -1,0 +1,70 @@
+name: iPhone 377 private native updater and movie credits validation
+on:
+  push:
+    branches: ['dot/elite-ios377-native-update-validation-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compile:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-iOS-377-source-validation-only
+          run-id: 52986998339
+          repository: blbaeten-lab/FreeViewTV
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/base
+      - name: Verify original exact iPhone source and assemble isolated update and credits
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run view 52986998339 --repo blbaeten-lab/FreeViewTV --json headSha,status,conclusion | python3 -c 'import json,sys;assert json.load(sys.stdin)=={"headSha":"4cd0d032f3376e188cf0c7008902a6b8f9e795dd","status":"completed","conclusion":"success"}'
+          python3 tools/ios377-native-update/assemble.py "$RUNNER_TEMP/base/FreeViewElite-377-iPhone-Source.zip" "$RUNNER_TEMP/elite-ios" "$RUNNER_TEMP/FreeViewElite-377-Native-Update-Validation.zip"
+          cd "$RUNNER_TEMP/elite-ios"
+          grep -q "CURRENT_PROJECT_VERSION: '377'" project.yml
+          grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.blbaeten.freeviewtv' project.yml
+          for f in FreeViewElite/Web/*.js; do node --check "$f"; done
+          node tests/search-controller372.test.cjs
+          node tests/native-update378.test.cjs
+          swiftc FreeViewElite/NativeUpdatePolicy378.swift tests/NativeUpdatePolicy378Test.swift -o "$RUNNER_TEMP/native-update-policy"
+          "$RUNNER_TEMP/native-update-policy"
+          npm install --prefix "$RUNNER_TEMP/elite-web-test-deps" --no-audit --no-fund jsdom@26.1.0 fake-indexeddb@6.2.4
+          for t in search-ui372 guide-clock373 guide-providers374 guide-dates375 local-guide376 poster-selection377; do NODE_PATH="$RUNNER_TEMP/elite-web-test-deps/node_modules" node "tests/$t.test.cjs"; done
+      - name: Select supported Xcode and prepare existing dependencies
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          command -v pod >/dev/null || brew install cocoapods
+          cd "$RUNNER_TEMP/elite-ios"
+          xcodegen generate
+          pod install --repo-update
+      - name: Compile for generic iPhone without signing
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/elite-ios"
+          xcodebuild -workspace FreeViewElite.xcworkspace -scheme FreeViewElite -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/elite-derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee "$RUNNER_TEMP/elite-ios-build.txt"
+          test -d "$RUNNER_TEMP/elite-derived/Build/Products/Debug-iphoneos/FreeViewElite.app"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$RUNNER_TEMP/elite-derived/Build/Products/Debug-iphoneos/FreeViewElite.app/Info.plist" | grep -Fx 377
+          /usr/libexec/PlistBuddy -c 'Print CFBundleDisplayName' "$RUNNER_TEMP/elite-derived/Build/Products/Debug-iphoneos/FreeViewElite.app/Info.plist" | grep -Fx 'Elite Vision'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Elite-iOS-377-native-update-source-validation-only
+          path: ${{ runner.temp }}/FreeViewElite-377-Native-Update-Validation.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Elite-iOS-377-native-update-unsigned-validation-log
+          path: ${{ runner.temp }}/elite-ios-build.txt
+          if-no-files-found: ignore
+
