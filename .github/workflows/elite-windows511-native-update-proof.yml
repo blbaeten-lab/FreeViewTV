@@ -1,0 +1,69 @@
+name: Windows 510 to 511 native automatic updater path verification (no publication)
+on:
+  push:
+    branches: ['dot/elite-windows511-automatic-handoff-proof-20270101']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  auto-upgrade:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: EliteVision-510-Windows-validation-only
+          run-id: 53063363696
+          repository: blbaeten-lab/FreeViewTV
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/old-source
+      - uses: actions/download-artifact@v4
+        with:
+          name: EliteVision-511-Windows-validation-only
+          run-id: 53090158146
+          repository: blbaeten-lab/FreeViewTV
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate
+      - name: Verify exact successful candidate, previous source and unchanged public manifest
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          gh run view 53090158146 --repo blbaeten-lab/FreeViewTV --json headSha,status,conclusion | python -c 'import json,sys;assert json.load(sys.stdin)=={"headSha":"73af4bda01b16eacbf1cc11623bc9f87d60c9f2c","status":"completed","conclusion":"success"}'
+          if ($LASTEXITCODE -ne 0) { throw 'Native package validation gate changed' }
+          $Old=@(Get-ChildItem "$env:RUNNER_TEMP/old-source" -Filter 'EliteVision-510-Windows-Project.zip' -File -Recurse)
+          if ($Old.Count -ne 1 -or (Get-FileHash -Algorithm SHA256 -LiteralPath $Old[0].FullName).Hash.ToLowerInvariant() -ne 'c3bf86d0d1599988d00205081cde4845472f9985fb373055efcde43981b81957') { throw 'Exact source archive missing or mismatched' }
+          Expand-Archive -LiteralPath $Old[0].FullName -DestinationPath "$env:RUNNER_TEMP/old-src"
+          $Candidate=@(Get-ChildItem "$env:RUNNER_TEMP/candidate" -Filter 'EliteVision-511-Windows-x64.zip' -File -Recurse)
+          if ($Candidate.Count -ne 1 -or (Get-FileHash -Algorithm SHA256 -LiteralPath $Candidate[0].FullName).Hash.ToLowerInvariant() -ne '4a35e30f0260439094c78ae30da36e9a5faea595beabce33b702b03b5bc65a7a') { throw 'Exact candidate archive missing or mismatched' }
+          $manifest=Invoke-RestMethod 'https://raw.githubusercontent.com/blbaeten-lab/FreeViewTV/main/windows-update.json' -Headers @{'Cache-Control'='no-cache'}
+          if ($manifest.version -ne 510) { throw 'Public feed changed; do not test against stale assumptions' }
+          Set-Location "$env:RUNNER_TEMP/old-src"
+          python -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency install failed' }
+      - name: Exercise source UI with actual installer and packaged restart using isolated candidate transport
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $Candidate=@(Get-ChildItem "$env:RUNNER_TEMP/candidate" -Filter 'EliteVision-511-Windows-x64.zip' -File -Recurse)
+          & "$env:GITHUB_WORKSPACE/tools/windows511-updater-proof/run-updater-proof.ps1" -OldSource "$env:RUNNER_TEMP/old-src" -Candidate $Candidate[0].FullName -CandidateSHA '4a35e30f0260439094c78ae30da36e9a5faea595beabce33b702b03b5bc65a7a' -Evidence "$env:RUNNER_TEMP/auto-upgrade-evidence"
+          if ($LASTEXITCODE -ne 0) { throw 'Automatic update verification failed' }
+          $manifest=Invoke-RestMethod 'https://raw.githubusercontent.com/blbaeten-lab/FreeViewTV/main/windows-update.json' -Headers @{'Cache-Control'='no-cache'}
+          if ($manifest.version -ne 510) { throw 'Public feed changed concurrently; no publication performed by this workflow' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: EliteVision-511-native-automatic-updater-evidence
+          path: ${{ runner.temp }}/auto-upgrade-evidence/
+          if-no-files-found: ignore
