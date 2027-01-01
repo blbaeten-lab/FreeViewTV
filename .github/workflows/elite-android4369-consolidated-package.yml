@@ -622,13 +622,22 @@ jobs:
               waitFor("Injected decoder error recovers same live channel",15000,()->query(()->activity.current==selected&&activity.player==engine&&engine.isPlaying()&&!activity.recoveryPending117&&activity.rendered3689(engine)>0));
               mark("PASS: injected decoder failure recovered same live channel");
               waitFor("AAC decoder initialized and audio track selected after recovery",10000,()->query(()->engine.getAudioFormat()!=null&&activity.audioDecoder3747!=null&&engine.getCurrentTracks().isTypeSelected(androidx.media3.common.C.TRACK_TYPE_AUDIO)));
-              long positionBefore=query(()->engine.getCurrentPosition());
+              long positionBefore=position();
               long wallBefore=android.os.SystemClock.elapsedRealtime();
               android.os.SystemClock.sleep(4000);
-              long positionAfter=query(()->engine.getCurrentPosition());
+              long positionAfter=position();
               long elapsed=android.os.SystemClock.elapsedRealtime()-wallBefore;
               ui(()->{assertEquals("Live playback speed",1f,engine.getPlaybackParameters().speed,0.001f);assertEquals("Live volume",1f,engine.getVolume(),0.001f);assertTrue("Live clock must advance near real time: "+(positionAfter-positionBefore)+" / "+elapsed,Math.abs((positionAfter-positionBefore)-elapsed)<1200);assertTrue(engine.isPlaying());});
               mark("PASS: live AAC track selected, decoder initialized, volume and clock verified");
+              long previous=position();
+              for(int second=0;second<20;second++){
+               android.os.SystemClock.sleep(1000);
+               long now=position();
+               assertTrue("Unexpected live stall or acceleration at second "+second+": "+(now-previous),now-previous>=500&&now-previous<=1500);
+               assertTrue("Live playback or audio track lost",query(()->engine.isPlaying()&&engine.getAudioFormat()!=null&&engine.getCurrentTracks().isTypeSelected(androidx.media3.common.C.TRACK_TYPE_AUDIO)));
+               previous=now;
+              }
+              mark("PASS: twenty consecutive live audio and video clock samples");
               cosmicScreenshot("05-live-guide-return");
               mark("PASS: remote selects single searched live channel without resetting guide");
               assertNull(hls.serverFailure.get());assertTrue(hls.segments.get()>0);
@@ -853,6 +862,7 @@ jobs:
           grep -F 'PASS: remote selects single searched live channel without resetting guide' "$E/stage-proof.txt"
           grep -F 'PASS: injected decoder failure recovered same live channel' "$E/stage-proof.txt"
           grep -F 'PASS: live AAC track selected, decoder initialized, volume and clock verified' "$E/stage-proof.txt"
+          grep -F 'PASS: twenty consecutive live audio and video clock samples' "$E/stage-proof.txt"
           echo 'Evidence only: 4369 source plus candidate title-window correction, native Android emulator, single movie Back test; no provider or physical Fire TV claim.'
           
           RUN_DIAGNOSTIC
