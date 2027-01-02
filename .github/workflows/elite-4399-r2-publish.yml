@@ -1,0 +1,46 @@
+name: Publish verified Elite Vision 4399 R2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/elite-4399-r2-publish.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: elite-public-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: blbaeten-lab/FreeViewTV
+    steps:
+      - name: Verify successful candidate and current release
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run view 53335125697 --json conclusion,status,headSha | python3 -c 'import json,sys; a=json.load(sys.stdin); assert a==dict(conclusion="success",status="completed",headSha="5b17b73c8db8baaf28f0b576bd736466e471f773")'
+          test "$(gh release view --json tagName --jq .tagName)" = v4398
+          test "$(gh api repos/$GH_REPO/releases/latest --jq '.assets[] | select(.name=="FreeViewTV.apk") | .digest')" = sha256:83c32af598c0bbe5b346e0eac68bb1edbe3e27d0b2a25eb5b5b76f8a8f760a45
+          if gh release view v4399 >/dev/null 2>&1; then echo 'Release already exists; refusing to replace'; exit 1; fi
+      - name: Download pinned verified artifact and check archive digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/$GH_REPO/actions/artifacts/18481266643/zip > candidate.zip
+          echo 'c82c22530cc1e9e0449e374e2edac4177be176b1490b01f5eddcdf9dd802b41b  candidate.zip' | sha256sum -c -
+          unzip -q candidate.zip -d candidate
+          cd candidate
+          sha256sum -c EliteVision-4399.apk.sha256
+          cp EliteVision-4399.apk FreeViewTV.apk
+      - name: Publish approved exact signed update
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh release view --json tagName --jq .tagName)" = v4398
+          digest="$(sha256sum candidate/FreeViewTV.apk | cut -d ' ' -f1)"
+          gh release create v4399 candidate/FreeViewTV.apk --target 5b17b73c8db8baaf28f0b576bd736466e471f773 --title 'Elite Vision 4399 R2' --notes 'Signed Android and Firestick cinematic guide update. Automated upgrade validation passed; physical device acceptance remains pending.' --latest
+          gh api repos/$GH_REPO/releases/latest | python3 -c 'import json,sys; a=json.load(sys.stdin); assert a["tag_name"]=="v4399"; assert any(x["name"]=="FreeViewTV.apk" and x.get("digest")=="sha256:"+sys.argv[1] for x in a["assets"])' "$digest"
