@@ -1,0 +1,46 @@
+name: Publish verified Elite Vision 4403
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/elite-4403-publish.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: elite-public-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: blbaeten-lab/FreeViewTV
+    steps:
+      - name: Verify successful candidate and current release
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run view 53344308095 --json conclusion,status,headSha | python3 -c 'import json,sys; a=json.load(sys.stdin); assert a==dict(conclusion="success",status="completed",headSha="ecc8b41f06c605b23ada147ed19a5bcfd04d3dc4")'
+          test "$(gh release view --json tagName --jq .tagName)" = v4402
+          gh api repos/$GH_REPO/releases/latest | python3 -c 'import json,sys,re; a=json.load(sys.stdin); assert a["tag_name"]=="v4402"; assert any(x["name"]=="FreeViewTV.apk" and re.fullmatch(r"sha256:[0-9a-f]{64}",x.get("digest", "")) for x in a["assets"])'
+          if gh release view v4403 >/dev/null 2>&1; then echo 'Release already exists; refusing to replace'; exit 1; fi
+      - name: Download pinned verified artifact and check archive digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/$GH_REPO/actions/artifacts/18485025917/zip > candidate.zip
+          echo 'b8ebc00e793853d9f8520386d7ed6e153241d25fede0ed793c5d5964c9efc1f0  candidate.zip' | sha256sum -c -
+          unzip -q candidate.zip -d candidate
+          cd candidate
+          sha256sum -c EliteVision-4403.apk.sha256
+          cp EliteVision-4403.apk FreeViewTV.apk
+      - name: Publish approved exact signed update
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh release view --json tagName --jq .tagName)" = v4402
+          digest="$(sha256sum candidate/FreeViewTV.apk | cut -d ' ' -f1)"
+          gh release create v4403 candidate/FreeViewTV.apk --target ecc8b41f06c605b23ada147ed19a5bcfd04d3dc4 --title 'Elite Vision 4403' --notes 'Signed Android and Firestick three-hour compact DVR update. Automated upgrade validation passed; physical device acceptance remains pending.' --latest
+          gh api repos/$GH_REPO/releases/latest | python3 -c 'import json,sys; a=json.load(sys.stdin); assert a["tag_name"]=="v4403"; assert any(x["name"]=="FreeViewTV.apk" and x.get("digest")=="sha256:"+sys.argv[1] for x in a["assets"])' "$digest"
