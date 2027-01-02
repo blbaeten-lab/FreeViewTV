@@ -1,0 +1,54 @@
+name: Publish verified Elite Vision 4384 update
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Type PUBLISH4384 to authorize the in-app update'
+        required: true
+        type: string
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: elite-public-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: inputs.confirmation == 'PUBLISH4384'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: blbaeten-lab/FreeViewTV
+    steps:
+      - name: Verify successful candidate and current release
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run view 53228610750 --json conclusion,status,headSha | python3 -c 'import json,sys; a=json.load(sys.stdin); assert a==dict(conclusion="success",status="completed",headSha="6b4936856a03f8642da639e28e5873c34e69f50d")'
+          test "$(gh release view --json tagName --jq .tagName)" = v4380
+          test "$(gh api repos/blbaeten-lab/FreeViewTV/releases/latest --jq '.assets[] | select(.name=="FreeViewTV.apk") | .digest')" = sha256:acc05cf8e6b65595b0eeeb63f75723fad7d71458443ad4c2716df12006e0d06c
+          if gh release view v4384 >/dev/null 2>&1; then echo 'Release already exists; refusing to replace'; exit 1; fi
+      - name: Download exact signed candidate
+        uses: actions/download-artifact@v4
+        with:
+          name: Elite-4384-Cosmic-signed-verified
+          run-id: 53228610750
+          repository: blbaeten-lab/FreeViewTV
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Verify exact APK and prepare updater filename
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd candidate
+          sha256sum -c EliteVision-4384.apk.sha256
+          echo '0ac166a062ded27dca966856aa1f0541cdfb449c08827ce2acf2f310d221075b  EliteVision-4384.apk' | sha256sum -c -
+          cp EliteVision-4384.apk FreeViewTV.apk
+      - name: Publish approved signed update
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh release view --json tagName --jq .tagName)" = v4380
+          gh release create v4384 candidate/FreeViewTV.apk --target 6b4936856a03f8642da639e28e5873c34e69f50d --title 'Elite Vision 4384' --notes 'Signed Android and Firestick update. Includes Live TV compatibility, episode artwork, series pagination and interface corrections. Device playback verification pending.' --latest
+          gh api repos/blbaeten-lab/FreeViewTV/releases/latest | python3 -c 'import json,sys; a=json.load(sys.stdin); assert a["tag_name"]=="v4384"; assert any(x["name"]=="FreeViewTV.apk" and x.get("digest")=="sha256:0ac166a062ded27dca966856aa1f0541cdfb449c08827ce2acf2f310d221075b" for x in a["assets"])'
