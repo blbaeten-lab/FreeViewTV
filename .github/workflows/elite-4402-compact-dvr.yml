@@ -129,31 +129,9 @@ jobs:
           assert 'releases/download/v4400/' in named('Retrieve exact current public Android baseline')['run']
           # Verify published 4400 against its release asset metadata; preserve this digest for the upgrade recheck.
           baseline=named('Retrieve exact current public Android baseline')
-          baseline.setdefault('env',{})['GH_TOKEN']='
+          baseline.setdefault('env',{})['GH_TOKEN']='$'+'{{ github.token }}'
           oldline=next(x for x in baseline['run'].splitlines() if '83c32af598c0bbe5b346e0eac68bb1edbe3e27d0b2a25eb5b5b76f8a8f760a45' in x)
           baseline['run']=once(baseline['run'],oldline,"gh api repos/blbaeten-lab/FreeViewTV/releases/tags/v4400 | python3 -c 'import json,sys,re; a=json.load(sys.stdin); assert a[\"tag_name\"]==\"v4400\"; d=next(x[\"digest\"] for x in a[\"assets\"] if x[\"name\"]==\"FreeViewTV.apk\"); assert re.fullmatch(r\"sha256:[0-9a-f]{64}\",d); print(d[7:]+\"  EliteVision-4400.apk\")' > EliteVision-4400.baseline.sha256\nsha256sum -c EliteVision-4400.baseline.sha256")
-          upgrade=named('Verify exact in-place signed')
-          oldline=next(x for x in upgrade['run'].splitlines() if '83c32af598c0bbe5b346e0eac68bb1edbe3e27d0b2a25eb5b5b76f8a8f760a45' in x)
-          upgrade['run']=once(upgrade['run'],oldline,'sha256sum -c EliteVision-4400.baseline.sha256')
-          for step in steps:
-              if 'run' in step: step.setdefault('shell','bash')
-              if 'env' in step:
-                  for key,value in step['env'].items():
-                      if key=='SIGNING_BUNDLE':step['env'][key]='$'+'{{ inputs.signing_bundle }}'
-          assert not any('gh release create' in x.get('run','') for x in steps)
-          assert not any('secrets.' in str(x) for x in steps)
-          assert any(x.get('with',{}).get('name')=='Elite-4402-Cosmic-signed-verified' for x in steps)
-          meta={'name':'Elite 4402 candidate','description':'Reconstruct, test, sign and preserve the 4400 library; no public release','inputs':{'signing_bundle':{'description':'Existing Android signing secret','required':True}},'runs':{'using':'composite','steps':steps}}
-          output=pathlib.Path('.github/actions/elite4402-generated/action.yml');output.parent.mkdir(parents=True,exist_ok=True);output.write_text(yaml.safe_dump(meta,sort_keys=False,width=120))
-          print('Prepared exact 4380-based candidate: All Titles, independent guide visibility, compact media grid. Public release disabled.')
-          ELITE4385_PREPARE
-      - name: Compile, test, sign and verify upgrade from 4400
-        uses: ./.github/actions/elite4402-generated
-        with:
-          signing_bundle: ${{ secrets.FREEVIEW_SIGNING }}
-+'{{ github.token }}'
-          oldline=next(x for x in baseline['run'].splitlines() if '83c32af598c0bbe5b346e0eac68bb1edbe3e27d0b2a25eb5b5b76f8a8f760a45' in x)
-          baseline['run']=once(baseline['run'],oldline,"curl --fail --silent --show-error --retry 2 'https://api.github.com/repos/blbaeten-lab/FreeViewTV/releases/tags/v4400' | python3 -c 'import json,sys,re; a=json.load(sys.stdin); assert a[\"tag_name\"]==\"v4400\"; d=next(x[\"digest\"] for x in a[\"assets\"] if x[\"name\"]==\"FreeViewTV.apk\"); assert re.fullmatch(r\"sha256:[0-9a-f]{64}\",d); print(d[7:]+\"  EliteVision-4400.apk\")' > EliteVision-4400.baseline.sha256\nsha256sum -c EliteVision-4400.baseline.sha256")
           upgrade=named('Verify exact in-place signed')
           oldline=next(x for x in upgrade['run'].splitlines() if '83c32af598c0bbe5b346e0eac68bb1edbe3e27d0b2a25eb5b5b76f8a8f760a45' in x)
           upgrade['run']=once(upgrade['run'],oldline,'sha256sum -c EliteVision-4400.baseline.sha256')
