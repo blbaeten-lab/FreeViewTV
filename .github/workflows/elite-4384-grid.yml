@@ -1,0 +1,111 @@
+name: Elite Vision 4384 - Live, artwork and series pagination candidate (manual release)
+on:
+  push:
+    paths:
+      - '.github/workflows/elite-4384-grid.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: elite-4384-grid-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    name: Build, test and sign 4384 (no publication)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - name: Check out exact published 4380 source
+        uses: actions/checkout@v4
+        with:
+          ref: 17f3469594da7491bd477509d8b9f7a9ff1f3766
+          persist-credentials: false
+      - name: Prepare 4384 candidate from pinned validated workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -c 'import yaml' || { sudo apt-get update -qq && sudo apt-get install -y -qq python3-yaml; }
+          python3 - <<'ELITE4384_PREPARE'
+          import pathlib, subprocess, textwrap, yaml, re
+          p=pathlib.Path('.github/workflows/elite-android4369-consolidated-package.yml')
+          expected='906b245f74876219f87ee089774f722599bd55a1'
+          actual=subprocess.check_output(['git','hash-object',str(p)],text=True).strip()
+          assert actual==expected, ('Unexpected 4380 baseline',actual)
+          data=yaml.safe_load(p.read_text())
+          steps=data['jobs']['cosmic-guide']['steps']
+          assert len(steps)==15, len(steps)
+          steps=[step for step in steps if step.get('uses')!='actions/checkout@v4' and step.get('name')!='Publish exact tested package and verify download']
+          def named(prefix):
+              matches=[step for step in steps if step.get('name','').startswith(prefix)]
+              assert len(matches)==1,(prefix,len(matches))
+              return matches[0]
+          def once(s,old,new):
+              assert s.count(old)==1,(old,s.count(old))
+              return s.replace(old,new)
+          patch='# 4384: entry, saved guide visibility and compact browsing.\np=j/"MainActivity.java"\nsrc=p.read_text()\ndef interfaceEdit(old,new):\n    global src\n    assert src.count(old)==1, (old,src.count(old))\n    src=src.replace(old,new)\n# Enter a fresh Movies/Series page at its unfiltered category, while playback\n# return paths retain the existing restoreBrowse3371 behavior.\ninterfaceEdit(\'category=name.equals("Home")||name.equals("Free Series")?name:getPreferences(0).getString("lastBrowseCategory3322_"+name,name);\',\'category=name.equals("Home")||posters?name:getPreferences(0).getString("lastBrowseCategory3322_"+name,name);\')\ninterfaceEdit(\'if(posters&&!name.equals("Free Series"))pendingReturn3371=browseReturns3371.get(browseReturnKey3371());\',\'if(posters)pendingReturn3371=null;\')\ninterfaceEdit(\'cat=name.equals("Free Series")?name:getPreferences(0).getString("lastBrowseCategory3322_"+name,name),q="";\',\'cat=!live3396?name:getPreferences(0).getString("lastBrowseCategory3322_"+name,name),q="";\')\ninterfaceEdit(\'else if(posters){if(mediaCategoryButton3320!=null&&mediaCategoryButton3320.isShown())mediaCategoryButton3320.requestFocus();}\',\'else if(posters){if(library!=null&&library.isShown()){library.setSelection(0);library.requestFocus();}else if(mediaCategoryButton3320!=null&&mediaCategoryButton3320.isShown())mediaCategoryButton3320.requestFocus();}\')\ninterfaceEdit(\'if(!mediaRailCollapsed155&&categoryRail.getChildCount()>0){focusCategories478();return;}\',\'if(!mediaRailCollapsed155&&categoryRail.getChildCount()>0&&!category.equals(section)){focusCategories478();return;}\')\ninterfaceEdit(\'if(mediaRailCollapsed155&&library!=null&&library.isShown()&&library.getCount()>0){if(library.getSelectedItemPosition()<0)library.setSelection(0);library.requestFocus();refreshHorizon3389();}\',\'if(library!=null&&library.isShown()&&library.getCount()>0&&(mediaRailCollapsed155||category.equals(section))){if(library.getSelectedItemPosition()<0)library.setSelection(0);library.requestFocus();refreshHorizon3389();}\')\ninterfaceEdit(\'String title=category.equals(section)?(section.equals("Free Movies")?"All Movies":"All Series")\',\'String title=category.equals(section)?"All Titles"\')\n# Reduce unused description space in the TV poster layout, preserving all view modes.\ninterfaceEdit(\'mediaDetails57.setLines(television()?5:4);\',\'mediaDetails57.setMinLines(1);mediaDetails57.setMaxLines(television()?2:4);\')\ninterfaceEdit(\'section.equals("Free Movies")?(choice("movies",5)==1?6:5):4;\',\'section.equals("Free Movies")?(choice("movies",5)==1?6:5):(choice("series",5)==0?5:4);\')\n# Persist independent controls. Hide the channel identity columns, not EPG rows;\n# keep the little category reveal button and row selection/accessibility intact.\ninterfaceEdit(\' int guideChannelNameWidth3372(){return dp(\',\' boolean hideGuideChannels4384(){return "TV Guide".equals(section)&&getPreferences(0).getBoolean("hideGuideChannels4384",false);}\\n void setGuideVisibility4384(boolean categories,boolean hide){if(categories){getPreferences(0).edit().putBoolean("hideGuideCategories4384",hide).apply();liveRailCollapsed3363=hide;}else getPreferences(0).edit().putBoolean("hideGuideChannels4384",hide).apply();}\\n int guideChannelNameWidth3372(){if(hideGuideChannels4384())return dp(30);return dp(\')\ninterfaceEdit(\'LinearLayout.LayoutParams guideChannelParams3372(int height){return television()?\',\'LinearLayout.LayoutParams guideChannelParams3372(int height){if(hideGuideChannels4384())return new LinearLayout.LayoutParams(dp(30),height);return television()?\')\ninterfaceEdit(\'int logoColumn(){return dp(\',\'int logoColumn(){if(hideGuideChannels4384())return 0;return dp(\')\ninterfaceEdit(\'section=name;homeOpen=name.equals("Home");\',\'section=name;homeOpen=name.equals("Home");if("TV Guide".equals(name))liveRailCollapsed3363=getPreferences(0).getBoolean("hideGuideCategories4384",television());\')\ninterfaceEdit(\'case 3:page.addView(button("Recordings",()->recordings4075()));\',\'case 3:settingChoice(page,"Hide Categories",new String[]{"Off","On"},getPreferences(0).getBoolean("hideGuideCategories4384",television())?1:0,i->setGuideVisibility4384(true,i==1));settingChoice(page,"Hide Channels",new String[]{"Off","On"},getPreferences(0).getBoolean("hideGuideChannels4384",false)?1:0,i->setGuideVisibility4384(false,i==1));page.addView(button("Recordings",()->recordings4075()));\')\ninterfaceEdit(\'if(guideHeader!=null&&guideHeader.getChildCount()>=5){\\n  guideHeader.setBackgroundColor\',\'if(guideHeader!=null&&guideHeader.getChildCount()>=5){\\n  View logos4384=guideHeader.getChildAt(0),names4384=guideHeader.getChildAt(1);logos4384.setLayoutParams(new LinearLayout.LayoutParams(logoColumn(),-1));names4384.setLayoutParams(guideChannelParams3372(-1));if(names4384 instanceof LinearLayout&&((LinearLayout)names4384).getChildCount()>1)((LinearLayout)names4384).getChildAt(1).setVisibility(hideGuideChannels4384()?View.GONE:View.VISIBLE);\\n  guideHeader.setBackgroundColor\')\ninterfaceEdit(\'row.addView(channel398,guideChannelParams3372(height));\',\'row.addView(channel398,guideChannelParams3372(height));if(hideGuideChannels4384()){logoBox.setVisibility(View.GONE);channel398.setVisibility(View.INVISIBLE);row.setContentDescription(c.name);}\')\np.write_text(src)\n'
+          patch += '\n# 4384: isolate live VLC from movie-specific output and restoration policy.\np=j/"CompatibilityPlayer4097.java";src=p.read_text()\ndef live4384Edit(old,new):\n    global src\n    assert src.count(old)==1,(old,src.count(old))\n    src=src.replace(old,new)\nlive4384Edit(\'if(live4379()){resume=0;software=true;}if(state==null)loadProfile4251();\',\'if(state==null&&!live4379())loadProfile4251();\')\n# Set live state at media creation, after any saved movie preferences.\nlive4384Edit(\'Media media=new Media(core,\',\'if(live4379()){software=true;resume=0;checkpoint=-1;detectedDemux4250=null;}Media media=new Media(core,\')\nlive4384Edit(\'options.add("--aout=android_audiotrack");options.add("--no-spdif");options.add("--audio");options.add("--stereo-mode=1");\',\'options.clear();options.add("--no-spdif");\')\nlive4384Edit(\'if(live4379()){playback.setAudioOutput("android_audiotrack");playback.setVolume(100);}\',\'if(live4379())playback.setVolume(100);\')\nlive4384Edit(\'if(trackRestoreTicks>0){trackRestoreTicks--;restoreTracks();}ensureLiveAudio4380();\',\'if(!live4379()&&trackRestoreTicks>0){trackRestoreTicks--;restoreTracks();}\')\nlive4384Edit(\'playback.setRate(MovieRoute4256.validSpeed(getIntent().getFloatExtra("movieSpeed4256",1f)));\',\'playback.setRate(live4379()?1f:MovieRoute4256.validSpeed(getIntent().getFloatExtra("movieSpeed4256",1f)));\')\nlive4384Edit(\'restoreResume();applyAudioDelay(false);applySubtitleTiming(false);trackRestoreTicks=12;restoreTracks();\',\'if(!live4379()){restoreResume();applyAudioDelay(false);applySubtitleTiming(false);trackRestoreTicks=12;restoreTracks();}\')\nlive4384Edit(\'media.setHWDecoderEnabled(!software,false);\',\'if(live4379())media.addOption(":network-caching=1500");media.setHWDecoderEnabled(!software,false);\')\np.write_text(src)\n'
+          patch += '\n# 4384: generic provider movie artwork is not verified episode artwork.\np=j/"MainActivity.java";src=p.read_text()\nold=\'String image299=PosterUrl4092.choose(PosterUrl4092.origin(address),detail299.optString("movie_image",""),detail299.optString("cover",""),detail299.optString("poster",""));\'\nnew=\'String image299=PosterUrl4092.choose(PosterUrl4092.origin(address),detail299.optString("still_path",""),detail299.optString("episode_image",""),detail299.optString("episode_thumbnail",""));\'\nassert src.count(old)==1,("episode artwork anchor",src.count(old))\nsrc=src.replace(old,new)\nassert src.count(new)==1\np.write_text(src)\n'
+          patch += '\n# Count distinct series before applying page offsets, in both warm and regular reads.\np=j/"MainActivity.java";src=p.read_text()\ndef gridEdit(old,new,count):\n    global src\n    assert src.count(old)==count,(old,src.count(old))\n    src=src.replace(old,new)\ngridEdit(\'boolean fast79=!tail3302&&categoryExcluded155.isEmpty()\', \'boolean distinct4384=k.equals("series")&&!fav&&!recentOnly&&!resumeOnly93;java.util.HashSet<String> seenSeries4384=new java.util.HashSet<>();boolean fast79=!distinct4384&&!tail3302&&categoryExcluded155.isEmpty()\',2)\ngridEdit(\'if(skip>0){skip--;continue;}if(tail3302&&rows.size()==pageSize3324)\', \'if(distinct4384){String series4384=!ch.url.endsWith(".elite-series")&&episodePattern125.matcher(ch.name).find()?"series:"+seriesKey125(ch):"item:"+ch.key();if(!seenSeries4384.add(series4384))continue;}if(skip>0){skip--;continue;}if(tail3302&&rows.size()==pageSize3324)\',2)\np.write_text(src)\n'
+          # The checked-in 4380 workflow remains the source of all existing patches and tests.
+          source=named('Reconstruct exact combined')
+          marker='# Design-only validation:'
+          assert source['run'].count(marker)==1
+          # Insert into the existing reconstruction Python heredoc, at its original indentation.
+          line=next(line for line in source['run'].splitlines() if marker in line)
+          indent=line[:len(line)-len(line.lstrip())]
+          source['run']=once(source['run'],line,textwrap.indent(patch.rstrip(),indent)+'\n'+line)
+          series_test='  ui(()->{activity.getPreferences(0).edit().putString("lastBrowseCategory3322_Free Series","genre:Test old category").putString("lastBrowseCategory3322_Free Movies","genre:Test old category").apply();activity.openSection("Free Series");});\n  waitFor("Series opens directly at All Titles",6000,()->query(()->"Free Series".equals(activity.section)&&"Free Series".equals(activity.category)&&activity.query.isEmpty()&&activity.library.isShown()));\n  mark("PASS: Series enters All Titles");'
+          instrument=named('Compile native navigation instrumentation')
+          s=instrument['run']
+          marker='searchAndChoose("Free Movies","Alpha Movie","Alpha Movie First",false);'
+          line=next(line for line in s.splitlines() if marker in line)
+          indent=line[:len(line)-len(line.lstrip())]
+          s=once(s,line,textwrap.indent(series_test.strip(),indent)+'\n'+line)
+          marker='waitFor(section+" initial local titles rendered",6000,()->query(()->activity.library.getCount()==3));'
+          line=next(line for line in s.splitlines() if marker in line)
+          indent=line[:len(line)-len(line.lstrip())]
+          s=once(s,line,line+'\n'+indent+'assertTrue("Fresh entry starts at All Titles",query(()->section.equals(activity.category)&&activity.query.isEmpty()));mark("PASS: fresh media entry at All Titles");')
+          guide_test='  ui(()->{activity.setGuideVisibility4384(true,true);activity.setGuideVisibility4384(false,true);activity.syncLiveRail3363();activity.visionHeader288();((android.widget.BaseAdapter)activity.list.getAdapter()).notifyDataSetChanged();});\n  waitFor("Guide hides both identity columns and categories",5000,()->query(()->activity.rail.getVisibility()==View.GONE&&activity.logoColumn()==0&&activity.guideHeader.getChildAt(0).getLayoutParams().width==0&&activity.guideChannelNameWidth3372()==activity.dp(30)&&activity.player==engine&&engine.isPlaying()));\n  ui(()->{activity.setGuideVisibility4384(true,false);activity.setGuideVisibility4384(false,false);activity.syncLiveRail3363();activity.visionHeader288();((android.widget.BaseAdapter)activity.list.getAdapter()).notifyDataSetChanged();});\n  waitFor("Guide restores category and channel identity without stopping playback",5000,()->query(()->activity.rail.getVisibility()==View.VISIBLE&&activity.guideChannelNameWidth3372()>activity.dp(30)&&activity.player==engine&&engine.isPlaying()));\n  mark("PASS: independent guide visibility switches preserve playback");'
+          marker='mark("PASS: twenty consecutive live audio and video clock samples");'
+          line=next(line for line in s.splitlines() if marker in line)
+          indent=line[:len(line)-len(line.lstrip())]
+          s=once(s,line,line+'\n'+textwrap.indent(guide_test.strip(),indent))
+          instrument['run']=s
+          native=named('Run native movie search')
+          line=next(line for line in native['run'].splitlines() if "grep -F 'PASS: twenty consecutive live audio and video clock samples'" in line)
+          native['run']=once(native['run'],line,line+'\n'+ '\n'.join("grep -F '"+m+"' \"$E/stage-proof.txt\"" for m in ['PASS: Series enters All Titles','PASS: fresh media entry at All Titles','PASS: independent guide visibility switches preserve playback']))
+          # Preserve all prior release gates, but never publish on a build-only run.
+          release_start=next(i for i,x in enumerate(steps) if x.get('name','').startswith('Compile exact combined Android release'))
+          for step in steps[release_start:]:
+              for key in ('name','run'):
+                  if key in step:
+                      step[key]=step[key].replace('4380','4384').replace('4379','4380').replace('c1d634025ebdab5bf246c5a6701e2b370bf56aaf5f2875030dda4f0c449f85e4','acc05cf8e6b65595b0eeeb63f75723fad7d71458443ad4c2716df12006e0d06c')
+              if 'with' in step:
+                  for key,value in step['with'].items():
+                      if isinstance(value,str):step['with'][key]=value.replace('4380','4384').replace('4379','4380')
+          # The 4380 debug instrumentation hook was added to MainActivity before debug build.
+          # Explicitly remove it before packaging the release candidate.
+          release=named('Compile exact combined Android release')
+          strip_hook='python3 - "$RUNNER_TEMP/elite-source/app/src/main/java/com/freeview/tv/MainActivity.java" <<\'STRIP_DEBUG_4384\'\nimport pathlib,sys\np=pathlib.Path(sys.argv[1]);s=p.read_text()\nfor needle in (\'\\n java.util.function.Consumer<androidx.media3.common.PlaybackException> debugDecoderFault4375;\',\'{debugDecoderFault4375=this::onPlayerError;}\'):\n    assert s.count(needle)==1,(needle,s.count(needle))\n    s=s.replace(needle,\'\')\nassert \'debugDecoderFault4375\' not in s\np.write_text(s)\nSTRIP_DEBUG_4384'
+          marker=next(line for line in release['run'].splitlines() if ':app:assembleRelease ' in line)
+          release['run']=once(release['run'],marker,strip_hook+'\n'+marker)
+          assert 'versionCode 4384' in release['run']
+          assert 'releases/download/v4380/' in named('Retrieve exact current public Android baseline')['run']
+          assert 'acc05cf8e6b65595b0eeeb63f75723fad7d71458443ad4c2716df12006e0d06c' in named('Retrieve exact current public Android baseline')['run']
+          for step in steps:
+              if 'run' in step: step.setdefault('shell','bash')
+              if 'env' in step:
+                  for key,value in step['env'].items():
+                      if key=='SIGNING_BUNDLE':step['env'][key]='$'+'{{ inputs.signing_bundle }}'
+          assert not any('gh release create' in x.get('run','') for x in steps)
+          assert not any('secrets.' in str(x) for x in steps)
+          assert any(x.get('with',{}).get('name')=='Elite-4384-Cosmic-signed-verified' for x in steps)
+          meta={'name':'Elite 4384 candidate','description':'Reconstruct, test, sign and preserve the 4380 library; no public release','inputs':{'signing_bundle':{'description':'Existing Android signing secret','required':True}},'runs':{'using':'composite','steps':steps}}
+          output=pathlib.Path('.github/actions/elite4384-generated/action.yml');output.parent.mkdir(parents=True,exist_ok=True);output.write_text(yaml.safe_dump(meta,sort_keys=False,width=120))
+          print('Prepared exact 4380-based candidate: All Titles, independent guide visibility, compact media grid. Public release disabled.')
+          ELITE4384_PREPARE
+      - name: Compile, test, sign and verify upgrade from 4380
+        uses: ./.github/actions/elite4384-generated
+        with:
+          signing_bundle: ${{ secrets.FREEVIEW_SIGNING }}
