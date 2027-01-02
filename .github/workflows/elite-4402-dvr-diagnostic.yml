@@ -1,0 +1,49 @@
+name: Elite Vision 4402 - DVR source diagnostic
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/elite-4402-dvr-diagnostic.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 17f3469594da7491bd477509d8b9f7a9ff1f3766
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elite-4367-Firestick-credits-validation-only
+          run-id: 53051845206
+          github-token: ${{ github.token }}
+          repository: blbaeten-lab/FreeViewTV
+          path: ${{ runner.temp }}/base
+      - name: Reconstruct and inspect real DVR code without modifying release
+        run: |
+          set -euo pipefail
+          SOURCE="$RUNNER_TEMP/elite-source"
+          python3 tools/android-playlist-credits/assemble.py "$SOURCE" "$RUNNER_TEMP/base/EliteVision-4367-Firestick-Movie-Credits-Validation.zip" "$PWD/tools/apply_performance4368.py"
+          python3 - "$SOURCE" <<'PY'
+          import pathlib,sys,re
+          root=pathlib.Path(sys.argv[1])
+          j=root/'app/src/main/java/com/freeview/tv'
+          for p in sorted(j.glob('*.java')):
+              if re.search(r'record|dvr',p.name,re.I):
+                  print('===== '+p.name+' =====')
+                  print(p.read_text())
+          p=j/'MainActivity.java'
+          lines=p.read_text().splitlines()
+          selected=set()
+          for i,line in enumerate(lines):
+              if re.search(r'record programme|recordings4075|recording|\bdvr\b|record programme',line,re.I):
+                  selected.update(range(max(0,i-4),min(len(lines),i+5)))
+          print('===== MainActivity recording call sites =====')
+          for i in sorted(selected): print(f'{i+1}: {lines[i]}')
+          print('===== Manifest =====')
+          print((root/'app/src/main/AndroidManifest.xml').read_text())
+          PY
