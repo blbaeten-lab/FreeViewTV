@@ -1,4 +1,4 @@
-name: Elite Vision 4381 - Interface candidate (manual release)
+name: Elite Vision 4381 - Interface candidate R3 (manual release)
 on:
   push:
     paths:
@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    name: Build, test and sign 4381 (no publication)
+    name: Build, test and sign 4381 R3 (no publication)
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -21,7 +21,7 @@ jobs:
         with:
           ref: 17f3469594da7491bd477509d8b9f7a9ff1f3766
           persist-credentials: false
-      - name: Prepare candidate from pinned validated workflow
+      - name: Prepare R3 candidate from pinned validated workflow
         shell: bash
         run: |
           set -euo pipefail
@@ -94,7 +94,7 @@ jobs:
               if 'run' in step: step.setdefault('shell','bash')
               if 'env' in step:
                   for key,value in step['env'].items():
-                      if value=='${{ secrets.FREEVIEW_SIGNING }}':step['env'][key]='${{ inputs.signing_bundle }}'
+                      if key=='SIGNING_BUNDLE':step['env'][key]='$'+'{{ inputs.signing_bundle }}'
           assert not any('gh release create' in x.get('run','') for x in steps)
           assert not any('secrets.' in str(x) for x in steps)
           assert any(x.get('with',{}).get('name')=='Elite-4381-Cosmic-signed-verified' for x in steps)
